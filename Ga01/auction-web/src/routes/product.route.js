@@ -1198,7 +1198,7 @@ router.post('/order/:orderId/submit-rating', isAuthenticated, async (req, res) =
     const revieweeId = isBuyer ? order.seller_id : order.buyer_id;
 
     // Convert rating to number (positive = 1, negative = -1)
-    await submitRating({ reviewerId: userId, revieweeId, productId, rating, comment });
+    await submitRating({ reviewerId: userId, revieweeId, productId: order.product_id, rating, comment });
 
     // Check if both parties have completed (rated or skipped)
     const buyerReview = await reviewModel.getProductReview(order.buyer_id, order.seller_id, order.product_id);
