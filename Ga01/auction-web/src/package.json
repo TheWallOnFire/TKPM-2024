@@ -39,5 +39,10 @@
     "url": "https://github.com/danzgne/ptudw-online-auction/issues"
   },
   "homepage": "https://github.com/danzgne/ptudw-online-auction#readme",
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "dependency-cruiser": "^17.3.10",
+    "eslint": "^10.1.0",
+    "supabase": "^2.84.4"
+  }
 }
