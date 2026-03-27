@@ -1,4 +1,6 @@
 import db from '../utils/db.js';
+import { resolveStatusLabel } from '../utils/productStatus.js';
+
 const SORT_OPTIONS = {
   'price_asc': ['products.current_price', 'asc'],
   'price_desc': ['products.current_price', 'desc'],
@@ -564,25 +566,11 @@ export function findAllProductsBySellerId(sellerId) {
   return db('products')
     .leftJoin('categories', 'products.category_id', 'categories.id')
     .where('seller_id', sellerId)
-    .select(
-      'products.*', 'categories.name as category_name',
-      db.raw(`
-        (
-          SELECT COUNT(*) 
-          FROM bidding_history 
-          WHERE bidding_history.product_id = products.id
-        ) AS bid_count
-      `),
-      db.raw(`
-        CASE
-          WHEN is_sold IS TRUE THEN 'Sold'
-          WHEN is_sold IS FALSE THEN 'Cancelled'
-          WHEN (end_at <= NOW() OR closed_at IS NOT NULL) AND highest_bidder_id IS NOT NULL AND is_sold IS NULL THEN 'Pending'
-          WHEN end_at <= NOW() AND highest_bidder_id IS NULL THEN 'No Bidders'
-          WHEN end_at > NOW() AND closed_at IS NULL THEN 'Active'
-        END AS status
-      `)
-    );
+    .select('products.*', 'categories.name as category_name', /* bid_count */)
+    .then(products => products.map(p => ({
+      ...p,
+      status: resolveStatusLabel(p)
+    })));
 }
 
 export function findActiveProductsBySellerId(sellerId) {
