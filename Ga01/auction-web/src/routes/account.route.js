@@ -8,6 +8,7 @@ import * as reviewModel from '../models/review.model.js';
 import * as autoBiddingModel from '../models/autoBidding.model.js';
 import { isAuthenticated } from '../middlewares/auth.mdw.js';
 import { sendMail } from '../utils/mailer.js';
+import { submitRating } from '../services/ReviewService.js';
 
 const router = express.Router();
 
@@ -602,26 +603,7 @@ router.post('/won-auctions/:productId/rate-seller', isAuthenticated, async (req,
     const { seller_id, rating, comment } = req.body;
     
     // Validate rating
-    const ratingValue = rating === 'positive' ? 1 : -1;
-    
-    // Check if already rated
-    const existingReview = await reviewModel.findByReviewerAndProduct(currentUserId, productId);
-    if (existingReview) {
-      // Update existing review instead of creating new
-      await reviewModel.updateByReviewerAndProduct(currentUserId, productId, {
-        rating: ratingValue,
-        comment: comment || null
-      });
-    } else {
-      // Create new review
-      await reviewModel.create({
-        reviewer_id: currentUserId,
-        reviewed_id: seller_id,
-        product_id: productId,
-        rating: ratingValue,
-        comment: comment || null
-      });
-    }
+    await submitRating({ reviewerId: userId, revieweeId, productId, rating, comment });
     
     res.json({ success: true });
   } catch (error) {

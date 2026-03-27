@@ -20,6 +20,7 @@ import multer from 'multer';
 import path from 'path';
 import { upload } from '../config/multer.config.js';
 import { resolveProductStatus } from '../utils/productStatus.js';
+import { submitRating } from '../services/ReviewService.js';
 const router = express.Router();
 
 const prepareProductList = async (products) => {
@@ -1197,27 +1198,7 @@ router.post('/order/:orderId/submit-rating', isAuthenticated, async (req, res) =
     const revieweeId = isBuyer ? order.seller_id : order.buyer_id;
 
     // Convert rating to number (positive = 1, negative = -1)
-    const ratingValue = rating === 'positive' ? 1 : -1;
-
-    // Check if already rated
-    const existingReview = await reviewModel.findByReviewerAndProduct(reviewerId, order.product_id);
-
-    if (existingReview) {
-      // Update existing review
-      await reviewModel.updateByReviewerAndProduct(reviewerId, order.product_id, {
-        rating: ratingValue,
-        comment: comment || null
-      });
-    } else {
-      // Create new review (using existing create function)
-      await reviewModel.create({
-        reviewer_id: reviewerId,
-        reviewee_id: revieweeId,
-        product_id: order.product_id,
-        rating: ratingValue,
-        comment: comment || null
-      });
-    }
+    await submitRating({ reviewerId: userId, revieweeId, productId, rating, comment });
 
     // Check if both parties have completed (rated or skipped)
     const buyerReview = await reviewModel.getProductReview(order.buyer_id, order.seller_id, order.product_id);
