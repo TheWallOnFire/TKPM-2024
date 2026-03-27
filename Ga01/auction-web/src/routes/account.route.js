@@ -616,7 +616,7 @@ router.post('/won-auctions/:productId/rate-seller', isAuthenticated, async (req,
       // Create new review
       await reviewModel.create({
         reviewer_id: currentUserId,
-        reviewed_user_id: seller_id,
+        reviewed_id: seller_id,
         product_id: productId,
         rating: ratingValue,
         comment: comment || null

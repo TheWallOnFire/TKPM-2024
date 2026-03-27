@@ -214,7 +214,7 @@ router.post('/products/:id/cancel', async function (req, res) {
                 rating: -1,
                 comment: reason || 'Auction cancelled by seller'
             };
-            await reviewModule.createReview(reviewData);
+            await reviewModule.create(reviewData);
         }
         
         res.json({ success: true, message: 'Auction cancelled successfully' });
@@ -264,7 +264,7 @@ router.post('/products/:id/rate', async function (req, res) {
                 rating: ratingValue,
                 comment: comment || ''
             };
-            await reviewModel.createReview(reviewData);
+            await reviewModel.create(reviewData);
         }
         
         res.json({ success: true, message: 'Rating submitted successfully' });

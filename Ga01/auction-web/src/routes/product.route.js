@@ -1267,7 +1267,7 @@ router.post('/order/:orderId/submit-rating', isAuthenticated, async (req, res) =
       // Create new review (using existing create function)
       await reviewModel.create({
         reviewer_id: reviewerId,
-        reviewed_user_id: revieweeId,
+        reviewee_id: revieweeId,
         product_id: order.product_id,
         rating: ratingValue,
         comment: comment || null
@@ -1319,7 +1319,7 @@ router.post('/order/:orderId/complete-transaction', isAuthenticated, async (req,
     if (!existingReview) {
       await reviewModel.create({
         reviewer_id: reviewerId,
-        reviewed_user_id: revieweeId,
+        reviewee_id: revieweeId,
         product_id: order.product_id,
         rating: 0, // 0 means skipped
         comment: null
