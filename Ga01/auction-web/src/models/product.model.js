@@ -521,46 +521,7 @@ export function countExpiredProductsBySellerId(sellerId) {
     .first();
 }
 
-export async function getSellerStats(sellerId) {
-  const [total, active, sold, pending, expired, pendingRevenue, completedRevenue] = await Promise.all([
-    countProductsBySellerId(sellerId),
-    countActiveProductsBySellerId(sellerId),
-    countSoldProductsBySellerId(sellerId),
-    countPendingProductsBySellerId(sellerId),
-    countExpiredProductsBySellerId(sellerId),
-    // Pending Revenue: Sản phẩm hết hạn hoặc closed, có người thắng nhưng chưa thanh toán
-    db('products')
-      .where('seller_id', sellerId)
-      .where(function () {
-        this.where('end_at', '<=', new Date())
-          .orWhereNotNull('closed_at');
-      })
-      .whereNotNull('highest_bidder_id')
-      .whereNull('is_sold')
-      .sum('current_price as revenue')
-      .first(),
-    // Completed Revenue: Sản phẩm đã bán thành công
-    db('products')
-      .where('seller_id', sellerId)
-      .where('is_sold', true)
-      .sum('current_price as revenue')
-      .first()
-  ]);
 
-  const pendingRev = parseFloat(pendingRevenue.revenue) || 0;
-  const completedRev = parseFloat(completedRevenue.revenue) || 0;
-
-  return {
-    total_products: parseInt(total.count) || 0,
-    active_products: parseInt(active.count) || 0,
-    sold_products: parseInt(sold.count) || 0,
-    pending_products: parseInt(pending.count) || 0,
-    expired_products: parseInt(expired.count) || 0,
-    pending_revenue: pendingRev,
-    completed_revenue: completedRev,
-    total_revenue: pendingRev + completedRev
-  };
-}
 
 export function findAllProductsBySellerId(sellerId) {
   return db('products')
@@ -716,46 +677,6 @@ export async function getPendingProductsStats(sellerId) {
   };
 }
 
-export async function cancelProduct(productId, sellerId) {
-  // Get product to verify seller
-  const product = await db('products')
-    .where('id', productId)
-    .first();
-
-  if (!product) {
-    throw new Error('Product not found');
-  }
-
-  if (product.seller_id !== sellerId) {
-    throw new Error('Unauthorized');
-  }
-
-  // Cancel any active orders for this product
-  const activeOrders = await db('orders')
-    .where('product_id', productId)
-    .whereNotIn('status', ['completed', 'cancelled']);
-
-  // Cancel all active orders
-  for (let order of activeOrders) {
-    await db('orders')
-      .where('id', order.id)
-      .update({
-        status: 'cancelled',
-        cancelled_by: sellerId,
-        cancellation_reason: 'Seller cancelled the product',
-        cancelled_at: new Date()
-      });
-  }
-
-  // Update product - mark as cancelled
-  await updateProduct(productId, {
-    is_sold: false,
-    closed_at: new Date()
-  });
-
-  // Return product data for route to use
-  return product;
-}
 
 /**
  * Lấy các auction vừa kết thúc mà chưa gửi thông báo
