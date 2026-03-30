@@ -7,7 +7,7 @@ import * as watchlistModel from "../models/watchlist.model.js";
 import * as reviewModel from "../models/review.model.js";
 import * as autoBiddingModel from "../models/autoBidding.model.js";
 import { isAuthenticated } from "../middlewares/auth.mdw.js";
-import { sendMail } from "../utils/mailer.js";
+import { sendTemplateMail } from "../utils/mailer.js";
 
 const router = express.Router();
 
@@ -42,7 +42,7 @@ function isOldPasswordValid(user, oldPassword) {
 	return Boolean(oldPassword) && bcrypt.compareSync(oldPassword, user.password_hash);
 }
 
-async function createOtpAndSendMail(user, purpose, subject, buildHtml) {
+async function createOtpAndSendMail(user, purpose, subject, templateName, contextBuilder) {
 	const otp = generateOtp();
 
 	await userModel.createOtp({
@@ -52,10 +52,11 @@ async function createOtpAndSendMail(user, purpose, subject, buildHtml) {
 		expires_at: getOtpExpiresAt(),
 	});
 
-	await sendMail({
+	await sendTemplateMail({
 		to: user.email,
 		subject,
-		html: buildHtml(otp),
+		template: templateName,
+		context: contextBuilder ? contextBuilder(otp) : {},
 	});
 
 	return otp;
@@ -128,11 +129,12 @@ router.post("/forgot-password", async (req, res) => {
 		user,
 		"reset_password",
 		"Password Reset for Your Online Auction Account",
-		(otp) => `
-      <p>Hi ${user.fullname},</p>
-      <p>Your OTP code for password reset is: <strong>${otp}</strong></p>
-      <p>This code will expire in ${OTP_EXPIRY_MINUTES} minutes.</p>
-    `,
+		"otp-reset-password",
+		(otp) => ({
+			fullname: user.fullname,
+			otp,
+			expiryMinutes: OTP_EXPIRY_MINUTES
+		})
 	);
 	return res.render("vwAccount/auth/verify-forgot-password-otp", {
 		email,
@@ -170,11 +172,12 @@ router.post("/resend-forgot-password-otp", async (req, res) => {
 		user,
 		"reset_password",
 		"New OTP for Password Reset",
-		(otp) => `
-      <p>Hi ${user.fullname},</p>
-      <p>Your new OTP code for password reset is: <strong>${otp}</strong></p>
-      <p>This code will expire in ${OTP_EXPIRY_MINUTES} minutes.</p>
-    `,
+		"otp-resend",
+		(otp) => ({
+			fullname: user.fullname,
+			otp,
+			expiryMinutes: OTP_EXPIRY_MINUTES
+		})
 	);
 	return res.render("vwAccount/auth/verify-forgot-password-otp", {
 		email,
@@ -228,11 +231,12 @@ router.post("/signin", async function (req, res) {
 			user,
 			"verify_email",
 			"Verify your Online Auction account",
-			(otp) => `
-        <p>Hi ${user.fullname},</p>
-        <p>Your OTP code is: <strong>${otp}</strong></p>
-        <p>This code will expire in ${OTP_EXPIRY_MINUTES} minutes.</p>
-      `,
+			"otp-verify-email",
+			(otp) => ({
+				fullname: user.fullname,
+				otp,
+				expiryMinutes: OTP_EXPIRY_MINUTES
+			})
 		);
 
 		return res.redirect(`/account/verify-email?email=${encodeURIComponent(email)}`);
@@ -318,15 +322,13 @@ router.post("/signup", async function (req, res) {
 		otpUser,
 		"verify_email",
 		"Verify your Online Auction account",
-		(otpCode) => `
-        <p>Hi ${fullname},</p>
-        <p>Thank you for registering at Online Auction.</p>
-        <p>Your OTP code is: <strong>${otpCode}</strong></p>
-        <p>This code will expire in ${OTP_EXPIRY_MINUTES} minutes.</p>
-        <p>You can enter this code on the verification page, or click the link below:</p>
-        <p><a href="${process.env.APP_BASE_URL}/account/verify-email?email=${encodeURIComponent(email)}">Verify your email</a></p>
-        <p>If you did not register, please ignore this email.</p>
-        `,
+		"otp-verify-email",
+		(otpCode) => ({
+			fullname: fullname,
+			otp: otpCode,
+			expiryMinutes: OTP_EXPIRY_MINUTES,
+			link: `${process.env.APP_BASE_URL}/account/verify-email?email=${encodeURIComponent(email)}`
+		})
 	);
 
 	console.log("User id: ", newUser.id, " OTP: ", otp);
@@ -389,11 +391,12 @@ router.post("/resend-otp", async (req, res) => {
 		user,
 		"verify_email",
 		"New OTP for email verification",
-		(otp) => `
-      <p>Hi ${user.fullname},</p>
-      <p>Your new OTP code is: <strong>${otp}</strong></p>
-      <p>This code will expire in ${OTP_EXPIRY_MINUTES} minutes.</p>
-    `,
+		"otp-resend",
+		(otp) => ({
+			fullname: user.fullname,
+			otp,
+			expiryMinutes: OTP_EXPIRY_MINUTES
+		})
 	);
 
 	return res.render("vwAccount/verify-otp", {

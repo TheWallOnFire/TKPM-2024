@@ -1,0 +1,12 @@
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+    <h2 style="color: #667eea;">Verify Your Account</h2>
+    <p>Hi <strong>{{fullname}}</strong>,</p>
+    <p>Thank you for registering at Online Auction.</p>
+    <p>Your OTP code is: <strong style="font-size: 24px; color: #667eea;">{{otp}}</strong></p>
+    <p>This code will expire in {{expiryMinutes}} minutes.</p>
+    {{#if link}}
+    <p>You can enter this code on the verification page, or click the link below:</p>
+    <p><a href="{{link}}" style="display: inline-block; background-color: #667eea; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; font-weight: bold;">Verify your email</a></p>
+    {{/if}}
+    <p>If you did not request this, please ignore this email.</p>
+</div>
