@@ -771,29 +771,17 @@ router.post("/comment", isAuthenticated, async (req, res) => {
 			// Send email to each recipient
 			for (const [recipientId, recipient] of recipientsMap) {
 				try {
-					await sendMail({
+					await sendTemplateMail({
 						to: recipient.email,
 						subject: `Seller answered a question on: ${product.name}`,
-						html: `
-              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                <h2 style="color: #667eea;">Seller Response on Product</h2>
-                <p>Dear <strong>${recipient.fullname}</strong>,</p>
-                <p>The seller has responded to a question on a product you're interested in:</p>
-                <div style="background-color: #f8f9fa; padding: 20px; border-radius: 10px; margin: 20px 0;">
-                  <p><strong>Product:</strong> ${product.name}</p>
-                  <p><strong>Seller:</strong> ${seller.fullname}</p>
-                  <p><strong>Answer:</strong></p>
-                  <p style="background-color: white; padding: 15px; border-radius: 5px; border-left: 4px solid #667eea;">${content}</p>
-                </div>
-                <div style="text-align: center; margin: 30px 0;">
-                  <a href="${productUrl}" style="display: inline-block; background-color: #667eea; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; font-weight: bold;">
-                    View Product
-                  </a>
-                </div>
-                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
-                <p style="color: #888; font-size: 12px;">This is an automated message from Online Auction. Please do not reply to this email.</p>
-              </div>
-            `,
+						template: "seller-answer-question",
+						context: {
+							recipientName: recipient.fullname,
+							productName: product.name,
+							sellerName: seller.fullname,
+							content: content,
+							productUrl: productUrl,
+						},
 					});
 				} catch (emailError) {
 					console.error(`Failed to send email to ${recipient.email}:`, emailError);
