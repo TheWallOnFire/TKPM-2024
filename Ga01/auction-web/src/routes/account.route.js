@@ -1,6 +1,7 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import passport from '../utils/passport.js';
+import * as otpModel from '../models/otp.model.js';
 import * as userModel from '../models/user.model.js';
 import * as upgradeRequestModel from '../models/upgradeRequest.model.js';
 import * as watchlistModel from '../models/watchlist.model.js';
@@ -8,6 +9,7 @@ import * as reviewModel from '../models/review.model.js';
 import * as autoBiddingModel from '../models/autoBidding.model.js';
 import { isAuthenticated } from '../middlewares/auth.mdw.js';
 import { sendMail } from '../utils/mailer.js';
+import { submitRating } from '../services/ReviewService.js';
 
 const router = express.Router();
 
@@ -82,7 +84,7 @@ router.post('/forgot-password', async (req, res) => {
   }
   const otp = generateOtp();
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 phút
-  await userModel.createOtp({
+  await otpModel.createOtp({
     user_id: user.id,
     otp_code: otp,
     purpose: 'reset_password',
@@ -104,7 +106,7 @@ router.post('/forgot-password', async (req, res) => {
 router.post('/verify-forgot-password-otp', async (req, res) => {
     const { email, otp } = req.body;
     const user = await userModel.findByEmail(email);
-    const otpRecord = await userModel.findValidOtp({
+    const otpRecord = await otpModel.findValidOtp({
       user_id: user.id,
       otp_code: otp,
       purpose: 'reset_password',
@@ -117,7 +119,7 @@ router.post('/verify-forgot-password-otp', async (req, res) => {
         error_message: 'Invalid or expired OTP.',
       });
     }
-    await userModel.markOtpUsed(otpRecord.id);
+    await otpModel.markOtpUsed(otpRecord.id);
     return res.render('vwAccount/auth/reset-password', { email });
 });
 router.post('/resend-forgot-password-otp', async (req, res) => {
@@ -131,7 +133,7 @@ router.post('/resend-forgot-password-otp', async (req, res) => {
   }
   const otp = generateOtp();
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 phút
-  await userModel.createOtp({
+  await otpModel.createOtp({
     user_id: user.id,
     otp_code: otp,
     purpose: 'reset_password',
@@ -197,7 +199,7 @@ router.post('/signin', async function (req, res) {
     const otp = generateOtp();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 phút
 
-    await userModel.createOtp({
+    await otpModel.createOtp({
       user_id: user.id,
       otp_code: otp,
       purpose: 'verify_email',
@@ -295,7 +297,7 @@ router.post('/signup', async function (req, res) {
 
   console.log('User id: ', newUser.id, ' OTP: ', otp);
 
-  await userModel.createOtp({
+  await otpModel.createOtp({
     user_id: newUser.id,
     otp_code: otp,
     purpose: 'verify_email',
@@ -338,7 +340,7 @@ router.post('/verify-email', async (req, res) => {
     });
   }
 
-  const otpRecord = await userModel.findValidOtp({
+  const otpRecord = await otpModel.findValidOtp({
     user_id: user.id,
     otp_code: otp,
     purpose: 'verify_email',
@@ -351,7 +353,7 @@ router.post('/verify-email', async (req, res) => {
     });
   }
 
-  await userModel.markOtpUsed(otpRecord.id);
+  await otpModel.markOtpUsed(otpRecord.id);
   await userModel.verifyUserEmail(user.id);
 
   req.session.success_message =
@@ -380,7 +382,7 @@ router.post('/resend-otp', async (req, res) => {
   const otp = generateOtp();
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 phút
 
-  await userModel.createOtp({
+  await otpModel.createOtp({
     user_id: user.id,
     otp_code: otp,
     purpose: 'verify_email',
@@ -597,31 +599,12 @@ router.get('/auctions', isAuthenticated, async (req, res) => {
 // Rate Seller - POST
 router.post('/won-auctions/:productId/rate-seller', isAuthenticated, async (req, res) => {
   try {
-    const currentUserId = req.session.authUser.id;
+    const userId = req.session.authUser.id;
     const productId = req.params.productId;
     const { seller_id, rating, comment } = req.body;
     
     // Validate rating
-    const ratingValue = rating === 'positive' ? 1 : -1;
-    
-    // Check if already rated
-    const existingReview = await reviewModel.findByReviewerAndProduct(currentUserId, productId);
-    if (existingReview) {
-      // Update existing review instead of creating new
-      await reviewModel.updateByReviewerAndProduct(currentUserId, productId, {
-        rating: ratingValue,
-        comment: comment || null
-      });
-    } else {
-      // Create new review
-      await reviewModel.create({
-        reviewer_id: currentUserId,
-        reviewed_user_id: seller_id,
-        product_id: productId,
-        rating: ratingValue,
-        comment: comment || null
-      });
-    }
+    await submitRating({ reviewerId: userId, revieweeId: seller_id, productId, rating, comment });
     
     res.json({ success: true });
   } catch (error) {
