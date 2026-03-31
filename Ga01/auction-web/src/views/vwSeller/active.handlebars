@@ -353,33 +353,6 @@
         });
     });
     
-    {{!-- Commented out delete functionality --}}
-    {{!-- 
-    // Xử lý sự kiện nút xóa
-    $('.btn-delete').on('click', function(e) {
-        e.preventDefault();
-        const id = $(this).data('id');
-        const name = $(this).data('name');
-        const form = $('#formDelete');
-        
-        form.attr('action', '/seller/products/delete'); 
-        $('#txtDeleteId').val(id);
-        
-        Swal.fire({
-            title: 'Are you sure?',
-            text: `You are about to delete product: "${name}". This action cannot be undone!`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#dc3545',
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Yes, delete it!'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                form.submit();
-            }
-        });
-    });
-    --}}
 </script>
 {{/section}}
 
