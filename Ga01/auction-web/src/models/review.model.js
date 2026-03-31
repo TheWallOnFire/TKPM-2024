@@ -36,14 +36,7 @@ export function getReviewsByUserId(user_id) {
         .orderBy('reviews.created_at', 'desc');
 }
 
-/**
- * Tạo review mới
- * @param {Object} reviewData - Dữ liệu review
- * @returns {Promise} Kết quả insert
- */
-export function createReview(reviewData) {
-    return db('reviews').insert(reviewData).returning('*');
-}
+
 /**
  * Lấy review của reviewer cho reviewee trên product cụ thể
  * @param {number} reviewer_id - ID người đánh giá
@@ -90,18 +83,15 @@ export function findByReviewerAndProduct(reviewer_id, product_id) {
 
 /**
  * Tạo review mới (cho bidder đánh giá seller)
- * @param {Object} data - {reviewer_id, reviewed_user_id, product_id, rating, comment}
+ * @param {Object} data - {reviewer_id, reviewee_id, product_id, rating, comment}
  * @returns {Promise} Kết quả insert
  */
-export function create(data) {
+export function create({ reviewer_id, reviewee_id, product_id, rating, comment }) {
     return db('reviews').insert({
-        reviewer_id: data.reviewer_id,
-        reviewee_id: data.reviewed_user_id,
-        product_id: data.product_id,
-        rating: data.rating,
-        comment: data.comment,
+        reviewer_id, reviewee_id, product_id, rating,
+        comment: comment || null,
         created_at: new Date()
-    });
+    }).returning('*');
 }
 
 /**

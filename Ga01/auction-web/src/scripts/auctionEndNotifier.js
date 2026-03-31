@@ -4,7 +4,8 @@
  */
 
 import * as productModel from '../models/product.model.js';
-import { sendMail, sendTemplateMail } from '../utils/mailer.js';
+import { sendMail } from '../utils/mailer.js';
+import { winnerEmail, sellerWithWinnerEmail, sellerNoBiddersEmail } from '../templates/emails/auctionEmails.js';
 
 /**
  * Kiểm tra các đấu giá kết thúc và gửi email thông báo
@@ -27,17 +28,16 @@ export async function checkAndNotifyEndedAuctions() {
         if (auction.highest_bidder_id) {
           // Gửi email cho người thắng
           if (auction.winner_email) {
-            await sendTemplateMail({
-              to: auction.winner_email,
-              subject: `🎉 Congratulations! You won the auction: ${auction.name}`,
-              template: 'auction-winner',
-              context: {
-                winnerName: auction.winner_name,
-                productName: auction.name,
-                currentPrice: auction.current_price,
-                productUrl: productUrl
-              }
-            });
+            await sendMail({
+  to: auction.winner_email,
+  subject: `🎉 Congratulations! You won: ${auction.name}`,
+  html: winnerEmail({
+    winnerName: auction.winner_name,
+    productName: auction.name,
+    currentPrice: auction.current_price,
+    productUrl
+  })
+});
             console.log(`✅ Winner notification sent to ${auction.winner_email} for product #${auction.id}`);
           }
 
@@ -46,14 +46,13 @@ export async function checkAndNotifyEndedAuctions() {
             await sendTemplateMail({
               to: auction.seller_email,
               subject: `🔔 Auction Ended: ${auction.name} - Winner Found!`,
-              template: 'auction-ended-seller',
-              context: {
+              html: sellerWithWinnerEmail({
                 sellerName: auction.seller_name,
                 productName: auction.name,
                 winnerName: auction.winner_name,
                 currentPrice: auction.current_price,
-                productUrl: productUrl
-              }
+                productUrl
+              })
             });
             console.log(`✅ Seller notification sent to ${auction.seller_email} for product #${auction.id}`);
           }
@@ -63,12 +62,11 @@ export async function checkAndNotifyEndedAuctions() {
             await sendTemplateMail({
               to: auction.seller_email,
               subject: `⏰ Auction Ended: ${auction.name} - No Bidders`,
-              template: 'auction-ended-no-bidder',
-              context: {
+              html: sellerNoBiddersEmail({
                 sellerName: auction.seller_name,
                 productName: auction.name,
-                newAuctionUrl: `${process.env.BASE_URL || 'http://localhost:3005'}/seller/add`
-              }
+                baseUrl: process.env.BASE_URL || 'http://localhost:3005'
+              })
             });
             console.log(`✅ Seller notification (no bidders) sent to ${auction.seller_email} for product #${auction.id}`);
           }

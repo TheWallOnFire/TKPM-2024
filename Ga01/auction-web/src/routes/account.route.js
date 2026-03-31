@@ -1,13 +1,15 @@
-import express from "express";
-import bcrypt from "bcryptjs";
-import passport from "../utils/passport.js";
-import * as userModel from "../models/user.model.js";
-import * as upgradeRequestModel from "../models/upgradeRequest.model.js";
-import * as watchlistModel from "../models/watchlist.model.js";
-import * as reviewModel from "../models/review.model.js";
-import * as autoBiddingModel from "../models/autoBidding.model.js";
-import { isAuthenticated } from "../middlewares/auth.mdw.js";
-import { sendTemplateMail } from "../utils/mailer.js";
+import express from 'express';
+import bcrypt from 'bcryptjs';
+import passport from '../utils/passport.js';
+import * as otpModel from '../models/otp.model.js';
+import * as userModel from '../models/user.model.js';
+import * as upgradeRequestModel from '../models/upgradeRequest.model.js';
+import * as watchlistModel from '../models/watchlist.model.js';
+import * as reviewModel from '../models/review.model.js';
+import * as autoBiddingModel from '../models/autoBidding.model.js';
+import { isAuthenticated } from '../middlewares/auth.mdw.js';
+import { sendMail } from '../utils/mailer.js';
+import { submitRating } from '../services/ReviewService.js';
 
 const router = express.Router();
 
@@ -117,72 +119,84 @@ router.get("/verify-email", (req, res) => {
 router.get("/forgot-password", (req, res) => {
 	res.render("vwAccount/auth/forgot-password");
 });
-router.post("/forgot-password", async (req, res) => {
-	const { email } = req.body;
-	const user = await userModel.findByEmail(email);
-	if (!user) {
-		return res.render("vwAccount/auth/forgot-password", {
-			error_message: "Email not found.",
-		});
-	}
-	await createOtpAndSendMail(
-		user,
-		"reset_password",
-		"Password Reset for Your Online Auction Account",
-		"otp-reset-password",
-		(otp) => ({
-			fullname: user.fullname,
-			otp,
-			expiryMinutes: OTP_EXPIRY_MINUTES
-		})
-	);
-	return res.render("vwAccount/auth/verify-forgot-password-otp", {
-		email,
-	});
+router.post('/forgot-password', async (req, res) => {
+  const { email } = req.body;
+  const user = await userModel.findByEmail(email);
+  if (!user) {
+    return res.render('vwAccount/auth/forgot-password', {
+      error_message: 'Email not found.',
+    });
+  }
+  const otp = generateOtp();
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 phút
+  await otpModel.createOtp({
+    user_id: user.id,
+    otp_code: otp,
+    purpose: 'reset_password',
+    expires_at: expiresAt,
+  });
+  await sendMail({
+    to: email,
+    subject: 'Password Reset for Your Online Auction Account',
+    html: `
+      <p>Hi ${user.fullname},</p>
+      <p>Your OTP code for password reset is: <strong>${otp}</strong></p>
+      <p>This code will expire in 15 minutes.</p>
+    `,
+  });
+  return res.render('vwAccount/auth/verify-forgot-password-otp', {
+    email,
+  });
 });
-router.post("/verify-forgot-password-otp", async (req, res) => {
-	const { email, otp } = req.body;
-	const user = await userModel.findByEmail(email);
-	const otpRecord = await userModel.findValidOtp({
-		user_id: user.id,
-		otp_code: otp,
-		purpose: "reset_password",
-	});
-	console.log("Verifying OTP for email:", email, " OTP:", otp);
-	if (!otpRecord) {
-		console.log("Invalid OTP attempt for email:", email);
-		return res.render("vwAccount/auth/verify-forgot-password-otp", {
-			email,
-			error_message: "Invalid or expired OTP.",
-		});
-	}
-	await userModel.markOtpUsed(otpRecord.id);
-	return res.render("vwAccount/auth/reset-password", { email });
+router.post('/verify-forgot-password-otp', async (req, res) => {
+    const { email, otp } = req.body;
+    const user = await userModel.findByEmail(email);
+    const otpRecord = await otpModel.findValidOtp({
+      user_id: user.id,
+      otp_code: otp,
+      purpose: 'reset_password',
+    });
+    console.log('Verifying OTP for email:', email, ' OTP:', otp);
+    if (!otpRecord) {
+      console.log('Invalid OTP attempt for email:', email);
+      return res.render('vwAccount/auth/verify-forgot-password-otp', {
+        email,
+        error_message: 'Invalid or expired OTP.',
+      });
+    }
+    await otpModel.markOtpUsed(otpRecord.id);
+    return res.render('vwAccount/auth/reset-password', { email });
 });
-router.post("/resend-forgot-password-otp", async (req, res) => {
-	const { email } = req.body;
-	const user = await userModel.findByEmail(email);
-	if (!user) {
-		return res.render("vwAccount/auth/verify-forgot-password-otp", {
-			email,
-			error_message: "User not found.",
-		});
-	}
-	await createOtpAndSendMail(
-		user,
-		"reset_password",
-		"New OTP for Password Reset",
-		"otp-resend",
-		(otp) => ({
-			fullname: user.fullname,
-			otp,
-			expiryMinutes: OTP_EXPIRY_MINUTES
-		})
-	);
-	return res.render("vwAccount/auth/verify-forgot-password-otp", {
-		email,
-		info_message: "We have sent a new OTP to your email. Please check your inbox.",
-	});
+router.post('/resend-forgot-password-otp', async (req, res) => {
+  const { email } = req.body;
+  const user = await userModel.findByEmail(email);
+  if (!user) {
+    return res.render('vwAccount/auth/verify-forgot-password-otp', {
+      email,
+      error_message: 'User not found.',
+    });
+  }
+  const otp = generateOtp();
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 phút
+  await otpModel.createOtp({
+    user_id: user.id,
+    otp_code: otp,
+    purpose: 'reset_password',
+    expires_at: expiresAt,
+  });
+  await sendMail({
+    to: email,
+    subject: 'New OTP for Password Reset',
+    html: `
+      <p>Hi ${user.fullname},</p>
+      <p>Your new OTP code for password reset is: <strong>${otp}</strong></p>
+      <p>This code will expire in 15 minutes.</p>
+    `,
+  });
+  return res.render('vwAccount/auth/verify-forgot-password-otp', {
+    email,
+    info_message: 'We have sent a new OTP to your email. Please check your inbox.',
+  });
 });
 router.post("/reset-password", async (req, res) => {
 	const { email, new_password, confirm_new_password } = req.body;
@@ -239,8 +253,12 @@ router.post("/signin", async function (req, res) {
 			})
 		);
 
-		return res.redirect(`/account/verify-email?email=${encodeURIComponent(email)}`);
-	}
+    await otpModel.createOtp({
+      user_id: user.id,
+      otp_code: otp,
+      purpose: 'verify_email',
+      expires_at: expiresAt,
+    });
 
 	// Đã verify -> login bình thường
 	req.session.isAuthenticated = true;
@@ -248,7 +266,7 @@ router.post("/signin", async function (req, res) {
 	const returnUrl = req.session.returnUrl || "/";
 	delete req.session.returnUrl;
 	return res.redirect(returnUrl);
-});
+}});
 
 // POST /signup
 router.post("/signup", async function (req, res) {
@@ -310,7 +328,12 @@ router.post("/signup", async function (req, res) {
 		role: "bidder",
 	};
 
-	const newUser = await userModel.add(user);
+  await otpModel.createOtp({
+    user_id: newUser.id,
+    otp_code: otp,
+    purpose: 'verify_email',
+    expires_at: expiresAt,
+  });
 
 	const otpUser = {
 		id: newUser.id,
@@ -349,11 +372,11 @@ router.post("/verify-email", async (req, res) => {
 		});
 	}
 
-	const otpRecord = await userModel.findValidOtp({
-		user_id: user.id,
-		otp_code: otp,
-		purpose: "verify_email",
-	});
+  const otpRecord = await otpModel.findValidOtp({
+    user_id: user.id,
+    otp_code: otp,
+    purpose: 'verify_email',
+  });
 
 	if (!otpRecord) {
 		return res.render("vwAccount/auth/verify-otp", {
@@ -362,8 +385,8 @@ router.post("/verify-email", async (req, res) => {
 		});
 	}
 
-	await userModel.markOtpUsed(otpRecord.id);
-	await userModel.verifyUserEmail(user.id);
+  await otpModel.markOtpUsed(otpRecord.id);
+  await userModel.verifyUserEmail(user.id);
 
 	req.session.success_message = "Your email has been verified. You can sign in now.";
 	return res.redirect("/account/signin");
@@ -399,10 +422,27 @@ router.post("/resend-otp", async (req, res) => {
 		})
 	);
 
-	return res.render("vwAccount/verify-otp", {
-		email,
-		info_message: "We have sent a new OTP to your email. Please check your inbox.",
-	});
+  await otpModel.createOtp({
+    user_id: user.id,
+    otp_code: otp,
+    purpose: 'verify_email',
+    expires_at: expiresAt,
+  });
+
+  await sendMail({
+    to: email,
+    subject: 'New OTP for email verification',
+    html: `
+      <p>Hi ${user.fullname},</p>
+      <p>Your new OTP code is: <strong>${otp}</strong></p>
+      <p>This code will expire in 15 minutes.</p>
+    `,
+  });
+
+  return res.render('vwAccount/verify-otp', {
+    email,
+    info_message: 'We have sent a new OTP to your email. Please check your inbox.',
+  });
 });
 
 // GET /profile - HIỂN THỊ PROFILE & THÔNG BÁO
@@ -582,39 +622,20 @@ router.get("/auctions", isAuthenticated, async (req, res) => {
 });
 
 // Rate Seller - POST
-router.post("/won-auctions/:productId/rate-seller", isAuthenticated, async (req, res) => {
-	try {
-		const currentUserId = req.session.authUser.id;
-		const productId = req.params.productId;
-		const { seller_id, rating, comment } = req.body;
-
-		// Validate rating
-		const ratingValue = rating === "positive" ? 1 : -1;
-
-		// Check if already rated
-		const existingReview = await reviewModel.findByReviewerAndProduct(currentUserId, productId);
-		if (existingReview) {
-			// Update existing review instead of creating new
-			await reviewModel.updateByReviewerAndProduct(currentUserId, productId, {
-				rating: ratingValue,
-				comment: comment || null,
-			});
-		} else {
-			// Create new review
-			await reviewModel.create({
-				reviewer_id: currentUserId,
-				reviewed_user_id: seller_id,
-				product_id: productId,
-				rating: ratingValue,
-				comment: comment || null,
-			});
-		}
-
-		res.json({ success: true });
-	} catch (error) {
-		console.error("Error rating seller:", error);
-		res.json({ success: false, message: "Failed to submit rating." });
-	}
+router.post('/won-auctions/:productId/rate-seller', isAuthenticated, async (req, res) => {
+  try {
+    const userId = req.session.authUser.id;
+    const productId = req.params.productId;
+    const { seller_id, rating, comment } = req.body;
+    
+    // Validate rating
+    await submitRating({ reviewerId: userId, revieweeId: seller_id, productId, rating, comment });
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error rating seller:', error);
+    res.json({ success: false, message: 'Failed to submit rating.' });
+  }
 });
 
 // Rate Seller - PUT (Edit)

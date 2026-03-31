@@ -49,7 +49,18 @@
         }
 
         // 5. Validate reCAPTCHA
-        const captchaResponse = grecaptcha.getResponse();
+        let captchaResponse = '';
+        try {
+            captchaResponse = grecaptcha.getResponse();
+        } catch (e) {
+            Swal.fire({
+                icon: 'error',
+                title: 'System Error',
+                text: 'reCAPTCHA is not configured properly (missing Site Key). Please contact the administrator.'
+            });
+            return;
+        }
+        
         if (captchaResponse.length === 0) {
             Swal.fire({
                 icon: 'warning',
