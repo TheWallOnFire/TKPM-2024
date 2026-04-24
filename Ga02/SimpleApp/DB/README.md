@@ -1,0 +1,1 @@
+# This is guide to help server connect to DB
