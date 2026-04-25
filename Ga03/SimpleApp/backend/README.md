@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Elasticsearch-005571?style=for-the-badge&logo=elasticsearch&logoColor=white" alt="Elasticsearch">
 </p>
 
-The backend acts as the high-performance orchestration layer between the frontend and Elasticsearch. It handles complex **Query DSL** construction and enforces a strict **"No-Cache"** policy for accurate benchmarking.
+The backend acts as the high-performance orchestration layer between the frontend and Elasticsearch. It constructs complex **Query DSL** to search across book metadata fields including titles, authors, and ISBNs.
 
 ---
 
@@ -28,12 +28,12 @@ graph TD
 
 All requests and responses use `application/json`.
 
-### 1. Full-text Search
+### 1. Metadata Deep Search
 `GET /api/v1/books/search`
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
-| `q` | `string` | Search keywords for titles and descriptions. |
+| `q` | `string` | Keywords for titles, authors, and descriptions. |
 
 **Example Response:**
 ```json
@@ -44,6 +44,7 @@ All requests and responses use `application/json`.
     {
       "id": "1",
       "title": "Harry Potter",
+      "author": "J.K. Rowling",
       "highlight": "...character <strong>Harry</strong>...",
       "score": 12.5
     }
@@ -51,19 +52,19 @@ All requests and responses use `application/json`.
 }
 ```
 
-### 2. Type-ahead Suggestions
+### 2. Instant Suggestions
 `GET /api/v1/books/suggest`
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
-| `q` | `string` | Partial keyword for instant title suggestions. |
+| `q` | `string` | Partial keyword for instant title/author suggestions. |
 
-### 3. Book Details
+### 3. Comprehensive Metadata
 `GET /api/v1/books/:id`
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
-| `id` | `string` | Unique book identifier. |
+| `id` | `string` | Unique identifier to fetch full book metadata. |
 
 ---
 
@@ -72,7 +73,7 @@ All requests and responses use `application/json`.
 To ensure raw engine performance is measured, the backend implements:
 
 1.  **Elasticsearch Policy:** Appends `?request_cache=false` to every outgoing query.
-2.  **API Policy:** Returns `Cache-Control: no-store, no-cache, must-revalidate` headers to prevent any client-side or intermediary caching.
+2.  **API Policy:** Returns `Cache-Control: no-store, no-cache, must-revalidate` headers to prevent intermediary caching.
 
 ---
 

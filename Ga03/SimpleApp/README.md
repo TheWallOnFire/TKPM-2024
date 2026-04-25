@@ -2,9 +2,9 @@
 
 # 📚 Book Search Engine
 
-**A modern, high-performance search experience powered by Elasticsearch.**
+**A high-performance metadata search platform powered by Elasticsearch.**
 
-![Book Search Engine UI Mockup](file:///C:/Users/LAPTOPBKU.COM/.gemini/antigravity/brain/b8630d35-3600-441a-aa45-09869acb6564/book_search_engine_ui_mockup_1777113478596.png)
+![Book Search Engine UI Mockup](/C:/Users/LAPTOPBKU.COM/.gemini/antigravity/brain/b8630d35-3600-441a-aa45-09869acb6564/book_search_engine_ui_mockup_1777113478596.png)
 
 <p align="center">
   <img src="https://img.shields.io/badge/Elasticsearch-8.10.0-005571?style=for-the-badge&logo=elasticsearch&logoColor=white" alt="Elasticsearch">
@@ -19,11 +19,9 @@
 
 ## 🌟 Project Overview
 
-### 🇬🇧 English
-This project showcases a professional search architecture built for speed and precision. It leverages advanced **Elasticsearch** features like custom analyzers, fuzzy matching, and real-time suggestions, all while maintaining a "raw performance" profile by disabling internal caching for benchmarking.
+This project implements a professional search architecture designed for speed and precision in managing book metadata. It leverages advanced **Elasticsearch** features like custom analyzers, fuzzy matching, and real-time suggestions to provide a seamless search experience across titles, authors, ISBNs, and categories.
 
-### 🇻🇳 Tiếng Việt
-Dự án này trình bày một kiến trúc tìm kiếm chuyên nghiệp được xây dựng để đạt tốc độ và độ chính xác tối ưu. Hệ thống tận dụng các tính năng nâng cao của **Elasticsearch** như bộ phân tích tùy chỉnh (analyzers), so khớp mờ (fuzzy matching) và gợi ý thời gian thực (real-time suggestions), đồng thời duy trì hồ sơ "hiệu năng thuần" bằng cách tắt bộ nhớ đệm nội bộ để phục vụ mục đích đo lường (benchmarking).
+The system is optimized for benchmarking, maintaining a "raw performance" profile by disabling internal caching to demonstrate the engine's true capabilities.
 
 ---
 
@@ -31,11 +29,12 @@ Dự án này trình bày một kiến trúc tìm kiếm chuyên nghiệp đư�
 
 | Feature | Description |
 | :--- | :--- |
-| 🔍 **Full-text Search** | Search through vast libraries of titles and descriptions with sub-millisecond response times. |
-| ⌨️ **Type-ahead (Autocomplete)** | Instant suggestions as you type, powered by `search_as_you_type` mapping. |
-| 🧠 **Intelligent Fuzzy Matching** | Robust handling of typos and spelling errors (e.g., "Hary Poter" → "Harry Potter"). |
-| 🖍️ **Rich Highlighting** | Dynamic visual feedback by highlighting matching keywords in real-time results. |
-| ⚡ **Raw Performance** | Benchmarked with `request_cache=false` to demonstrate the true power of the engine. |
+| 🔍 **Metadata Deep Search** | Instant search across titles, authors, and descriptions with sub-millisecond response. |
+| ⌨️ **Type-ahead Suggestions** | Real-time title and author suggestions as you type. |
+| 🧠 **Intelligent Fuzzy Matching** | Robust handling of typos and variations (e.g., "Hary Poter" → "Harry Potter"). |
+| 🏷️ **Categorical Filtering** | Advanced indexing for categories, genres, and ISBN identifiers. |
+| 🖍️ **Rich Highlighting** | Dynamic visual feedback highlighting matched keywords in search results. |
+| ⚡ **No-Cache Benchmarking** | Enforced `request_cache=false` to measure raw engine processing time. |
 
 ---
 
@@ -43,9 +42,9 @@ Dự án này trình bày một kiến trúc tìm kiếm chuyên nghiệp đư�
 
 The project is structured as a modular 3-tier system:
 
-1.  **🗄️ Database (Elasticsearch):** High-speed indexing with custom ICU analyzers for Vietnamese language support.
+1.  **🗄️ Database (Elasticsearch):** Optimized indexing with ICU analyzers for high-accuracy text processing.
 2.  **⚙️ Backend (Node.js/Express):** Robust API layer handling Query DSL construction and enforcing performance policies.
-3.  **🖥️ Frontend (React/Vite):** A premium, responsive UI featuring debounced input and real-time latency metrics.
+3.  **🖥️ Frontend (React/Vite):** A premium UI featuring debounced input, metadata-rich results, and real-time latency metrics.
 
 ### 📁 Project Directory
 ```plaintext
@@ -94,7 +93,7 @@ The project is structured as a modular 3-tier system:
 
 ## ⏱ Performance Benchmarking
 
-To demonstrate the raw capabilities of the search engine, we bypass standard caching layers:
+The system is specifically designed to measure raw search performance:
 - **Server Side:** Every request includes `request_cache=false`.
 - **Client Side:** The UI displays the `took` metric (internal ES time) and total round-trip latency.
 
@@ -102,9 +101,9 @@ To demonstrate the raw capabilities of the search engine, we bypass standard cac
 
 ## 🛠 Deployment
 
-For full containerization and production-ready setups, please refer to the [Docker Deployment Guide](docker.md).
+For full containerization and production-ready setups, please refer to the [Docker Deployment Guide](docker.md). For a deep dive into how the components interact, see the [System Interaction Flow](flow.md).
 
 <div align="center">
-  <sub>Built with ❤️ for High-Performance Search Enthusiasts</sub>
+  <sub>Built with ❤️ for Metadata Search Enthusiasts</sub>
 </div>
 
