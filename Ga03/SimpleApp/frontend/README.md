@@ -1,4 +1,4 @@
-# 🎨 Book Search Engine - Frontend UI
+# Book Search Engine - Frontend UI
 
 <p align="left">
   <img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React">
@@ -8,35 +8,35 @@
 
 A premium, metadata-focused search interface designed for fluid interactions and high-performance monitoring.
 
-![UI Mockup](/C:/Users/LAPTOPBKU.COM/.gemini/antigravity/brain/b8630d35-3600-441a-aa45-09869acb6564/book_search_engine_ui_mockup_1777113478596.png)
-
 ---
 
 ## 🌟 1. Core UX Features
 
 ### 🔍 Intelligent Metadata Search
-*   **Universal Search Bar:** Deep search across titles, authors, and ISBNs.
-*   **Instant Suggestions:** Real-time feedback for both book titles and authors.
-*   **Optimized Debouncing:** 300ms logic to ensure a smooth, lag-free experience.
+- **Universal Search Bar:** Deep search across titles, authors, and ISBNs.
+- **Instant Suggestions:** Real-time feedback for both book titles and authors.
+- **Optimized Debouncing:** 300ms logic via custom `useDebounce` hook to ensure a smooth, lag-free experience.
 
 ### 📚 Metadata-Rich Results
-*   **Comprehensive Cards:** Each result displays the title, author, ISBN, and categories.
-*   **Relevancy Ranking:** Dynamic sorting based on Elasticsearch scoring.
-*   **Visual Highlights:** Real-time highlighting of search terms within the results.
+- **Comprehensive Cards (`MetadataCard`):** Each result displays the title, author, ISBN, and categories.
+- **Relevancy Ranking:** Dynamic sorting based on Elasticsearch scoring.
+- **Visual Highlights:** Real-time highlighting of search terms within the results.
 
 ### ⚡ Performance Dashboard
-*   **Raw Latency Metrics:** Direct display of the Elasticsearch `took` time.
-*   **Round-trip Monitoring:** End-to-end request tracking for performance audits.
-*   **Live Inventory:** Real-time total record count for current search parameters.
+- **Raw Latency Metrics:** Direct display of the Elasticsearch `took` time.
+- **Round-trip Monitoring:** End-to-end request tracking for performance audits.
+- **Live Inventory:** Real-time total record count for current search parameters.
 
 ---
 
 ## 🛠️ 2. Technology Stack
 
-- **Framework:** React.js (Vite)
-- **Styling:** Tailwind CSS / Modern Glassmorphism
-- **API Client:** Axios
-- **State:** React Hooks & Context API
+| Technology | Usage |
+| :--- | :--- |
+| **React.js (Vite)** | Framework |
+| **Tailwind CSS** | Styling / Modern Glassmorphism |
+| **Axios** | API Client |
+| **React Hooks** | State management (`useSearch`, `useDebounce`) |
 
 ---
 
@@ -55,9 +55,9 @@ VITE_API_BASE_URL=http://localhost:5000/api/v1
 ```plaintext
 /src
   ├── components/   # UI components (SearchBar, MetadataCard, PerformanceMetrics)
-  ├── hooks/        # Custom search & debounce logic
-  ├── services/     # API service definitions
-  ├── assets/       # Styles & Static Media
+  ├── hooks/        # Custom search & debounce logic (useSearch, useDebounce)
+  ├── services/     # API service definitions (Axios)
+  ├── assets/       # Static Media
   └── App.jsx       # Main Entry Point
 ```
 
@@ -65,18 +65,14 @@ VITE_API_BASE_URL=http://localhost:5000/api/v1
 
 ## 🚀 5. Launch Pad
 
-1.  **Dependency Installation:**
+1. **Dependency Installation:**
     ```bash
     npm install
     ```
-2.  **Dev Server Launch:**
+
+2. **Dev Server Launch:**
     ```bash
     npm run dev
     ```
-    UI will be available at `http://localhost:3000`.
 
----
-<div align="center">
-  <sub>Crafted for an Unparalleled Metadata Search Experience</sub>
-</div>
-
+UI will be available at [http://localhost:3000](http://localhost:3000).
