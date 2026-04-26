@@ -7,7 +7,6 @@ RUN corepack enable
 
 # Copy workspace configuration and lockfile
 COPY package.json yarn.lock .yarnrc.yml ./
-COPY .yarn ./.yarn
 
 # Copy package configurations for all workspaces
 COPY backend/package.json ./backend/

@@ -61,33 +61,41 @@ The project is structured as a modular 3-tier system:
 ## 🚀 Getting Started
 
 ### Prerequisites
-*   **Docker & Docker Compose** (Recommended)
+*   **Docker & Docker Compose** (Highly Recommended)
 *   **Node.js** (v18+)
 
-### Quick Launch Sequence
+### 🐳 Quick Start (Docker)
 
-1.  **Initialize the Engine:**
-    ```bash
-    docker run -p 9200:9200 -e "discovery.type=single-node" -e "xpack.security.enabled=false" elasticsearch:8.10.0
-    ```
+This is the fastest way to get the entire stack running:
 
-2.  **Seed the Data:**
+1.  **Start the System:**
     ```bash
-    cd DB && npm install && node import-data.js
+    docker-compose up -d --build
     ```
+    *This builds and starts the Frontend, Backend, and Elasticsearch.*
 
-3.  **Power Up the API:**
+2.  **Seed the Search Engine:**
     ```bash
-    cd ../backend && npm install && npm start
+    docker-compose exec backend node scripts/import-data.js
     ```
+    *This creates the index and imports the book metadata.*
 
-4.  **Launch the UI:**
-    ```bash
-    cd ../frontend && npm install && npm run dev
-    ```
+3.  **Explore:**
+    - **Frontend UI:** [http://localhost:3000](http://localhost:3000)
+    - **Backend API:** [http://localhost:5000/health](http://localhost:5000/health)
+
+---
+
+### 💻 Local Development (Optional)
+
+If you prefer to run services individually without Docker, you will need **Yarn** installed.
+
+1.  **Elasticsearch:** Ensure an instance is running at `http://localhost:9200`.
+2.  **Run:** `yarn install` followed by `yarn dev`.
+3.  **Seed Data:** `cd backend && node scripts/import-data.js`.
 
 > [!TIP]
-> Access the application at `http://localhost:3000` once the frontend server is running.
+> Use `docker-compose down` to stop and clean up the containerized environment.
 
 ---
 
