@@ -12,7 +12,7 @@ This guide covers the specialized Elasticsearch mapping and core Query DSL requi
 
 ## 🏗️ 1. Optimized Data Mapping
 
-Our schema is engineered for **Full-text Search (FTS)** and **Real-time Autocomplete** across multiple metadata fields. We utilize the `icu_analyzer` for superior multilingual text processing and normalization.
+Our schema is engineered for **Full-text Search (FTS)** and **Real-time Autocomplete** across multiple metadata fields. We utilize a custom analyzer (`standard` tokenizer + `lowercase` + `asciifolding` filters) for robust text processing and normalization.
 
 **Index:** `book_metadata`
 
@@ -23,7 +23,11 @@ PUT /book_metadata
   "settings": {
     "analysis": {
       "analyzer": {
-        "book_content_analyzer": { "type": "icu_analyzer" } 
+        "book_content_analyzer": {
+          "type": "custom",
+          "tokenizer": "standard",
+          "filter": ["lowercase", "asciifolding"]
+        }
       }
     }
   },
@@ -40,7 +44,10 @@ PUT /book_metadata
       "author": {
         "type": "text",
         "analyzer": "book_content_analyzer",
-        "fields": { "keyword": { "type": "keyword" } }
+        "fields": {
+          "suggest": { "type": "search_as_you_type" },
+          "keyword": { "type": "keyword" }
+        }
       },
       "description": { "type": "text", "analyzer": "book_content_analyzer" },
       "categories": { "type": "keyword" },
@@ -121,7 +128,7 @@ GET /book_metadata/_search
 
 - [x] **Search-as-you-type** (Sub-100ms latency)
 - [x] **Fuzzy Logic** (Handles typos gracefully)
-- [x] **Multilingual Support** (ICU Analyzer)
+- [x] **Multilingual Support** (Custom Analyzer with asciifolding)
 - [x] **Metadata Filtering** (ISBN, Categories, Authors)
 - [x] **No-Cache Ready** (For benchmark accuracy)
 
@@ -129,4 +136,4 @@ GET /book_metadata/_search
 <div align="center">
   <sub>Data Foundation for the Future of Search</sub>
 </div>
-
+

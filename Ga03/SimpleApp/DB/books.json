@@ -1,0 +1,551 @@
+[
+  {
+    "title": "Harry Potter and the Philosopher's Stone",
+    "author": "J.K. Rowling",
+    "description": "Harry Potter has never even heard of Hogwarts when the letters start dropping on the doormat at number four, Privet Drive. Addressed in green ink on yellowish parchment with a purple seal, they are swiftly confiscated by his grisly aunt and uncle.",
+    "categories": ["Fantasy", "Young Adult", "Fiction"],
+    "isbn": "978-0747532699",
+    "publish_date": "1997-06-26",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780747532699-L.jpg"
+  },
+  {
+    "title": "Harry Potter and the Chamber of Secrets",
+    "author": "J.K. Rowling",
+    "description": "Ever since Harry Potter had come home for the summer, the Dursleys had been so mean and hideous that all Harry wanted was to get back to the Hogwarts School for Witchcraft and Wizardry.",
+    "categories": ["Fantasy", "Young Adult", "Fiction"],
+    "isbn": "978-0747538486",
+    "publish_date": "1998-07-02",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780747538486-L.jpg"
+  },
+  {
+    "title": "Harry Potter and the Prisoner of Azkaban",
+    "author": "J.K. Rowling",
+    "description": "Harry Potter, along with his best friends, Ron and Hermione, is about to start his third year at Hogwarts School of Witchcraft and Wizardry. Harry can't wait to get back to school after the summer holidays.",
+    "categories": ["Fantasy", "Young Adult", "Fiction"],
+    "isbn": "978-0747542155",
+    "publish_date": "1999-07-08",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780747542155-L.jpg"
+  },
+  {
+    "title": "Harry Potter and the Goblet of Fire",
+    "author": "J.K. Rowling",
+    "description": "The Triwizard Tournament is to be held at Hogwarts. Only wizards who are over seventeen are allowed to enter – but that doesn't stop Harry dreaming that he will win the competition.",
+    "categories": ["Fantasy", "Young Adult", "Fiction"],
+    "isbn": "978-0747546245",
+    "publish_date": "2000-07-08",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780747546245-L.jpg"
+  },
+  {
+    "title": "The Great Gatsby",
+    "author": "F. Scott Fitzgerald",
+    "description": "The story of the mysteriously wealthy Jay Gatsby and his love for the beautiful Daisy Buchanan, of lavish parties on Long Island at a time when The New York Times noted gin was the national drink and sex the national obsession.",
+    "categories": ["Classic", "Fiction", "Literature"],
+    "isbn": "978-0743273565",
+    "publish_date": "1925-04-10",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780743273565-L.jpg"
+  },
+  {
+    "title": "To Kill a Mockingbird",
+    "author": "Harper Lee",
+    "description": "The unforgettable novel of a childhood in a sleepy Southern town and the crisis of conscience that rocked it. Through the young eyes of Scout and Jem Finch, Harper Lee explores with rich humor and unswerving honesty the irrationality of adult attitudes toward race and class.",
+    "categories": ["Classic", "Fiction", "Historical"],
+    "isbn": "978-0060935467",
+    "publish_date": "1960-07-11",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780060935467-L.jpg"
+  },
+  {
+    "title": "1984",
+    "author": "George Orwell",
+    "description": "Among the seminal texts of the 20th century, Nineteen Eighty-Four is a rare work that grows more haunting as its dystopian purgatory becomes more real. Published in 1949, the book offers political satirist George Orwell's nightmarish vision of a totalitarian, bureaucratic world.",
+    "categories": ["Dystopian", "Fiction", "Science Fiction"],
+    "isbn": "978-0451524935",
+    "publish_date": "1949-06-08",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780451524935-L.jpg"
+  },
+  {
+    "title": "Pride and Prejudice",
+    "author": "Jane Austen",
+    "description": "Since its immediate success in 1813, Pride and Prejudice has remained one of the most popular novels in the English language. Jane Austen called this brilliant work her own darling child and its vivacious heroine Elizabeth Bennet is as dearly loved today as ever.",
+    "categories": ["Classic", "Romance", "Fiction"],
+    "isbn": "978-0141439518",
+    "publish_date": "1813-01-28",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780141439518-L.jpg"
+  },
+  {
+    "title": "The Hobbit",
+    "author": "J.R.R. Tolkien",
+    "description": "Bilbo Baggins is a hobbit who enjoys a comfortable, unambitious life, rarely traveling any farther than his pantry or cellar. But his contentment is disturbed when the wizard Gandalf and a company of dwarves arrive on his doorstep one day.",
+    "categories": ["Fantasy", "Adventure", "Fiction"],
+    "isbn": "978-0547928227",
+    "publish_date": "1937-09-21",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780547928227-L.jpg"
+  },
+  {
+    "title": "The Lord of the Rings: The Fellowship of the Ring",
+    "author": "J.R.R. Tolkien",
+    "description": "One Ring to rule them all, One Ring to find them, One Ring to bring them all and in the darkness bind them. In ancient times the Rings of Power were crafted by the Elven-smiths, and Sauron forged the One Ring.",
+    "categories": ["Fantasy", "Adventure", "Fiction"],
+    "isbn": "978-0618640157",
+    "publish_date": "1954-07-29",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780618640157-L.jpg"
+  },
+  {
+    "title": "The Catcher in the Rye",
+    "author": "J.D. Salinger",
+    "description": "The hero-narrator of The Catcher in the Rye is an ancient child of sixteen, a native New Yorker named Holden Caulfield. Through circumstances that tend to preclude adult, he leaves his prep school in Pennsylvania and goes underground in New York City for three days.",
+    "categories": ["Classic", "Fiction", "Coming-of-age"],
+    "isbn": "978-0316769488",
+    "publish_date": "1951-07-16",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780316769488-L.jpg"
+  },
+  {
+    "title": "The Alchemist",
+    "author": "Paulo Coelho",
+    "description": "Paulo Coelho's enchanting novel has inspired a devoted following around the world. This story, dazzling in its powerful simplicity, is about an Andalusian shepherd boy named Santiago who travels from his homeland in Spain to the Egyptian desert in search of treasure.",
+    "categories": ["Fiction", "Philosophy", "Adventure"],
+    "isbn": "978-0062315007",
+    "publish_date": "1988-01-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780062315007-L.jpg"
+  },
+  {
+    "title": "Don Quixote",
+    "author": "Miguel de Cervantes",
+    "description": "Alonso Quixano, a retired country gentleman in his fifties, lives in an unnamed section of La Mancha with his niece and a housekeeper. He has become obsessed with books of chivalry and believes every word to be true.",
+    "categories": ["Classic", "Fiction", "Adventure"],
+    "isbn": "978-0060934347",
+    "publish_date": "1605-01-16",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780060934347-L.jpg"
+  },
+  {
+    "title": "One Hundred Years of Solitude",
+    "author": "Gabriel García Márquez",
+    "description": "One of the 20th century's enduring works, One Hundred Years of Solitude is a widely beloved and acclaimed novel and one of the supreme achievements in world literature. It tells the story of the Buendía family over seven generations.",
+    "categories": ["Fiction", "Magical Realism", "Classic"],
+    "isbn": "978-0060883287",
+    "publish_date": "1967-05-30",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780060883287-L.jpg"
+  },
+  {
+    "title": "Brave New World",
+    "author": "Aldous Huxley",
+    "description": "Aldous Huxley's profoundly important classic of world literature, Brave New World is a searching vision of an unequal, technologically-advanced future where humans are genetically bred, socially indoctrinated, and pharmaceutically anesthetized.",
+    "categories": ["Dystopian", "Science Fiction", "Classic"],
+    "isbn": "978-0060850524",
+    "publish_date": "1932-01-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780060850524-L.jpg"
+  },
+  {
+    "title": "The Little Prince",
+    "author": "Antoine de Saint-Exupéry",
+    "description": "A pilot stranded in the desert awakes one morning to see, standing before him, the most extraordinary little fellow. The stranger asks the pilot to draw him a sheep. And the pilot realizes that when life becomes too mechanistic, something magical can happen.",
+    "categories": ["Fiction", "Children", "Philosophy"],
+    "isbn": "978-0156012195",
+    "publish_date": "1943-04-06",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780156012195-L.jpg"
+  },
+  {
+    "title": "Sapiens: A Brief History of Humankind",
+    "author": "Yuval Noah Harari",
+    "description": "100,000 years ago, at least six human species inhabited the earth. Today there is just one. Us. Homo sapiens. How did our species succeed in the battle for dominance? Why did our foraging ancestors come together to create cities and kingdoms?",
+    "categories": ["Non-fiction", "History", "Science"],
+    "isbn": "978-0062316097",
+    "publish_date": "2011-01-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780062316097-L.jpg"
+  },
+  {
+    "title": "Atomic Habits",
+    "author": "James Clear",
+    "description": "No matter your goals, Atomic Habits offers a proven framework for improving every day. James Clear, one of the world's leading experts on habit formation, reveals practical strategies that will teach you exactly how to form good habits, break bad ones.",
+    "categories": ["Non-fiction", "Self-help", "Psychology"],
+    "isbn": "978-0735211292",
+    "publish_date": "2018-10-16",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780735211292-L.jpg"
+  },
+  {
+    "title": "Dune",
+    "author": "Frank Herbert",
+    "description": "Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides, heir to a noble family tasked with ruling an inhospitable world where the only thing of value is the spice melange, a drug capable of extending life and enhancing consciousness.",
+    "categories": ["Science Fiction", "Fantasy", "Adventure"],
+    "isbn": "978-0441172719",
+    "publish_date": "1965-08-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780441172719-L.jpg"
+  },
+  {
+    "title": "The Hitchhiker's Guide to the Galaxy",
+    "author": "Douglas Adams",
+    "description": "Seconds before the Earth is demolished to make way for a galactic freeway, Arthur Dent is plucked off the planet by his friend Ford Prefect, a researcher for the revised edition of The Hitchhiker's Guide to the Galaxy.",
+    "categories": ["Science Fiction", "Comedy", "Fiction"],
+    "isbn": "978-0345391803",
+    "publish_date": "1979-10-12",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780345391803-L.jpg"
+  },
+  {
+    "title": "Crime and Punishment",
+    "author": "Fyodor Dostoevsky",
+    "description": "Raskolnikov, a destitute and desperate former student, wanders through the slums of St Petersburg and commits a random murder without remorse or regret. He imagines himself to be a great man, a Napoleon: acting for a higher purpose beyond conventional morality.",
+    "categories": ["Classic", "Fiction", "Philosophy"],
+    "isbn": "978-0486415871",
+    "publish_date": "1866-01-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780486415871-L.jpg"
+  },
+  {
+    "title": "The Art of War",
+    "author": "Sun Tzu",
+    "description": "The Art of War is an ancient Chinese military treatise dating from the Late Spring and Autumn Period. The work, which is attributed to the ancient Chinese military strategist Sun Tzu, is composed of 13 chapters, each devoted to a different set of skills.",
+    "categories": ["Non-fiction", "Philosophy", "Military"],
+    "isbn": "978-1599869773",
+    "publish_date": "0500-01-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9781599869773-L.jpg"
+  },
+  {
+    "title": "Fahrenheit 451",
+    "author": "Ray Bradbury",
+    "description": "Guy Montag is a fireman. In his world, where television rules and literature is on the brink of extinction, firemen start fires rather than put them out. His job is to destroy the most illegal of commodities, the printed book, along with the houses in which they are hidden.",
+    "categories": ["Dystopian", "Science Fiction", "Classic"],
+    "isbn": "978-1451673319",
+    "publish_date": "1953-10-19",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9781451673319-L.jpg"
+  },
+  {
+    "title": "The Da Vinci Code",
+    "author": "Dan Brown",
+    "description": "While in Paris, Harvard symbologist Robert Langdon is awakened by a phone call in the dead of the night. The elderly curator of the Louvre has been murdered inside the museum, his body covered in baffling symbols.",
+    "categories": ["Thriller", "Mystery", "Fiction"],
+    "isbn": "978-0307474278",
+    "publish_date": "2003-03-18",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780307474278-L.jpg"
+  },
+  {
+    "title": "A Brief History of Time",
+    "author": "Stephen Hawking",
+    "description": "A landmark volume in science writing by one of the great minds of our time, Stephen Hawking's book explores such profound questions as: How did the universe begin—and what made its start possible?",
+    "categories": ["Non-fiction", "Science", "Physics"],
+    "isbn": "978-0553380163",
+    "publish_date": "1988-04-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780553380163-L.jpg"
+  },
+  {
+    "title": "The Name of the Rose",
+    "author": "Umberto Eco",
+    "description": "The year is 1327. Franciscans in a wealthy Italian abbey are suspected of heresy, and Brother William of Baskerville arrives to investigate. When his delicate mission is suddenly overshadowed by seven bizarre deaths, Brother William turns detective.",
+    "categories": ["Mystery", "Historical", "Fiction"],
+    "isbn": "978-0544176560",
+    "publish_date": "1980-01-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780544176560-L.jpg"
+  },
+  {
+    "title": "Thinking, Fast and Slow",
+    "author": "Daniel Kahneman",
+    "description": "In the highly anticipated Thinking, Fast and Slow, Kahneman takes us on a groundbreaking tour of the mind and explains the two systems that drive the way we think. System 1 is fast, intuitive, and emotional; System 2 is slower, more deliberative, and more logical.",
+    "categories": ["Non-fiction", "Psychology", "Science"],
+    "isbn": "978-0374533557",
+    "publish_date": "2011-10-25",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780374533557-L.jpg"
+  },
+  {
+    "title": "War and Peace",
+    "author": "Leo Tolstoy",
+    "description": "Epic in scale, War and Peace delineates in graphic detail events leading up to Napoleon's invasion of Russia, and the impact of the Napoleonic era on Tsarist society, as seen through the eyes of five Russian aristocratic families.",
+    "categories": ["Classic", "Historical", "Fiction"],
+    "isbn": "978-0199232765",
+    "publish_date": "1869-01-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780199232765-L.jpg"
+  },
+  {
+    "title": "Truyện Kiều",
+    "author": "Nguyễn Du",
+    "description": "Truyện Kiều là tác phẩm thơ Nôm kiệt xuất của đại thi hào Nguyễn Du, kể về cuộc đời đầy sóng gió của nàng Thúy Kiều, một người con gái tài sắc vẹn toàn nhưng gặp nhiều bi kịch trong cuộc đời. Tác phẩm phản ánh sâu sắc xã hội phong kiến Việt Nam.",
+    "categories": ["Classic", "Poetry", "Vietnamese Literature"],
+    "isbn": "978-6041024120",
+    "publish_date": "1820-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Số Đỏ",
+    "author": "Vũ Trọng Phụng",
+    "description": "Số Đỏ là một tiểu thuyết trào phúng xuất sắc của nhà văn Vũ Trọng Phụng, châm biếm xã hội tư sản thành thị những năm 1930. Nhân vật chính Xuân Tóc Đỏ từ một kẻ bần cùng đã trở thành anh hùng cứu quốc nhờ may mắn.",
+    "categories": ["Fiction", "Satire", "Vietnamese Literature"],
+    "isbn": "978-6041024137",
+    "publish_date": "1936-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Lão Hạc",
+    "author": "Nam Cao",
+    "description": "Lão Hạc là một truyện ngắn nổi tiếng của Nam Cao, kể về cuộc sống khốn khó của một nông dân già. Câu chuyện thể hiện tấm lòng nhân hậu và phẩm giá con người trong hoàn cảnh nghèo khổ.",
+    "categories": ["Fiction", "Short Story", "Vietnamese Literature"],
+    "isbn": "978-6041024144",
+    "publish_date": "1943-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Clean Code",
+    "author": "Robert C. Martin",
+    "description": "Even bad code can function. But if code isn't clean, it can bring a development organization to its knees. Every year, countless hours and significant resources are lost because of poorly written code. But it doesn't have to be that way.",
+    "categories": ["Non-fiction", "Programming", "Software Engineering"],
+    "isbn": "978-0132350884",
+    "publish_date": "2008-08-01",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg"
+  },
+  {
+    "title": "Design Patterns: Elements of Reusable Object-Oriented Software",
+    "author": "Erich Gamma",
+    "description": "Capturing a wealth of experience about the design of object-oriented software, four top-notch designers present a catalog of simple and succinct solutions to commonly occurring design problems. Previously undocumented, these 23 patterns allow designers to create more flexible and reusable designs.",
+    "categories": ["Non-fiction", "Programming", "Software Engineering"],
+    "isbn": "978-0201633610",
+    "publish_date": "1994-10-31",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780201633610-L.jpg"
+  },
+  {
+    "title": "Introduction to Algorithms",
+    "author": "Thomas H. Cormen",
+    "description": "Some books on algorithms are rigorous but incomplete; others cover masses of material but lack rigor. Introduction to Algorithms uniquely combines rigor and comprehensiveness. The book covers a broad range of algorithms in depth.",
+    "categories": ["Non-fiction", "Computer Science", "Algorithms"],
+    "isbn": "978-0262033848",
+    "publish_date": "2009-07-31",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780262033848-L.jpg"
+  },
+  {
+    "title": "The Pragmatic Programmer",
+    "author": "David Thomas",
+    "description": "The Pragmatic Programmer is one of those rare tech books you'll read, re-read, and read again over the years. Whether you're new to the field or an experienced practitioner, you'll come away with fresh insights each time.",
+    "categories": ["Non-fiction", "Programming", "Software Engineering"],
+    "isbn": "978-0135957059",
+    "publish_date": "2019-09-13",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780135957059-L.jpg"
+  },
+  {
+    "title": "Educated: A Memoir",
+    "author": "Tara Westover",
+    "description": "Born to survivalists in the mountains of Idaho, Tara Westover was seventeen the first time she set foot in a classroom. Her family was so isolated from mainstream society that there was no one to ensure the children received an education.",
+    "categories": ["Non-fiction", "Memoir", "Biography"],
+    "isbn": "978-0399590504",
+    "publish_date": "2018-02-20",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780399590504-L.jpg"
+  },
+  {
+    "title": "Becoming",
+    "author": "Michelle Obama",
+    "description": "In her memoir, a work of deep reflection and mesmerizing storytelling, Michelle Obama invites readers into her world, chronicling the experiences that have shaped her—from her childhood on the South Side of Chicago to the White House.",
+    "categories": ["Non-fiction", "Memoir", "Biography"],
+    "isbn": "978-1524763138",
+    "publish_date": "2018-11-13",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9781524763138-L.jpg"
+  },
+  {
+    "title": "The Kite Runner",
+    "author": "Khaled Hosseini",
+    "description": "The unforgettable, heartbreaking story of the unlikely friendship between a wealthy boy and the son of his father's servant, The Kite Runner is a beautifully crafted novel set in a country that is in the process of being destroyed.",
+    "categories": ["Fiction", "Historical", "Drama"],
+    "isbn": "978-1594631931",
+    "publish_date": "2003-05-29",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9781594631931-L.jpg"
+  },
+  {
+    "title": "Life of Pi",
+    "author": "Yann Martel",
+    "description": "Life of Pi is a fantasy adventure novel. After the tragic sinking of a cargo ship, a solitary lifeboat remains bobbing on the wild, blue Pacific. The only survivors from the wreck are a sixteen-year-old boy named Pi and a 450-pound Royal Bengal tiger named Richard Parker.",
+    "categories": ["Fiction", "Adventure", "Fantasy"],
+    "isbn": "978-0156027328",
+    "publish_date": "2001-09-11",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780156027328-L.jpg"
+  },
+  {
+    "title": "The Book Thief",
+    "author": "Markus Zusak",
+    "description": "It is 1939. Nazi Germany. The country is holding its breath. Death has never been busier, and will become busier still. Liesel Meminger is a foster girl living outside of Munich, who scratches out a meager existence by stealing when she encounters something she can't resist—books.",
+    "categories": ["Fiction", "Historical", "Young Adult"],
+    "isbn": "978-0375842207",
+    "publish_date": "2005-03-14",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780375842207-L.jpg"
+  },
+  {
+    "title": "Mắt Biếc",
+    "author": "Nguyễn Nhật Ánh",
+    "description": "Mắt Biếc là một tiểu thuyết nổi tiếng của Nguyễn Nhật Ánh, kể về tình yêu đơn phương của Ngạn dành cho Hà Lan, cô gái có đôi mắt biếc đẹp mê hồn. Câu chuyện diễn ra tại một ngôi làng nhỏ miền Trung Việt Nam.",
+    "categories": ["Fiction", "Romance", "Vietnamese Literature"],
+    "isbn": "978-6041087477",
+    "publish_date": "1990-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Tôi Thấy Hoa Vàng Trên Cỏ Xanh",
+    "author": "Nguyễn Nhật Ánh",
+    "description": "Câu chuyện về tuổi thơ của hai anh em Thiều và Tường ở một vùng quê nghèo. Dù cuộc sống khó khăn nhưng tình cảm gia đình, bạn bè và những kỷ niệm đẹp đẽ của tuổi thơ vẫn ngời sáng trong tâm hồn trẻ thơ.",
+    "categories": ["Fiction", "Coming-of-age", "Vietnamese Literature"],
+    "isbn": "978-6041087484",
+    "publish_date": "2010-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Nhà Giả Kim",
+    "author": "Paulo Coelho",
+    "description": "Bản dịch tiếng Việt của The Alchemist. Câu chuyện về chàng chăn cừu Santiago từ Tây Ban Nha đến sa mạc Ai Cập để tìm kho báu. Trên hành trình đó, cậu đã học được nhiều bài học quý giá về cuộc đời và ước mơ.",
+    "categories": ["Fiction", "Philosophy", "Vietnamese Translation"],
+    "isbn": "978-6041087491",
+    "publish_date": "1988-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Cho Tôi Xin Một Vé Đi Tuổi Thơ",
+    "author": "Nguyễn Nhật Ánh",
+    "description": "Tác phẩm đưa người đọc trở về với thế giới tuổi thơ đầy màu sắc. Qua lời kể hài hước và dí dỏm, Nguyễn Nhật Ánh tái hiện lại những trò chơi, những ước mơ và cả những nỗi buồn của lứa tuổi hồn nhiên.",
+    "categories": ["Fiction", "Children", "Vietnamese Literature"],
+    "isbn": "978-6041087508",
+    "publish_date": "2008-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "The Hunger Games",
+    "author": "Suzanne Collins",
+    "description": "In the ruins of a place once known as North America lies the nation of Panem, a shining Capitol surrounded by twelve outlying districts. The Capitol keeps the districts in line by forcing them all to send one boy and one girl to participate in the annual Hunger Games.",
+    "categories": ["Dystopian", "Young Adult", "Fiction"],
+    "isbn": "978-0439023481",
+    "publish_date": "2008-09-14",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780439023481-L.jpg"
+  },
+  {
+    "title": "The Fault in Our Stars",
+    "author": "John Green",
+    "description": "Despite the tumor-shrinking medical miracle that has bought her a few years, Hazel has never been anything but terminal, her final chapter inscribed upon diagnosis. But when a gorgeous plot twist named Augustus Waters suddenly appears at Cancer Kid Support Group.",
+    "categories": ["Fiction", "Romance", "Young Adult"],
+    "isbn": "978-0142424179",
+    "publish_date": "2012-01-10",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780142424179-L.jpg"
+  },
+  {
+    "title": "Outliers: The Story of Success",
+    "author": "Malcolm Gladwell",
+    "description": "In this stunning book, Malcolm Gladwell takes us on an intellectual journey through the world of outliers—the best and the brightest, the most famous and the most successful. He asks the question: what makes high-achievers different?",
+    "categories": ["Non-fiction", "Psychology", "Business"],
+    "isbn": "978-0316017930",
+    "publish_date": "2008-11-18",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780316017930-L.jpg"
+  },
+  {
+    "title": "Người Lái Đò Sông Đà",
+    "author": "Nguyễn Tuân",
+    "description": "Tùy bút nổi tiếng của Nguyễn Tuân, miêu tả vẻ đẹp hùng vĩ của dòng sông Đà và hình ảnh ông lái đò tài ba, dũng cảm. Tác phẩm thể hiện phong cách nghệ thuật tài hoa của Nguyễn Tuân với ngôn ngữ giàu hình ảnh.",
+    "categories": ["Non-fiction", "Essay", "Vietnamese Literature"],
+    "isbn": "978-6041087515",
+    "publish_date": "1960-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Steve Jobs",
+    "author": "Walter Isaacson",
+    "description": "Based on more than forty interviews with Jobs conducted over two years—as well as interviews with more than a hundred family members, friends, adversaries, competitors, and colleagues—Walter Isaacson has written a riveting story of the roller-coaster life.",
+    "categories": ["Non-fiction", "Biography", "Technology"],
+    "isbn": "978-1451648539",
+    "publish_date": "2011-10-24",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9781451648539-L.jpg"
+  },
+  {
+    "title": "The Power of Habit",
+    "author": "Charles Duhigg",
+    "description": "In The Power of Habit, award-winning business reporter Charles Duhigg takes us to the thrilling edge of scientific discoveries that explain why habits exist and how they can be changed. Distilling vast amounts of information into engrossing narratives.",
+    "categories": ["Non-fiction", "Psychology", "Self-help"],
+    "isbn": "978-0812981605",
+    "publish_date": "2012-02-28",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780812981605-L.jpg"
+  },
+  {
+    "title": "Homo Deus: A Brief History of Tomorrow",
+    "author": "Yuval Noah Harari",
+    "description": "Yuval Noah Harari envisions a not-too-distant world in which we face a new set of challenges. Homo Deus explores the projects, dreams and nightmares that will shape the twenty-first century—from overcoming death to creating artificial life.",
+    "categories": ["Non-fiction", "History", "Science"],
+    "isbn": "978-0062464347",
+    "publish_date": "2017-02-21",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780062464347-L.jpg"
+  },
+  {
+    "title": "Norwegian Wood",
+    "author": "Haruki Murakami",
+    "description": "Toru, a quiet and preternaturally serious young college student in Tokyo, is devoted to Naoko, a beautiful and introspective young woman, but their mutual passion is marked by the tragic death of their best friend years before.",
+    "categories": ["Fiction", "Romance", "Japanese Literature"],
+    "isbn": "978-0375704024",
+    "publish_date": "1987-09-04",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780375704024-L.jpg"
+  },
+  {
+    "title": "Kafka on the Shore",
+    "author": "Haruki Murakami",
+    "description": "Kafka on the Shore is powered by two remarkable characters: a teenage boy, Kafka Tamura, who runs away from home either to escape a gruesome oedipal prophecy or to search for his long-missing mother and sister; and an aging simpleton called Nakata.",
+    "categories": ["Fiction", "Fantasy", "Japanese Literature"],
+    "isbn": "978-1400079278",
+    "publish_date": "2002-09-12",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9781400079278-L.jpg"
+  },
+  {
+    "title": "Tắt Đèn",
+    "author": "Ngô Tất Tố",
+    "description": "Tắt Đèn là tiểu thuyết hiện thực xuất sắc của Ngô Tất Tố, phản ánh cuộc sống cùng cực của người nông dân Việt Nam dưới chế độ sưu thuế hà khắc. Nhân vật chị Dậu trở thành biểu tượng cho sức mạnh và phẩm chất của phụ nữ Việt Nam.",
+    "categories": ["Fiction", "Realism", "Vietnamese Literature"],
+    "isbn": "978-6041087522",
+    "publish_date": "1937-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Chí Phèo",
+    "author": "Nam Cao",
+    "description": "Chí Phèo là truyện ngắn nổi tiếng nhất của Nam Cao, kể về Chí Phèo, một nông dân hiền lành bị xã hội phong kiến biến thành kẻ lưu manh. Tác phẩm phản ánh sâu sắc bi kịch bị tha hóa và khát vọng hoàn lương của con người.",
+    "categories": ["Fiction", "Short Story", "Vietnamese Literature"],
+    "isbn": "978-6041087539",
+    "publish_date": "1941-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Đất Rừng Phương Nam",
+    "author": "Đoàn Giỏi",
+    "description": "Đất Rừng Phương Nam là cuốn tiểu thuyết phiêu lưu kể về cuộc sống của cậu bé An trong những năm kháng chiến chống Pháp ở miền Nam Việt Nam. Tác phẩm tái hiện sinh động thiên nhiên và con người vùng đồng bằng sông Cửu Long.",
+    "categories": ["Fiction", "Adventure", "Vietnamese Literature"],
+    "isbn": "978-6041087546",
+    "publish_date": "1957-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Eloquent JavaScript",
+    "author": "Marijn Haverbeke",
+    "description": "JavaScript lies at the heart of almost every modern web application, from social apps like Twitter to browser-based game frameworks. Though simple for beginners to pick up and play with, JavaScript is a flexible, complex language.",
+    "categories": ["Non-fiction", "Programming", "JavaScript"],
+    "isbn": "978-1593279509",
+    "publish_date": "2018-12-04",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9781593279509-L.jpg"
+  },
+  {
+    "title": "You Don't Know JS: Scope & Closures",
+    "author": "Kyle Simpson",
+    "description": "No matter how much experience you have with JavaScript, odds are you don't fully understand the language. This concise yet in-depth guide takes you inside scope and closures, two core concepts you need to know to become a more efficient JavaScript programmer.",
+    "categories": ["Non-fiction", "Programming", "JavaScript"],
+    "isbn": "978-1449335588",
+    "publish_date": "2014-03-10",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9781449335588-L.jpg"
+  },
+  {
+    "title": "Nhật Ký Trong Tù",
+    "author": "Hồ Chí Minh",
+    "description": "Nhật Ký Trong Tù là tập thơ chữ Hán gồm 134 bài thơ, được Hồ Chí Minh sáng tác trong thời gian bị chính quyền Tưởng Giới Thạch giam giữ tại Quảng Tây, Trung Quốc từ tháng 8 năm 1942 đến tháng 9 năm 1943.",
+    "categories": ["Poetry", "Classic", "Vietnamese Literature"],
+    "isbn": "978-6041087553",
+    "publish_date": "1943-01-01",
+    "cover_image": ""
+  },
+  {
+    "title": "Gone Girl",
+    "author": "Gillian Flynn",
+    "description": "On a warm summer morning in North Carthage, Missouri, it is Nick and Amy Dunne's fifth wedding anniversary. Presents are being wrapped and reservations are being made when Nick's clever and beautiful wife disappears.",
+    "categories": ["Thriller", "Mystery", "Fiction"],
+    "isbn": "978-0307588371",
+    "publish_date": "2012-06-05",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780307588371-L.jpg"
+  },
+  {
+    "title": "Project Hail Mary",
+    "author": "Andy Weir",
+    "description": "Ryland Grace is the sole survivor on a desperate, last-chance mission—and if he fails, humanity and the earth itself are finished. Except that right now, he doesn't know that. He can't even remember his own name, let alone the nature of his assignment.",
+    "categories": ["Science Fiction", "Adventure", "Fiction"],
+    "isbn": "978-0593135204",
+    "publish_date": "2021-05-04",
+    "cover_image": "https://covers.openlibrary.org/b/isbn/9780593135204-L.jpg"
+  }
+]
