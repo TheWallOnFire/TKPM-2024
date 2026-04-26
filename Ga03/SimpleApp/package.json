@@ -5,5 +5,13 @@
     "backend",
     "frontend",
     "DB"
-  ]
+  ],
+  "scripts": {
+    "install-all": "yarn install",
+    "dev": "yarn workspaces foreach -pv run dev",
+    "docker-up": "docker-compose up -d --build",
+    "docker-down": "docker-compose down",
+    "docker-import": "docker-compose exec backend node scripts/import-data.js",
+    "import-local": "cd backend && node scripts/import-data.js"
+  }
 }
