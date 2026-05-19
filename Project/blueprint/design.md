@@ -430,7 +430,7 @@ stateDiagram-v2
 
 ### 3. Chống trừ tiền hai lần — Idempotency Key
 
-**Giải pháp**: Client-generated UUID làm idempotency key
+**Giải pháp**: Client-generated UUID làm idempotency key kết hợp với cơ chế Redis Atomic Distributed Lock.
 
 **Luồng xử lý:**
 
@@ -453,7 +453,7 @@ sequenceDiagram
         Redis-->>API: Status = PROCESSING
         API-->>Client: Return 409 Conflict
     else Key not found
-        API->>Redis: SET idempotency:{key} = PROCESSING (TTL 24h)
+        API->>Redis: SET idempotency:{key} = PROCESSING (NX, EX 86400)
         API->>DB: Create order (PENDING)
         API->>Payment: Process payment
         alt Payment success
@@ -470,11 +470,24 @@ sequenceDiagram
     end
 ```
 
-**Chi tiết:**
-- **Key sinh ở đâu**: Client tạo UUID v4 trước khi gửi request
-- **Nơi lưu trữ**: Redis (fast lookup) + DB column `orders.idempotency_key` (UNIQUE constraint backup)
-- **Kiểm tra trùng lặp**: Redis SETNX (Set if Not eXists) → atomic check-and-set
-- **TTL**: 24 giờ — đủ lâu để cover retry scenarios, không quá lâu gây waste memory
+**Chi tiết giải quyết bài toán Key:**
+
+1. **Cơ chế sinh Khóa (Key Generation)**:
+   - Client sinh mã UUID v4 ngẫu nhiên ngay khi người dùng nhấn nút "Thanh toán".
+   - Key được truyền qua HTTP Header: `Idempotency-Key: <UUID>`.
+2. **Cơ chế xử lý bất đồng bộ nguyên tử (Atomic Check-and-Set)**:
+   - Sử dụng lệnh `SET key value NX PX` của Redis. Ở đây:
+     - `NX`: Chỉ lưu nếu key chưa tồn tại.
+     - `PX 86400000`: Hết hạn (TTL) sau 24 giờ.
+   - Thao tác này là atomic (nguyên tử), đảm bảo hai request trùng lặp gửi cùng một lúc thì chỉ có một request ghi nhận trạng thái `PROCESSING` thành công, request còn lại bị reject lập tức.
+3. **Phân chia Namespace trong Redis**:
+   Để tránh xung đột khóa giữa các tính năng khác nhau sử dụng chung một cụm Redis, dự án áp dụng quy tắc đặt tên khóa theo dạng tiền tố (Namespace) như sau:
+   - `idempotency:order:<idempotency_key>`: Trạng thái và phản hồi cache của đơn hàng.
+   - `tickets:inventory:<concert_id>:<ticket_type_id>`: Số lượng vé còn lại trong kho.
+   - `rate_limit:<user_id_or_ip>`: Bucket token phục vụ giới hạn lượt gọi API.
+   - `cache:concerts:detail:<concert_id>`: Cache thông tin concert.
+4. **Giải pháp xử lý lỗi cổng thanh toán**:
+   - Nếu thanh toán thất bại từ cổng ngân hàng, backend sẽ chạy lệnh `DEL idempotency:order:<idempotency_key>` trên Redis để cho phép người dùng bấm thử lại một giao dịch mới với chính key đó (hoặc sinh key mới).
 
 ### 4. Caching — Cache-Aside với Redis
 
@@ -539,3 +552,20 @@ Cache Key Pattern:
 **Lựa chọn**: Progressive Web App
 **Lý do**: Cross-platform (iOS + Android) không cần build riêng. IndexedDB cho offline storage. Camera API cho QR scanning. Service Worker cho background sync.
 **Đánh đổi**: Performance kém hơn native app, camera access có thể hạn chế trên một số device cũ.
+
+### ADR-6: Sử dụng UUIDv4 cho Khóa chính (Primary Key) của Database
+
+**Lựa chọn**: UUIDv4 thay vì Auto-increment Integer (ID tự tăng)
+**Lý do**:
+1. **Bảo mật**: Tránh các cuộc tấn công đoán trước ID (Enumeration Attacks), ngăn kẻ xấu duyệt/phán đoán mã số vé hoặc đơn đặt hàng của người khác thông qua số thứ tự tự tăng.
+2. **Khả năng Offline Sync**: Thiết bị soát vé offline (PWA) cần tạo bản ghi logs soát vé cục bộ trong IndexedDB. Việc sử dụng UUIDv4 cho phép máy khách tự sinh ID ngẫu nhiên không trùng lặp mà không cần kết nối về server trung tâm để xin cấp số ID tự tăng, loại bỏ hoàn toàn khả năng xung đột ID khi đồng bộ (sync) dữ liệu online trở lại.
+**Đánh đổi**: Dung lượng lưu trữ lớn hơn (16 bytes so với 4 hoặc 8 bytes của Integer) và hiệu năng đánh index/sorting thấp hơn một chút, nhưng không đáng kể đối với hạ tầng phần cứng hiện đại.
+
+### ADR-7: Quản lý Khóa Bí mật và Biến Môi trường (Secrets Management)
+
+**Lựa chọn**: Sử dụng tệp cấu hình `.env` kết hợp thư viện `dotenv` và lưu trữ key qua biến môi trường của hệ điều hành/Docker container.
+**Lý do**:
+1. **Ngăn chặn lộ khóa**: Các khóa bảo mật cao như `JWT_SECRET`, mật khẩu cơ sở dữ liệu (`DB_PASSWORD`), và khóa kết nối mô hình AI (`GEMINI_API_KEY`) tuyệt đối không được ghi trực tiếp (hardcode) vào mã nguồn để tránh bị lộ khi đẩy code lên GitHub.
+2. **Linh hoạt đa môi trường**: Dễ dàng thay đổi cấu hình kết nối khi chạy ở môi trường Development cục bộ và môi trường Production Docker mà không cần chỉnh sửa mã nguồn.
+**Đánh đổi**: Cần phải hướng dẫn thành viên và người chấm cài đặt file `.env.example` thủ công khi chạy dự án.
+
