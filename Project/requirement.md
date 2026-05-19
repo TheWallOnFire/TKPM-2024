@@ -1,3 +1,5 @@
+https://nndkhoa.github.io/software-design-docs/exercises/project/spec-ticketbox.html
+
 ĐỒ ÁN MÔN HỌC – TicketBox
 Bối cảnh
 Các concert âm nhạc lớn tại Việt Nam — như Anh Trai Say Hi, Anh Trai Vượt Ngàn Chông Gai, Em Xinh Say Hi, Chị Đẹp Đạp Gió Rẽ Sóng — thu hút hàng chục nghìn khán giả. Khi ban tổ chức mở bán vé, website thường sập trong vài phút đầu do lượng truy cập đồng thời quá lớn; khán giả bị trừ tiền nhưng không nhận được vé; scalper dùng bot mua hết vé trong vài giây rồi bán lại với giá gấp nhiều lần.
