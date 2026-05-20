@@ -20,12 +20,14 @@ connection.on('error', (err) => {
 const emailQueue = new Queue('email-queue', { connection });
 const csvQueue = new Queue('csv-import-queue', { connection });
 const aiQueue = new Queue('ai-bio-queue', { connection });
+const orderExpiryQueue = new Queue('order-expiry-queue', { connection });
 
-console.log('✅ BullMQ Queues initialized: email-queue, csv-import-queue, ai-bio-queue');
+console.log('✅ BullMQ Queues initialized: email-queue, csv-import-queue, ai-bio-queue, order-expiry-queue');
 
 module.exports = {
   connection,
   emailQueue,
   csvQueue,
-  aiQueue
+  aiQueue,
+  orderExpiryQueue
 };

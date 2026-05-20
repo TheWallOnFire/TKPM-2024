@@ -6,10 +6,22 @@ const path = require('path');
 const pdfParse = require('pdf-parse');
 require('dotenv').config();
 
-const { sequelize, Concert, GuestList, Notification } = require('../models');
+console.log('==========================================');
+console.log('🔧 [DEBUG] TicketBox Worker Initializing...');
+console.log(`🔧 [DEBUG] NODE_ENV    = ${process.env.NODE_ENV || 'not set'}`);
+console.log(`🔧 [DEBUG] DB_HOST     = ${process.env.DB_HOST || 'localhost'}`);
+console.log(`🔧 [DEBUG] DB_NAME     = ${process.env.DB_NAME || 'ticketbox_db'}`);
+console.log(`🔧 [DEBUG] REDIS_HOST  = ${process.env.REDIS_HOST || 'localhost'}`);
+console.log(`🔧 [DEBUG] REDIS_PORT  = ${process.env.REDIS_PORT || 6379}`);
+console.log('==========================================');
+
+const { sequelize, Concert, GuestList, Notification, Ticket, Order, User, TicketType, OrderItem } = require('../models');
+console.log('✅ [DEBUG] Sequelize models loaded in worker.');
 
 const redisHost = process.env.REDIS_HOST || 'localhost';
 const redisPort = parseInt(process.env.REDIS_PORT || '6379', 10);
+
+console.log(`🔄 [DEBUG] Connecting to Redis at ${redisHost}:${redisPort}...`);
 
 const connection = new Redis({
   host: redisHost,
@@ -17,10 +29,91 @@ const connection = new Redis({
   maxRetriesPerRequest: null
 });
 
+connection.on('connect', () => console.log('🟢 [DEBUG] BullMQ Redis connection established.'));
+connection.on('error', (err) => console.error('🔴 [DEBUG] BullMQ Redis connection error:', err.message));
+
+const redis = new Redis({
+  host: redisHost,
+  port: redisPort
+});
+
+redis.on('connect', () => console.log('🟢 [DEBUG] Stock Redis connection established.'));
+redis.on('error', (err) => console.error('🔴 [DEBUG] Stock Redis connection error:', err.message));
+
 console.log('👷 TicketBox background worker starting...');
 
 // 1. Worker for Email Notifications
 const emailWorker = new Worker('email-queue', async (job) => {
+  if (job.name === 'send-reminders') {
+    console.log('[Email Worker] Running repeatable 24h concert reminder scan...');
+    const { Op } = require('sequelize');
+    const now = new Date();
+    const startRange = new Date(now.getTime() + 23 * 3600 * 1000);
+    const endRange = new Date(now.getTime() + 24 * 3600 * 1000);
+
+    const upcomingConcerts = await Concert.findAll({
+      where: {
+        eventDate: {
+          [Op.between]: [startRange, endRange]
+        }
+      }
+    });
+
+    console.log(`[Email Worker] Found ${upcomingConcerts.length} concerts starting in 23-24 hours.`);
+
+    for (const concert of upcomingConcerts) {
+      const tickets = await Ticket.findAll({
+        where: { status: 'VALID' },
+        include: [
+          {
+            model: Order,
+            where: { concertId: concert.id, status: 'PAID' }
+          },
+          {
+            model: User
+          }
+        ]
+      });
+
+      console.log(`[Email Worker] Concert '${concert.title}' has ${tickets.length} tickets to remind.`);
+
+      for (const ticket of tickets) {
+        const user = ticket.User;
+        if (!user) continue;
+
+        const existing = await Notification.findOne({
+          where: {
+            userId: user.id,
+            type: 'CONCERT_REMINDER',
+            content: {
+              [Op.like]: `%${concert.title}%`
+            }
+          }
+        });
+
+        if (!existing) {
+          const notification = await Notification.create({
+            userId: user.id,
+            type: 'CONCERT_REMINDER',
+            channel: 'EMAIL',
+            content: `Chào ${user.fullName}, concert '${concert.title}' bạn đặt vé sẽ chính thức diễn ra vào ngày ${concert.eventDate.toLocaleString('vi-VN')} tại ${concert.venue}. Vui lòng mang theo QR Code ${ticket.qrCode} để check-in tại cửa. Chúc bạn có một đêm nhạc tuyệt vời!`,
+            status: 'PENDING'
+          });
+
+          const { emailQueue } = require('../config/queue');
+          await emailQueue.add('send-ticket-email', {
+            email: user.email,
+            subject: `Nhắc nhở: Concert ${concert.title} sẽ diễn ra trong 24 giờ tới!`,
+            content: notification.content,
+            notificationId: notification.id
+          });
+          console.log(`[Email Worker] Enqueued reminder email for user ${user.email} (Ticket: ${ticket.id})`);
+        }
+      }
+    }
+    return { success: true, processedConcertsCount: upcomingConcerts.length };
+  }
+
   const { email, subject, content, notificationId } = job.data;
   console.log(`[Email Worker] Processing job ${job.id}: Send email to ${email}`);
 
@@ -269,9 +362,70 @@ function generateFallbackBio(concert, extractedText) {
   return `[Giới thiệu tạo tự động] Concert '${concert.title}' diễn ra tại ${concert.venue} hứa hẹn mang đến những trải nghiệm bùng nổ cùng nghệ sĩ ${concert.artistName || 'ban nhạc'}. Thông tin trích xuất từ hồ sơ: "${snippet}" Đừng bỏ lỡ cơ hội sở hữu vé tham gia sự kiện âm nhạc hoành tráng này!`;
 }
 
+// 4. Worker for Auto Expiry Order
+const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {
+  const { orderId } = job.data;
+  console.log(`[Order Expiry Worker] Checking order ${orderId} for expiry...`);
+
+  const transaction = await sequelize.transaction();
+  try {
+    const order = await Order.findByPk(orderId, {
+      include: [{ model: OrderItem, as: 'items' }],
+      transaction
+    });
+
+    if (order && order.status === 'PENDING') {
+      order.status = 'EXPIRED';
+      await order.save({ transaction });
+
+      // Revert stock in DB
+      for (const item of order.items) {
+        await TicketType.increment({ remainingQuantity: item.quantity }, {
+          where: { id: item.ticketTypeId },
+          transaction
+        });
+
+        // Revert stock on Redis
+        const redisKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
+        await redis.incrby(redisKey, item.quantity);
+        console.log(`[Order Expiry Worker] Restored Redis stock for ticket type ${item.ticketTypeId} by ${item.quantity}`);
+      }
+      console.log(`[Order Expiry Worker] Order ${orderId} has expired. Stock reverted.`);
+    }
+
+    await transaction.commit();
+    return { success: true };
+  } catch (err) {
+    await transaction.rollback();
+    console.error('[Order Expiry Worker] Error processing expiry:', err);
+    throw err;
+  }
+}, { connection });
+
 // Error handling
 emailWorker.on('failed', (job, err) => console.error(`Job ${job.id} on email-queue failed:`, err));
 csvWorker.on('failed', (job, err) => console.error(`Job ${job.id} on csv-import-queue failed:`, err));
 aiWorker.on('failed', (job, err) => console.error(`Job ${job.id} on ai-bio-queue failed:`, err));
+orderExpiryWorker.on('failed', (job, err) => console.error(`Job ${job.id} on order-expiry-queue failed:`, err));
+
+// Schedule repeatable reminder job every hour on startup
+(async () => {
+  try {
+    const { emailQueue } = require('../config/queue');
+    const repeatableJobs = await emailQueue.getRepeatableJobs();
+    for (const job of repeatableJobs) {
+      if (job.name === 'send-reminders') {
+        await emailQueue.removeRepeatableByKey(job.key);
+      }
+    }
+    // Repeat every 1 hour
+    await emailQueue.add('send-reminders', {}, {
+      repeat: { every: 3600000 }
+    });
+    console.log('⏰ Repeatable 24h concert reminder job registered.');
+  } catch (err) {
+    console.error('Failed to register repeatable reminder job:', err.message);
+  }
+})();
 
 console.log('✅ Background Workers are active and listening to queues.');

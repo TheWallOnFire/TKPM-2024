@@ -4,10 +4,24 @@ const socketIo = require('socket.io');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 require('dotenv').config();
+
+console.log('==========================================');
+console.log('🔧 [DEBUG] TicketBox Backend Initializing...');
+console.log(`🔧 [DEBUG] NODE_ENV    = ${process.env.NODE_ENV || 'not set'}`);
+console.log(`🔧 [DEBUG] PORT        = ${process.env.PORT || 5000}`);
+console.log(`🔧 [DEBUG] DB_HOST     = ${process.env.DB_HOST || 'localhost'}`);
+console.log(`🔧 [DEBUG] DB_PORT     = ${process.env.DB_PORT || 5432}`);
+console.log(`🔧 [DEBUG] DB_NAME     = ${process.env.DB_NAME || 'ticketbox_db'}`);
+console.log(`🔧 [DEBUG] REDIS_HOST  = ${process.env.REDIS_HOST || 'localhost'}`);
+console.log(`🔧 [DEBUG] REDIS_PORT  = ${process.env.REDIS_PORT || 6379}`);
+console.log('==========================================');
+
 const { sequelize } = require('./models');
+console.log('✅ [DEBUG] Sequelize models loaded.');
 
 const app = express();
 const server = http.createServer(app);
+console.log('✅ [DEBUG] Express app and HTTP server created.');
 
 // 1. Setup Socket.IO with CORS
 const io = socketIo(server, {
@@ -16,11 +30,23 @@ const io = socketIo(server, {
     methods: ['GET', 'POST']
   }
 });
+console.log('✅ [DEBUG] Socket.IO attached with CORS: origin=*');
 
 // 2. Global Middlewares
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+console.log('✅ [DEBUG] Global middlewares registered (cors, json, urlencoded).');
+
+// Request logging middleware
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    console.log(`📡 [REQ] ${req.method} ${req.originalUrl} → ${res.statusCode} (${duration}ms)`);
+  });
+  next();
+});
 
 // 3. Simple Rate Limiting for Public API Endpoints
 const apiLimiter = rateLimit({
@@ -29,6 +55,7 @@ const apiLimiter = rateLimit({
   message: { error: 'Too many requests from this IP, please try again after a minute.' }
 });
 app.use('/api/', apiLimiter);
+console.log('✅ [DEBUG] Rate limiter applied: 100 req/min per IP on /api/*');
 
 // 3.1 Setup Swagger API Documentation
 const swaggerJsdoc = require('swagger-jsdoc');
@@ -66,10 +93,13 @@ const swaggerOptions = {
 
 const swaggerDocs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
+console.log('✅ [DEBUG] Swagger UI available at /api-docs');
 
 // Mount Module Routes
 app.use('/api/payments', require('./modules/payment/payment.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/payments');
 app.use('/api/concerts', require('./modules/concert/concert.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/concerts');
 
 // 4. Basic Routes
 /**
@@ -188,18 +218,27 @@ app.set('io', io);
 const PORT = process.env.PORT || 5000;
 
 async function startServer() {
+  console.log('🔄 [DEBUG] Attempting database connection...');
   try {
     await sequelize.authenticate();
-    console.log('🟢 Database connection established successfully.');
+    console.log('🟢 [DEBUG] Database connection established successfully.');
+
+    // Sync database schema (create tables if not exist)
+    await sequelize.sync({ alter: false });
+    console.log('🟢 [DEBUG] Database schema synchronized.');
     
-    server.listen(PORT, () => {
-      console.log('========================================');
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log('==========================================');
       console.log(`🚀 TicketBox API Server running on port ${PORT}`);
-      console.log('========================================');
+      console.log(`📖 Swagger Docs: http://localhost:${PORT}/api-docs`);
+      console.log(`❤️  Health Check: http://localhost:${PORT}/health`);
+      console.log('==========================================');
     });
   } catch (err) {
-    console.error('🔴 Unable to connect to the database:', err);
-    process.exit(1);
+    console.error('🔴 [DEBUG] Unable to connect to the database:', err.message);
+    console.error('🔴 [DEBUG] Full error:', err);
+    console.error('🔴 [DEBUG] Retrying in 5 seconds...');
+    setTimeout(startServer, 5000);
   }
 }
 
