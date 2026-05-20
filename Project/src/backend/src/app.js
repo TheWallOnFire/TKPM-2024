@@ -4,6 +4,7 @@ const socketIo = require('socket.io');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 require('dotenv').config();
+const { sequelize } = require('./models');
 
 const app = express();
 const server = http.createServer(app);
@@ -65,6 +66,10 @@ const swaggerOptions = {
 
 const swaggerDocs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
+
+// Mount Module Routes
+app.use('/api/payments', require('./modules/payment/payment.routes'));
+app.use('/api/concerts', require('./modules/concert/concert.routes'));
 
 // 4. Basic Routes
 /**
@@ -181,8 +186,21 @@ app.set('io', io);
 
 // 6. Start Server
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => {
-  console.log(`========================================`);
-  console.log(`🚀 TicketBox API Server running on port ${PORT}`);
-  console.log(`========================================`);
-});
+
+async function startServer() {
+  try {
+    await sequelize.authenticate();
+    console.log('🟢 Database connection established successfully.');
+    
+    server.listen(PORT, () => {
+      console.log('========================================');
+      console.log(`🚀 TicketBox API Server running on port ${PORT}`);
+      console.log('========================================');
+    });
+  } catch (err) {
+    console.error('🔴 Unable to connect to the database:', err);
+    process.exit(1);
+  }
+}
+
+startServer();

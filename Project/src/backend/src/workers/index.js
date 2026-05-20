@@ -1,37 +1,277 @@
 // Background Job Worker Entrypoint (BullMQ)
 const { Worker } = require('bullmq');
 const Redis = require('ioredis');
+const fs = require('fs');
+const path = require('path');
+const pdfParse = require('pdf-parse');
 require('dotenv').config();
 
+const { sequelize, Concert, GuestList, Notification } = require('../models');
+
+const redisHost = process.env.REDIS_HOST || 'localhost';
+const redisPort = parseInt(process.env.REDIS_PORT || '6379', 10);
+
 const connection = new Redis({
-  host: process.env.REDIS_HOST || 'localhost',
-  port: process.env.REDIS_PORT || 6379
+  host: redisHost,
+  port: redisPort,
+  maxRetriesPerRequest: null
 });
 
 console.log('👷 TicketBox background worker starting...');
 
 // 1. Worker for Email Notifications
 const emailWorker = new Worker('email-queue', async (job) => {
-  console.log(`[Email Worker] Processing job ${job.id}: Send ticket to ${job.data.email}`);
-  // Implement nodemailer sending logic here
-  return { success: true };
+  const { email, subject, content, notificationId } = job.data;
+  console.log(`[Email Worker] Processing job ${job.id}: Send email to ${email}`);
+
+  try {
+    // Write mock email details to a log file inside src/backend/uploads
+    const logDir = path.join(__dirname, '../../uploads');
+    if (!fs.existsSync(logDir)) {
+      fs.mkdirSync(logDir, { recursive: true });
+    }
+    const mailLogPath = path.join(logDir, 'sent_emails.log');
+    const logEntry = `[${new Date().toISOString()}] Job ${job.id} | TO: ${email} | SUBJECT: ${subject}\nCONTENT:\n${content}\n----------------------------------------\n`;
+    fs.appendFileSync(mailLogPath, logEntry, 'utf8');
+
+    // Simulate network delay
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    // Update Notification status in DB
+    if (notificationId) {
+      await Notification.update(
+        { status: 'SENT', sentAt: new Date() },
+        { where: { id: notificationId } }
+      );
+    }
+    return { success: true };
+  } catch (err) {
+    console.error(`[Email Worker] Error processing job ${job.id}:`, err);
+    if (notificationId) {
+      await Notification.update(
+        { status: 'FAILED' },
+        { where: { id: notificationId } }
+      );
+    }
+    throw err;
+  }
 }, { connection });
 
 // 2. Worker for CSV Guest List Import
 const csvWorker = new Worker('csv-import-queue', async (job) => {
-  console.log(`[CSV Worker] Processing job ${job.id}: Import file ${job.data.filePath}`);
-  // Implement csv-parser and bulk sequelize insertion here
-  return { success: true, importedCount: 100 };
+  const { filePath, concertId, batchId } = job.data;
+  console.log(`[CSV Worker] Processing job ${job.id}: Import file ${filePath} for concert ${concertId}`);
+
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`CSV file not found at path: ${filePath}`);
+  }
+
+  const transaction = await sequelize.transaction();
+  try {
+    const csvContent = fs.readFileSync(filePath, 'utf8');
+    const lines = csvContent.split(/\r?\n/);
+    if (lines.length <= 1) {
+      return { success: true, importedCount: 0, message: 'Empty CSV file or header only' };
+    }
+
+    // Parse header row to get indices
+    const header = lines[0].split(',').map(col => col.trim().toLowerCase());
+    const nameIdx = header.indexOf('guest_name');
+    const emailIdx = header.indexOf('guest_email');
+    const phoneIdx = header.indexOf('guest_phone');
+    const sponsorIdx = header.indexOf('sponsor_name');
+    const zoneIdx = header.indexOf('zone');
+
+    if (nameIdx === -1) {
+      throw new Error("CSV must contain a 'guest_name' column");
+    }
+
+    const guestsToInsert = [];
+    const existingEmails = new Set();
+    const existingPhones = new Set();
+
+    // Query existing guests for this concert to avoid duplicates in this import run
+    const existingGuests = await GuestList.findAll({
+      where: { concertId },
+      attributes: ['guestEmail', 'guestPhone'],
+      transaction
+    });
+
+    existingGuests.forEach(g => {
+      if (g.guestEmail) existingEmails.add(g.guestEmail.toLowerCase().trim());
+      if (g.guestPhone) existingPhones.add(g.guestPhone.trim());
+    });
+
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue; // Skip empty lines
+
+      // Handle simple CSV splitting (assuming no quoted fields with commas for simplicity)
+      const cols = line.split(',').map(col => col.trim());
+      const guestName = cols[nameIdx];
+      const guestEmail = emailIdx !== -1 ? cols[emailIdx] : '';
+      const guestPhone = phoneIdx !== -1 ? cols[phoneIdx] : '';
+      const sponsorName = sponsorIdx !== -1 ? cols[sponsorIdx] : '';
+      const zone = zoneIdx !== -1 ? (cols[zoneIdx] || 'VIP') : 'VIP';
+
+      if (!guestName) {
+        console.warn(`[CSV Worker] Row ${i} skipped: guest_name is missing.`);
+        continue;
+      }
+
+      // De-duplicate in CSV or against database
+      const normEmail = guestEmail.toLowerCase().trim();
+      const normPhone = guestPhone.trim();
+
+      if (normEmail && existingEmails.has(normEmail)) {
+        console.log(`[CSV Worker] Row ${i} skipped: Email ${guestEmail} already exists in guest list for this concert.`);
+        continue;
+      }
+      if (normPhone && existingPhones.has(normPhone)) {
+        console.log(`[CSV Worker] Row ${i} skipped: Phone ${guestPhone} already exists in guest list for this concert.`);
+        continue;
+      }
+
+      guestsToInsert.push({
+        concertId,
+        guestName,
+        guestEmail: guestEmail || null,
+        guestPhone: guestPhone || null,
+        sponsorName: sponsorName || null,
+        zone,
+        status: 'PENDING',
+        csvBatchId: batchId,
+        importedAt: new Date()
+      });
+
+      if (normEmail) existingEmails.add(normEmail);
+      if (normPhone) existingPhones.add(normPhone);
+    }
+
+    // Bulk insert guests in batches of 500
+    const batchSize = 500;
+    let insertedCount = 0;
+    for (let i = 0; i < guestsToInsert.length; i += batchSize) {
+      const batch = guestsToInsert.slice(i, i + batchSize);
+      await GuestList.bulkCreate(batch, { transaction });
+      insertedCount += batch.length;
+      await job.updateProgress(Math.min(100, Math.round((insertedCount / guestsToInsert.length) * 100)));
+    }
+
+    await transaction.commit();
+    console.log(`[CSV Worker] Successfully imported ${insertedCount} guests for concert ${concertId}`);
+
+    // Clean up temporary file
+    try {
+      fs.unlinkSync(filePath);
+    } catch (e) {
+      console.warn('[CSV Worker] Failed to delete temp CSV file:', e.message);
+    }
+
+    return { success: true, importedCount: insertedCount };
+  } catch (err) {
+    await transaction.rollback();
+    console.error('[CSV Worker] Error importing CSV:', err);
+    throw err;
+  }
 }, { connection });
 
 // 3. Worker for AI Artist Bio Processing
 const aiWorker = new Worker('ai-bio-queue', async (job) => {
-  console.log(`[AI Worker] Processing job ${job.id}: Process PDF and generate Artist Bio for concert ${job.data.concertId}`);
-  // Implement pdf-parse and Google Gemini integration here
-  return { success: true, bio: 'Generated bio...' };
+  const { filePath, concertId } = job.data;
+  console.log(`[AI Worker] Processing job ${job.id}: Generate bio for concert ${concertId} using PDF ${filePath}`);
+
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`PDF file not found at path: ${filePath}`);
+  }
+
+  try {
+    // 3.1 Extract text using pdf-parse
+    const dataBuffer = fs.readFileSync(filePath);
+    const pdfData = await pdfParse(dataBuffer);
+    const rawText = pdfData.text || '';
+    
+    // Clean text
+    const cleanText = rawText
+      .replace(/\s+/g, ' ')
+      .trim()
+      .substring(0, 4000); // Limit context size for prompt
+
+    // Fetch Concert details to construct fallback or metadata context
+    const concert = await Concert.findByPk(concertId);
+    if (!concert) {
+      throw new Error(`Concert ${concertId} not found in database.`);
+    }
+
+    let artistBio = '';
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (apiKey && apiKey !== 'YOUR_GEMINI_API_KEY') {
+      try {
+        console.log('[AI Worker] Calling Gemini API for bio generation...');
+        const prompt = `Bạn là một trợ lý AI phục vụ cho nền tảng bán vé TicketBox. Dưới đây là thông tin thô trích xuất từ hồ sơ nghệ sĩ hoặc press kit của concert '${concert.title}'. Hãy viết một đoạn giới thiệu ngắn gọn, hấp dẫn và chuyên nghiệp về nghệ sĩ/concert này (bằng tiếng Việt, khoảng 150-200 từ) để hiển thị trên trang chi tiết concert. Không thêm các ký tự định dạng markdown tiêu đề lớn, không cần tiêu đề hay lời dẫn, hãy trả về trực tiếp đoạn văn bản nội dung bio.\n\nHồ sơ nghệ sĩ thô:\n${cleanText}`;
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{ text: prompt }]
+            }]
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`Gemini API returned status ${response.status}: ${await response.text()}`);
+        }
+
+        const resData = await response.json();
+        if (resData.candidates && resData.candidates[0] && resData.candidates[0].content && resData.candidates[0].content.parts) {
+          artistBio = resData.candidates[0].content.parts[0].text.trim();
+        } else {
+          throw new Error('Invalid Gemini API response structure');
+        }
+      } catch (geminiErr) {
+        console.error('[AI Worker] Gemini API call failed. Falling back to mock bio.', geminiErr.message);
+        artistBio = generateFallbackBio(concert, cleanText);
+      }
+    } else {
+      console.log('[AI Worker] GEMINI_API_KEY not set. Generating mock bio.');
+      artistBio = generateFallbackBio(concert, cleanText);
+    }
+
+    // 3.2 Update Concert artist_bio
+    await Concert.update(
+      { artistBio, updatedAt: new Date() },
+      { where: { id: concertId } }
+    );
+
+    console.log(`[AI Worker] Updated bio for concert ${concertId}`);
+
+    // Clean up temporary file
+    try {
+      fs.unlinkSync(filePath);
+    } catch (e) {
+      console.warn('[AI Worker] Failed to delete temp PDF file:', e.message);
+    }
+
+    return { success: true, bio: artistBio };
+  } catch (err) {
+    console.error('[AI Worker] Error generating artist bio:', err);
+    throw err;
+  }
 }, { connection });
 
+// Helper to generate a fallback bio if Gemini API key is missing or fails
+function generateFallbackBio(concert, extractedText) {
+  const snippet = extractedText.substring(0, 100).replace(/\r?\n/g, ' ') + '...';
+  return `[Giới thiệu tạo tự động] Concert '${concert.title}' diễn ra tại ${concert.venue} hứa hẹn mang đến những trải nghiệm bùng nổ cùng nghệ sĩ ${concert.artistName || 'ban nhạc'}. Thông tin trích xuất từ hồ sơ: "${snippet}" Đừng bỏ lỡ cơ hội sở hữu vé tham gia sự kiện âm nhạc hoành tráng này!`;
+}
+
 // Error handling
-emailWorker.on('failed', (job, err) => console.error(`Job ${job.id} failed:`, err));
-csvWorker.on('failed', (job, err) => console.error(`Job ${job.id} failed:`, err));
-aiWorker.on('failed', (job, err) => console.error(`Job ${job.id} failed:`, err));
+emailWorker.on('failed', (job, err) => console.error(`Job ${job.id} on email-queue failed:`, err));
+csvWorker.on('failed', (job, err) => console.error(`Job ${job.id} on csv-import-queue failed:`, err));
+aiWorker.on('failed', (job, err) => console.error(`Job ${job.id} on ai-bio-queue failed:`, err));
+
+console.log('✅ Background Workers are active and listening to queues.');
