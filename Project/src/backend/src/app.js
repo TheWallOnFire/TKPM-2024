@@ -86,7 +86,17 @@ const swaggerOptions = {
           bearerFormat: 'JWT'
         }
       }
-    }
+    },
+    tags: [
+      { name: 'Auth', description: 'Xác thực & Quản lý tài khoản' },
+      { name: 'Concert', description: 'Quản lý concerts' },
+      { name: 'Order', description: 'Đặt vé & Đơn hàng' },
+      { name: 'Ticket', description: 'Quản lý vé' },
+      { name: 'Check-in', description: 'Soát vé tại sự kiện' },
+      { name: 'Payment', description: 'Thanh toán' },
+      { name: 'Notification', description: 'Thông báo' },
+      { name: 'Admin', description: 'Quản trị hệ thống' }
+    ]
   },
   apis: ['./src/app.js', './src/modules/**/*.js']
 };
@@ -95,11 +105,41 @@ const swaggerDocs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
 console.log('✅ [DEBUG] Swagger UI available at /api-docs');
 
+// ========================================
 // Mount Module Routes
-app.use('/api/payments', require('./modules/payment/payment.routes'));
-console.log('✅ [DEBUG] Route mounted: /api/payments');
+// ========================================
+
+// Auth (register, login, me, change-password)
+app.use('/api/auth', require('./modules/auth/auth.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/auth');
+
+// Concerts (CRUD + upload-pdf + import-guests + guests)
 app.use('/api/concerts', require('./modules/concert/concert.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/concerts');
+
+// Orders (create, list, detail, pay)
+app.use('/api/orders', require('./modules/order/order.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/orders');
+
+// Tickets (list, detail)
+app.use('/api/tickets', require('./modules/ticket/ticket.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/tickets');
+
+// Check-in (verify, sync, stats)
+app.use('/api/checkin', require('./modules/checkin/checkin.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/checkin');
+
+// Payments (mock-gateway, webhook, trigger-link)
+app.use('/api/payments', require('./modules/payment/payment.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/payments');
+
+// Notifications (list, mark-read)
+app.use('/api/notifications', require('./modules/notification/notification.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/notifications');
+
+// Admin (dashboard, revenue, users)
+app.use('/api/admin', require('./modules/admin/admin.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/admin');
 
 // 4. Basic Routes
 /**
@@ -132,69 +172,6 @@ app.get('/health', (req, res) => {
     timestamp: new Date(),
     uptime: process.uptime()
   });
-});
-
-// Mock endpoints to show template response
-/**
- * @openapi
- * /api/auth/login:
- *   post:
- *     summary: Authenticate user
- *     description: Authenticates a user by email and password, returning a JWT token.
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - password
- *             properties:
- *               email:
- *                 type: string
- *                 example: organizer@ticketbox.vn
- *               password:
- *                 type: string
- *                 example: Admin@1234
- *     responses:
- *       200:
- *         description: Login successful
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 token:
- *                   type: string
- *                   example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
- *                 user:
- *                   type: object
- *                   properties:
- *                     id:
- *                       type: string
- *                     email:
- *                       type: string
- *                     role:
- *                       type: string
- */
-app.post('/api/auth/login', (req, res) => {
-  const { email, password } = req.body;
-  res.json({ message: 'Login endpoint template. Implement actual logic in auth module.' });
-});
-
-/**
- * @openapi
- * /api/concerts:
- *   get:
- *     summary: Get list of concerts
- *     description: Retrieve all active and published concerts.
- *     responses:
- *       200:
- *         description: List of concerts retrieved
- */
-app.get('/api/concerts', (req, res) => {
-  res.json({ message: 'Concert list endpoint template. Implement actual logic in concert module.' });
 });
 
 // 5. Socket.IO Connection Event
