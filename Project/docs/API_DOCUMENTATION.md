@@ -37,6 +37,12 @@ Tài liệu này mô tả chi tiết các endpoints của TicketBox API Server, 
 - **Access**: Cần Token
 - **Response** (200 OK): Trả về chi tiết `user` hiện tại.
 
+### Cập nhật Thông tin cá nhân
+- **Endpoint**: `PUT /api/auth/me`
+- **Access**: Cần Token
+- **Request Body**: `{ "fullName": "Nguyễn Văn B", "phone": "0988888888" }`
+- **Response** (200 OK): Cập nhật thành công.
+
 ### Đổi mật khẩu
 - **Endpoint**: `PUT /api/auth/change-password`
 - **Access**: Cần Token
@@ -98,10 +104,20 @@ Tài liệu này mô tả chi tiết các endpoints của TicketBox API Server, 
 - **Endpoint**: `GET /api/orders`
 - **Access**: Cần Token
 
+### Hủy Đơn Hàng (Chủ động)
+- **Endpoint**: `POST /api/orders/:id/cancel`
+- **Access**: Cần Token
+- **Đặc tả**: Hủy đơn hàng đang ở trạng thái `PENDING` và nhả lại vé lập tức (Restore Redis Stock & User Limit).
+
 ### Kích hoạt Thanh Toán
 - **Endpoint**: `POST /api/orders/:id/pay`
 - **Access**: Cần Token
 - **Đặc tả**: Gọi cổng thanh toán (Circuit Breaker). Trả về URL thanh toán.
+
+### Webhook Cổng Thanh Toán (IPN)
+- **Endpoint**: `POST /api/payments/webhook`
+- **Access**: Public (Server-to-Server từ Cổng thanh toán)
+- **Đặc tả**: Nhận IPN từ VNPAY/MoMo. Cập nhật trạng thái đơn hàng `PAID` hoặc `FAILED`. Nếu `FAILED`, hoàn lại kho vé và User Limit.
 
 ---
 

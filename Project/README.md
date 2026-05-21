@@ -72,13 +72,14 @@ Project/
 
 3. **Khởi chạy toàn bộ hệ thống:**
    ```bash
-   docker-compose up --build
+   docker compose up -d --build
    ```
 
 4. **Kiểm tra các cổng dịch vụ:**
-   - **Main Web App**: [http://localhost:3000](http://localhost:3000) (Khán giả mua vé + Admin quản trị)
-   - **Check-in PWA**: [http://localhost:3001](http://localhost:3001) (Nhân sự soát vé quét QR)
-   - **Backend API**: [http://localhost:5000](http://localhost:5000)
+   - **Main Web App**: [http://localhost:3000](http://localhost:3000) (Trang chủ khán giả mua vé)
+   - **Check-in PWA**: [http://localhost:3001](http://localhost:3001) (Web App nhân sự soát vé)
+   - **Backend API (Swagger Docs)**: [http://localhost:5000/api-docs](http://localhost:5000/api-docs) (Tài liệu API tương tác)
+   - **Backend Health Check**: [http://localhost:5000/health](http://localhost:5000/health)
 
 ---
 
@@ -86,9 +87,9 @@ Project/
 Dữ liệu mẫu khởi tạo sẵn trong `data/seed.sql` bao gồm các concert nổi tiếng: *Anh Trai Say Hi*, *Anh Trai Vượt Ngàn Chông Gai*, *Em Xinh Say Hi*, *Chị Đẹp Đạp Gió Rẽ Sóng*.
 
 ### Danh sách tài khoản mẫu:
-- **Admin/Ban tổ chức**: `organizer@ticketbox.vn` (Mật khẩu: `Admin@1234`)
-- **Nhân sự soát vé**: `checker1@ticketbox.vn` (Mật khẩu: `Checker@1234`)
-- **Khán giả**: `audience@gmail.com` (Mật khẩu: `Audience@1234`)
+- **Admin/Ban tổ chức**: `admin@ticketbox.vn` (Mật khẩu: `admin123`)
+- **Nhân sự soát vé**: `checker@ticketbox.vn` (Mật khẩu: `checker123`)
+- **Khán giả**: `user@ticketbox.vn` (Mật khẩu: `user123`)
 
 ---
 
@@ -100,6 +101,7 @@ ESLint được cấu hình riêng biệt cho từng thành phần trong `src/` 
   ```bash
   cd src/backend
   npm run lint
+  npm run test # Chạy bộ Unit Tests cho toàn bộ API & Workers
   ```
 - **Frontend**:
   ```bash

@@ -19,7 +19,14 @@ jest.mock('bcrypt', () => ({
 
 jest.mock('jsonwebtoken', () => ({
   sign: jest.fn(),
-  verify: jest.fn()
+  verify: jest.fn(),
+  decode: jest.fn()
+}));
+
+jest.mock('../src/config/redis', () => ({
+  redis: {
+    set: jest.fn()
+  }
 }));
 
 describe('Auth Controller', () => {
@@ -27,7 +34,7 @@ describe('Auth Controller', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    req = { body: {}, user: {} };
+    req = { body: {}, user: {}, headers: {} };
     res = {
       status: jest.fn().mockReturnThis(),
       json: jest.fn()
@@ -40,6 +47,13 @@ describe('Auth Controller', () => {
       await authController.register(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith({ error: expect.any(String) });
+    });
+
+    it('should return 400 if password is less than 6 characters', async () => {
+      req.body = { email: 'test@test.com', password: 'short', fullName: 'Test' };
+      await authController.register(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('ít nhất 6 ký tự') }));
     });
 
     it('should return 409 if email already exists', async () => {
@@ -99,6 +113,137 @@ describe('Auth Controller', () => {
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         token: 'mock_token'
       }));
+    });
+  });
+
+  describe('updateMe', () => {
+    it('should return 404 if user not found', async () => {
+      req.user = { id: 'u-1' };
+      User.findByPk.mockResolvedValueOnce(null);
+
+      await authController.updateMe(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should update fullName and phone but NOT role', async () => {
+      req.user = { id: 'u-1' };
+      req.body = { fullName: 'New Name', phone: '0123456789', role: 'ADMIN' };
+      
+      const mockUser = {
+        id: 'u-1',
+        fullName: 'Old Name',
+        phone: '111',
+        role: 'AUDIENCE',
+        save: jest.fn()
+      };
+      User.findByPk.mockResolvedValueOnce(mockUser);
+
+      await authController.updateMe(req, res);
+
+      expect(mockUser.fullName).toBe('New Name');
+      expect(mockUser.phone).toBe('0123456789');
+      expect(mockUser.role).toBe('AUDIENCE'); // should ignore role update
+      expect(mockUser.save).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        message: expect.stringContaining('thành công'),
+        user: expect.objectContaining({ fullName: 'New Name' })
+      }));
+    });
+
+    it('should set phone to null if an empty string is provided', async () => {
+      req.user = { id: 'u-1' };
+      req.body = { phone: '' };
+      const mockUser = {
+        id: 'u-1',
+        phone: '111',
+        save: jest.fn()
+      };
+      User.findByPk.mockResolvedValueOnce(mockUser);
+
+      await authController.updateMe(req, res);
+
+      expect(mockUser.phone).toBeNull();
+      expect(mockUser.save).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        user: expect.objectContaining({ phone: null })
+      }));
+    });
+  });
+
+  describe('changePassword', () => {
+    it('should return 400 if missing fields', async () => {
+      req.user = { id: 'u-1' };
+      req.body = { currentPassword: 'old' }; // missing newPassword
+      await authController.changePassword(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('should return 400 if newPassword is less than 6 characters', async () => {
+      req.user = { id: 'u-1' };
+      req.body = { currentPassword: 'old', newPassword: 'short' };
+      await authController.changePassword(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('ít nhất 6 ký tự') }));
+    });
+
+    it('should return 401 if current password is wrong', async () => {
+      req.user = { id: 'u-1' };
+      req.body = { currentPassword: 'wrong', newPassword: 'new_password' };
+      
+      User.findByPk.mockResolvedValueOnce({ id: 'u-1', passwordHash: 'hash' });
+      bcrypt.compare.mockResolvedValueOnce(false);
+
+      await authController.changePassword(req, res);
+      expect(res.status).toHaveBeenCalledWith(401);
+    });
+
+    it('should update password successfully', async () => {
+      req.user = { id: 'u-1' };
+      req.body = { currentPassword: 'correct', newPassword: 'new_password' };
+      
+      const mockUser = { id: 'u-1', passwordHash: 'hash', save: jest.fn() };
+      User.findByPk.mockResolvedValueOnce(mockUser);
+      bcrypt.compare.mockResolvedValueOnce(true);
+      bcrypt.hash.mockResolvedValueOnce('new_hash');
+
+      await authController.changePassword(req, res);
+      
+      expect(bcrypt.hash).toHaveBeenCalledWith('new_password', 10);
+      expect(mockUser.passwordHash).toBe('new_hash');
+      expect(mockUser.save).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        message: expect.stringContaining('thành công')
+      }));
+    });
+  });
+
+  describe('logout', () => {
+    const { redis } = require('../src/config/redis');
+
+    it('should return 400 if no token provided', async () => {
+      req.headers['authorization'] = '';
+      await authController.logout(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: expect.stringContaining('Không tìm thấy token') });
+    });
+
+    it('should add token to redis blacklist if token has ttl', async () => {
+      req.headers['authorization'] = 'Bearer valid_token_123';
+      
+      const futureExp = Math.floor(Date.now() / 1000) + 3600; // 1 hour from now
+      jwt.decode.mockReturnValueOnce({ exp: futureExp });
+      redis.set.mockResolvedValueOnce('OK');
+
+      await authController.logout(req, res);
+
+      expect(jwt.decode).toHaveBeenCalledWith('valid_token_123');
+      expect(redis.set).toHaveBeenCalledWith(
+        'blacklist:token:valid_token_123',
+        '1',
+        'EX',
+        expect.any(Number)
+      );
+      expect(res.json).toHaveBeenCalledWith({ message: 'Đăng xuất thành công.' });
     });
   });
 });

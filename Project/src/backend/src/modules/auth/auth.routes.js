@@ -97,6 +97,35 @@ router.get('/me', authenticateToken, authController.getMe);
 
 /**
  * @openapi
+ * /api/auth/me:
+ *   put:
+ *     summary: Cập nhật thông tin cá nhân
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               fullName:
+ *                 type: string
+ *                 example: Nguyễn Văn Mới
+ *               phone:
+ *                 type: string
+ *                 example: "0999999999"
+ *     responses:
+ *       200:
+ *         description: Cập nhật thành công
+ *       400:
+ *         description: Thông tin không hợp lệ
+ */
+router.put('/me', authenticateToken, authController.updateMe);
+
+/**
+ * @openapi
  * /api/auth/change-password:
  *   put:
  *     summary: Đổi mật khẩu
@@ -120,5 +149,21 @@ router.get('/me', authenticateToken, authController.getMe);
  *         description: Đổi mật khẩu thành công
  */
 router.put('/change-password', authenticateToken, authController.changePassword);
+
+/**
+ * @openapi
+ * /api/auth/logout:
+ *   post:
+ *     summary: Đăng xuất
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Đăng xuất thành công
+ *       401:
+ *         description: Chưa đăng nhập
+ */
+router.post('/logout', authenticateToken, authController.logout);
 
 module.exports = router;

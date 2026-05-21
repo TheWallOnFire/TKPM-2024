@@ -21,12 +21,14 @@ jest.mock('bullmq', () => {
   };
 });
 
+const mockRedisInstance = {
+  incrby: jest.fn(),
+  decrby: jest.fn(),
+  on: jest.fn()
+};
+
 jest.mock('ioredis', () => {
-  return jest.fn().mockImplementation(() => ({
-    incrby: jest.fn(),
-    decrby: jest.fn(),
-    on: jest.fn()
-  }));
+  return jest.fn(() => mockRedisInstance);
 });
 
 jest.mock('pdf-parse', () => {
@@ -56,7 +58,8 @@ jest.mock('../src/models', () => {
     },
     Concert: {
       findByPk: jest.fn(),
-      update: jest.fn()
+      update: jest.fn(),
+      findAll: jest.fn()
     },
     GuestList: {
       findAll: jest.fn().mockResolvedValue([]),
@@ -64,7 +67,8 @@ jest.mock('../src/models', () => {
     },
     Notification: {
       create: jest.fn(),
-      update: jest.fn()
+      update: jest.fn(),
+      findOne: jest.fn()
     },
     Ticket: {
       findAll: jest.fn()
@@ -222,6 +226,7 @@ describe('Background Workers Logic', () => {
 
       const mockOrderObj = {
         id: 'o123',
+        userId: 'u123',
         concertId: 'c123',
         status: 'PENDING',
         items: [{ ticketTypeId: 'tt1', quantity: 2 }],
@@ -240,6 +245,64 @@ describe('Background Workers Logic', () => {
       expect(mockTicketType.increment).toHaveBeenCalledWith(
         { remainingQuantity: 2 },
         expect.any(Object)
+      );
+
+      expect(mockRedisInstance.incrby).toHaveBeenCalledWith(
+        'concert:c123:ticket:tt1:stock',
+        2
+      );
+      expect(mockRedisInstance.decrby).toHaveBeenCalledWith(
+        'user:u123:concert:c123:ticket:tt1:purchased',
+        2
+      );
+    });
+  });
+
+  // 4. Email Reminder Worker
+  describe('Email Worker', () => {
+    test('should process send-reminders job and enqueue individual emails', async () => {
+      const handler = workerHandlers['email-queue'];
+      const { Concert: mockConcert, Ticket: mockTicket, Notification: mockNotification } = require('../src/models');
+      const { emailQueue } = require('../src/config/queue');
+
+      mockConcert.findAll.mockResolvedValueOnce([
+        { id: 'c-1', title: 'Concert A', eventDate: new Date(), venue: 'Venue A' }
+      ]);
+
+      mockTicket.findAll.mockResolvedValueOnce([
+        { id: 't-1', qrCode: 'QR123', User: { id: 'u-1', email: 'test@example.com', fullName: 'John Doe' } }
+      ]);
+
+      mockNotification.findOne.mockResolvedValueOnce(null); // No existing notification
+      mockNotification.create.mockResolvedValueOnce({ id: 'n-1', content: 'Reminder content' });
+
+      const result = await handler({ name: 'send-reminders', data: {} });
+
+      expect(result.success).toBe(true);
+      expect(result.processedConcertsCount).toBe(1);
+      expect(mockNotification.create).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'u-1', type: 'CONCERT_REMINDER', status: 'PENDING' })
+      );
+      expect(emailQueue.add).toHaveBeenCalledWith(
+        'send-ticket-email',
+        expect.objectContaining({ email: 'test@example.com', notificationId: 'n-1' })
+      );
+    });
+
+    test('should process send-ticket-email job and mark SENT', async () => {
+      const handler = workerHandlers['email-queue'];
+      const { Notification: mockNotification } = require('../src/models');
+
+      const result = await handler({
+        id: 'job-mail-1',
+        name: 'send-ticket-email',
+        data: { email: 'test@example.com', subject: 'Subject', content: 'Body', notificationId: 'n-1' }
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockNotification.update).toHaveBeenCalledWith(
+        { status: 'SENT', sentAt: expect.any(Date) },
+        { where: { id: 'n-1' } }
       );
     });
   });

@@ -72,4 +72,74 @@ describe('Checkin Controller', () => {
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     });
   });
+
+  describe('syncOfflineCheckins', () => {
+    it('should process a batch of offline checkins correctly', async () => {
+      req.body = {
+        records: [
+          { qrCode: 'VALID_TICKET', checkedAt: new Date(), deviceId: 'dev-1' },
+          { guestId: 'g-1', checkedAt: new Date(), deviceId: 'dev-1' },
+          { qrCode: 'INVALID_TICKET', checkedAt: new Date(), deviceId: 'dev-1' }
+        ]
+      };
+
+      const mockTicket = { id: 't-1', status: 'VALID', save: jest.fn() };
+      const { Ticket, GuestList } = require('../src/models');
+      
+      // Mocks for ticket
+      Ticket.findOne.mockImplementation(async ({ where }) => {
+        if (where.qrCode === 'VALID_TICKET') return mockTicket;
+        return null;
+      });
+
+      // Mocks for guest
+      const mockGuest = { id: 'g-1', status: 'PENDING', save: jest.fn() };
+      GuestList.findByPk.mockImplementation(async (id) => {
+        if (id === 'g-1') return mockGuest;
+        return null;
+      });
+
+      await checkinController.syncOfflineCheckins(req, res);
+
+      expect(mockTicket.status).toBe('USED');
+      expect(mockGuest.status).toBe('CHECKED_IN');
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          summary: expect.objectContaining({ total: 3, success: 2, errors: 1 })
+        })
+      );
+    });
+  });
+
+  describe('getCheckinStats', () => {
+    it('should return checkin stats for a concert', async () => {
+      req.params = { concertId: 'c-1' };
+      const { Concert, Ticket, GuestList } = require('../src/models');
+      
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', title: 'Test Concert' });
+      
+      // Mock ticket counts
+      Ticket.count
+        .mockResolvedValueOnce(100) // totalTickets
+        .mockResolvedValueOnce(50); // checkedInTickets
+        
+      Ticket.findAll.mockResolvedValueOnce([
+        { zoneId: 'VIP', total: 20, checkedIn: 10 },
+        { zoneId: 'GA', total: 80, checkedIn: 40 }
+      ]);
+      
+      GuestList.count
+        .mockResolvedValueOnce(10) // totalGuests
+        .mockResolvedValueOnce(5); // checkedInGuests
+
+      await checkinController.getCheckinStats(req, res);
+      
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tickets: expect.objectContaining({ total: 100, checkedIn: 50, percentage: 50 }),
+          guests: expect.objectContaining({ total: 10, checkedIn: 5 })
+        })
+      );
+    });
+  });
 });

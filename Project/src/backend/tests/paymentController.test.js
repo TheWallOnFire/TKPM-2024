@@ -64,13 +64,19 @@ jest.mock('../src/config/queue', () => ({
   }
 }));
 
+// Mock Payment Service
+jest.mock('../src/services/paymentService', () => ({
+  createPaymentUrl: jest.fn()
+}));
+
 // Mock Redis
 jest.mock('ioredis', () => {
-  return jest.fn().mockImplementation(() => ({
+  const mRedis = {
     incrby: jest.fn(),
     decrby: jest.fn(),
     on: jest.fn()
-  }));
+  };
+  return jest.fn(() => mRedis);
 });
 
 describe('Payment Controller Webhook Processor', () => {
@@ -147,8 +153,75 @@ describe('Payment Controller Webhook Processor', () => {
       expect.objectContaining({ where: { id: 'tt-444' } })
     );
 
+    const Redis = require('ioredis');
+    const mRedis = new Redis();
+    expect(mRedis.incrby).toHaveBeenCalled();
+    expect(mRedis.decrby).toHaveBeenCalled();
+
     // Verify transaction committed
     expect(mockTransaction.commit).toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  });
+
+  test('should return 400 if webhook payload is missing status or orderId', async () => {
+    req.body = { orderId: 'order-111' }; // missing status
+    await paymentController.handleWebhook(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('Missing') }));
+  });
+
+  test('should return 404 if webhook refers to a non-existent order', async () => {
+    req.body = { orderId: 'fake-order', status: 'PAID' };
+    Order.findByPk.mockResolvedValueOnce(null); // fake order not found
+    
+    await paymentController.handleWebhook(req, res);
+    
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('not found') }));
+  });
+});
+
+describe('Payment Controller - triggerPaymentLink', () => {
+  let req, res;
+  
+  beforeEach(() => {
+    jest.clearAllMocks();
+    req = { params: {}, body: {}, user: { id: 'user-222' } };
+    res = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn()
+    };
+  });
+
+  test('should return 400 if missing orderId', async () => {
+    req.body = { totalAmount: 1000000 };
+    await paymentController.triggerPaymentLink(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+  });
+
+  test('should generate payment URL successfully', async () => {
+    req.body = { orderId: 'order-111', totalAmount: 1000000 };
+
+    const paymentService = require('../src/services/paymentService');
+    paymentService.createPaymentLink = jest.fn().mockResolvedValueOnce({ paymentUrl: 'http://vnpay.vn/pay?id=order-111' });
+
+    await paymentController.triggerPaymentLink(req, res);
+
+    expect(paymentService.createPaymentLink).toHaveBeenCalledWith('order-111', 1000000);
+    expect(res.json).toHaveBeenCalledWith({ paymentUrl: 'http://vnpay.vn/pay?id=order-111' });
+  });
+
+  test('should handle service error', async () => {
+    req.body = { orderId: 'order-111', totalAmount: 1000000 };
+
+    const paymentService = require('../src/services/paymentService');
+    paymentService.createPaymentLink = jest.fn().mockRejectedValueOnce(new Error('Gateway unavailable.'));
+
+    await paymentController.triggerPaymentLink(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      error: 'Gateway unavailable.'
+    }));
   });
 });

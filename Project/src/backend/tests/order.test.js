@@ -21,7 +21,8 @@ jest.mock('../src/models', () => {
     TicketType: {
       findOne: jest.fn(),
       findByPk: jest.fn(),
-      decrement: jest.fn()
+      decrement: jest.fn(),
+      increment: jest.fn()
     },
     Concert: {
       findByPk: jest.fn()
@@ -51,7 +52,7 @@ describe('Order Controller', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    req = { body: {}, user: { id: 'user-1' }, app: { get: jest.fn() } };
+    req = { body: {}, query: {}, user: { id: 'user-1' }, app: { get: jest.fn() } };
     res = {
       status: jest.fn().mockReturnThis(),
       json: jest.fn()
@@ -76,6 +77,33 @@ describe('Order Controller', () => {
       }));
     });
 
+    it('should fail if quantity is less than 1', async () => {
+      req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 0 }], idempotencyKey: 'key-1' };
+      Order.findOne.mockResolvedValueOnce(null);
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
+      
+      await orderController.createOrder(req, res);
+      
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('quantity >= 1') }));
+    });
+
+    it('should fail if user exceeds maxPerUser limit', async () => {
+      req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 5 }], idempotencyKey: 'key-1' };
+      Order.findOne.mockResolvedValueOnce(null);
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
+      TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 4, price: 100 });
+      OrderItem.sum.mockResolvedValueOnce(0);
+      
+      redis.exists.mockResolvedValueOnce(1);
+      redis.eval.mockResolvedValueOnce(-2); // returns -2 from Lua (max limit exceeded)
+
+      await orderController.createOrder(req, res);
+      
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('vượt giới hạn') }));
+    });
+
     it('should fail if redis stock drops below zero', async () => {
       req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 5 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
@@ -94,7 +122,7 @@ describe('Order Controller', () => {
 
     it('should create order and add to expiry queue', async () => {
       req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 2 }], idempotencyKey: 'key-1' };
-      Order.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'new-order' });
+      Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
       TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 4, price: 100 });
       OrderItem.sum.mockResolvedValueOnce(1); // bought 1 before
@@ -111,6 +139,106 @@ describe('Order Controller', () => {
       expect(OrderItem.create).toHaveBeenCalled();
       expect(orderExpiryQueue.add).toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(201);
+    });
+  });
+
+  describe('cancelOrder Workflow', () => {
+    it('should return 404 if order not found', async () => {
+      req.params = { id: 'o-1' };
+      Order.findOne.mockResolvedValueOnce(null);
+
+      await orderController.cancelOrder(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should return 400 if order is not PENDING', async () => {
+      req.params = { id: 'o-1' };
+      Order.findOne.mockResolvedValueOnce({ status: 'PAID' });
+
+      await orderController.cancelOrder(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        error: expect.stringContaining('không thể hủy')
+      }));
+    });
+
+    it('should successfully cancel PENDING order and restore stock to DB and Redis', async () => {
+      req.params = { id: 'o-1' };
+      const mockOrder = {
+        id: 'o-1',
+        userId: 'u-1',
+        concertId: 'c-1',
+        status: 'PENDING',
+        items: [
+          { ticketTypeId: 'tt-1', quantity: 2 },
+          { ticketTypeId: 'tt-2', quantity: 1 }
+        ],
+        save: jest.fn()
+      };
+      Order.findOne.mockResolvedValueOnce(mockOrder);
+
+      await orderController.cancelOrder(req, res);
+
+      // Verify status changed
+      expect(mockOrder.status).toBe('CANCELLED');
+      expect(mockOrder.save).toHaveBeenCalled();
+
+      // Verify DB increment called for each item
+      expect(TicketType.increment).toHaveBeenCalledTimes(2);
+      expect(TicketType.increment).toHaveBeenCalledWith('remainingQuantity', expect.objectContaining({ by: 2 }));
+      expect(TicketType.increment).toHaveBeenCalledWith('remainingQuantity', expect.objectContaining({ by: 1 }));
+
+      // Verify Redis incrby (stock) and decrby (user limit) called for each item
+      expect(redis.incrby).toHaveBeenCalledTimes(2);
+      expect(redis.decrby).toHaveBeenCalledTimes(2);
+
+      // Verify cache cleared
+      expect(require('../src/config/redis').deleteCache).toHaveBeenCalledWith('concerts:detail:c-1');
+      
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('thành công') }));
+    });
+  });
+
+  describe('listOrders', () => {
+    it('should return orders with pagination', async () => {
+      Order.findAndCountAll.mockResolvedValueOnce({
+        count: 5,
+        rows: [{ id: 'o-1' }]
+      });
+
+      await orderController.listOrders(req, res);
+
+      expect(Order.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({
+        where: { userId: 'user-1' }
+      }));
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        orders: [{ id: 'o-1' }],
+        pagination: expect.any(Object)
+      }));
+    });
+  });
+
+  describe('getOrder', () => {
+    it('should return 404 if order not found or not owned by user', async () => {
+      req.params = { id: 'missing' };
+      Order.findOne.mockResolvedValueOnce(null);
+
+      await orderController.getOrder(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should return order details if found and owned', async () => {
+      req.params = { id: 'o-1' };
+      Order.findOne.mockResolvedValueOnce({ id: 'o-1', userId: 'user-1' });
+
+      await orderController.getOrder(req, res);
+      
+      expect(Order.findOne).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'o-1', userId: 'user-1' }
+      }));
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        order: expect.objectContaining({ id: 'o-1' })
+      }));
     });
   });
 });

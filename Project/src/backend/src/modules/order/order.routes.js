@@ -107,4 +107,26 @@ router.get('/:id', authenticateToken, orderController.getOrder);
  */
 router.post('/:id/pay', authenticateToken, orderController.payOrder);
 
+/**
+ * @openapi
+ * /api/orders/{id}/cancel:
+ *   post:
+ *     summary: Hủy đơn hàng chủ động
+ *     tags: [Order]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Đơn hàng đã hủy thành công
+ *       400:
+ *         description: Đơn hàng không thể hủy
+ */
+router.post('/:id/cancel', authenticateToken, orderController.cancelOrder);
+
 module.exports = router;

@@ -348,3 +348,66 @@ exports.payOrder = async (req, res) => {
     return res.status(500).json({ error: 'Lỗi server khi tạo thanh toán.' });
   }
 };
+
+/**
+ * POST /api/orders/:id/cancel
+ * Token — Hủy đơn hàng chủ động
+ */
+exports.cancelOrder = async (req, res) => {
+  const { id } = req.params;
+  const userId = req.user.id;
+
+  const transaction = await sequelize.transaction();
+  try {
+    const order = await Order.findOne({
+      where: { id, userId },
+      include: [{ model: OrderItem, as: 'items' }],
+      transaction
+    });
+
+    if (!order) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Đơn hàng không tồn tại.' });
+    }
+
+    if (order.status !== 'PENDING') {
+      await transaction.rollback();
+      return res.status(400).json({ error: `Đơn hàng đang ở trạng thái ${order.status}, không thể hủy.` });
+    }
+
+    // Mark as CANCELLED
+    order.status = 'CANCELLED';
+    await order.save({ transaction });
+
+    // Restore Redis limits and DB limits
+    for (const item of order.items) {
+      // 1. Restore DB stock
+      await TicketType.increment('remainingQuantity', {
+        by: item.quantity,
+        where: { id: item.ticketTypeId },
+        transaction
+      });
+
+      // 2. Restore Redis stock and limit
+      const stockKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
+      const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
+      
+      await redis.incrby(stockKey, item.quantity);
+      await redis.decrby(userLimitKey, item.quantity);
+    }
+
+    await transaction.commit();
+
+    // Xóa cache vì số lượng vé đã thay đổi
+    await deleteCache(`concerts:detail:${order.concertId}`);
+    await deleteCachePattern('concerts:list:*');
+
+    return res.json({ message: 'Đơn hàng đã được hủy thành công. Giới hạn mua vé đã được hoàn lại.' });
+  } catch (err) {
+    if (transaction.finished !== 'commit' && transaction.finished !== 'rollback') {
+      await transaction.rollback();
+    }
+    console.error('[Order] Cancel error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi hủy đơn hàng.' });
+  }
+};

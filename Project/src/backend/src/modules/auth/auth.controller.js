@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { User } = require('../../models');
+const { redis } = require('../../config/redis');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_ticketbox_2024';
 const JWT_EXPIRES_IN = '7d';
@@ -128,6 +129,40 @@ exports.getMe = async (req, res) => {
 };
 
 /**
+ * PUT /api/auth/me
+ * Protected — Cập nhật thông tin user hiện tại
+ */
+exports.updateMe = async (req, res) => {
+  const { fullName, phone } = req.body;
+
+  try {
+    const user = await User.findByPk(req.user.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User không tồn tại.' });
+    }
+
+    if (fullName) user.fullName = fullName.trim();
+    if (phone !== undefined) user.phone = phone ? phone.trim() : null;
+
+    await user.save();
+
+    return res.json({
+      message: 'Cập nhật thông tin thành công!',
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        phone: user.phone,
+        role: user.role
+      }
+    });
+  } catch (err) {
+    console.error('[Auth] UpdateMe error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi cập nhật thông tin.' });
+  }
+};
+
+/**
  * PUT /api/auth/change-password
  * Protected — Đổi mật khẩu
  */
@@ -160,5 +195,36 @@ exports.changePassword = async (req, res) => {
   } catch (err) {
     console.error('[Auth] ChangePassword error:', err);
     return res.status(500).json({ error: 'Lỗi server khi đổi mật khẩu.' });
+  }
+};
+
+/**
+ * POST /api/auth/logout
+ * Protected — Đăng xuất và đưa Token vào Blacklist
+ */
+exports.logout = async (req, res) => {
+  try {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (!token) {
+      return res.status(400).json({ error: 'Không tìm thấy token để đăng xuất.' });
+    }
+
+    // Decode to find expiration
+    const decoded = jwt.decode(token);
+    if (decoded && decoded.exp) {
+      const now = Math.floor(Date.now() / 1000);
+      const ttl = decoded.exp - now;
+      if (ttl > 0) {
+        // Store in redis blacklist with EX (expiry in seconds)
+        await redis.set(`blacklist:token:${token}`, '1', 'EX', ttl);
+      }
+    }
+
+    return res.json({ message: 'Đăng xuất thành công.' });
+  } catch (err) {
+    console.error('[Auth] Logout error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi đăng xuất.' });
   }
 };

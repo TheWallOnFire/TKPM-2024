@@ -75,4 +75,49 @@ describe('Admin Controller', () => {
       }));
     });
   });
+
+  describe('getConcertRevenue', () => {
+    it('should return 404 if concert not found', async () => {
+      req.params = { id: 'missing' };
+      Concert.findByPk.mockResolvedValueOnce(null);
+      await adminController.getConcertRevenue(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should calculate revenue breakdown correctly', async () => {
+      req.params = { id: 'c-1' };
+      
+      const mockConcert = {
+        id: 'c-1',
+        title: 'Test Concert',
+        ticketTypes: [
+          { id: 'tt-1', name: 'VIP', price: 1000 },
+          { id: 'tt-2', name: 'GA', price: 500 }
+        ]
+      };
+      
+      Concert.findByPk.mockResolvedValueOnce(mockConcert);
+      
+      const { OrderItem } = require('../src/models');
+      OrderItem.findAll.mockResolvedValueOnce([
+        { ticketTypeId: 'tt-1', totalSold: 10, revenue: 10000 },
+        { ticketTypeId: 'tt-2', totalSold: 50, revenue: 25000 }
+      ]);
+      
+      Order.count.mockResolvedValueOnce(30);
+
+      await adminController.getConcertRevenue(req, res);
+
+      expect(OrderItem.findAll).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        concert: expect.objectContaining({ id: 'c-1' }),
+        revenue: expect.objectContaining({
+          total: 35000,
+          totalSold: 60,
+          orderCount: 30,
+          breakdown: expect.any(Array)
+        })
+      }));
+    });
+  });
 });

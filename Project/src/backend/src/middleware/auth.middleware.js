@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { redis } = require('../config/redis');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_ticketbox_2024';
 
@@ -6,7 +7,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_ticketbox_202
  * Middleware: Verify JWT token from Authorization header.
  * Attaches decoded user payload to req.user.
  */
-function authenticateToken(req, res, next) {
+async function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1]; // Bearer <token>
 
@@ -15,6 +16,12 @@ function authenticateToken(req, res, next) {
   }
 
   try {
+    // Check if token is blacklisted
+    const isBlacklisted = await redis.exists(`blacklist:token:${token}`);
+    if (isBlacklisted) {
+      return res.status(401).json({ error: 'Token đã bị thu hồi. Vui lòng đăng nhập lại.' });
+    }
+
     const decoded = jwt.verify(token, JWT_SECRET);
     req.user = decoded; // { id, email, role, fullName }
     next();
