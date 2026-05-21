@@ -6,6 +6,43 @@ const { createPaymentLink } = require('../../services/paymentService');
 
 const ORDER_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 
+const LUA_SCRIPT_RESERVE_TICKET = `
+  local stockKey = KEYS[1]
+  local userLimitKey = KEYS[2]
+
+  local quantity = tonumber(ARGV[1])
+  local maxPerUser = tonumber(ARGV[2])
+  local initialStock = tonumber(ARGV[3])
+
+  local currentStock = redis.call('GET', stockKey)
+  if currentStock == false then
+    redis.call('SET', stockKey, initialStock)
+    currentStock = initialStock
+  else
+    currentStock = tonumber(currentStock)
+  end
+
+  if currentStock < quantity then
+    return -1
+  end
+
+  local userPurchased = redis.call('GET', userLimitKey)
+  if userPurchased == false then
+    userPurchased = 0
+  else
+    userPurchased = tonumber(userPurchased)
+  end
+
+  if (userPurchased + quantity) > maxPerUser then
+    return -2
+  end
+
+  redis.call('DECRBY', stockKey, quantity)
+  redis.call('INCRBY', userLimitKey, quantity)
+
+  return 1
+`;
+
 /**
  * POST /api/orders
  * Token — Tạo đơn hàng mua vé
@@ -76,49 +113,53 @@ exports.createOrder = async (req, res) => {
         throw { status: 404, message: `Loại vé ${ticketTypeId} không tồn tại cho concert này.` };
       }
 
-      // Check max per user — count tickets from PAID and PENDING orders
-      const existingCount = await OrderItem.sum('quantity', {
-        include: [{
-          model: Order,
-          where: {
-            userId,
-            concertId,
-            status: ['PAID', 'PENDING']
-          },
-          attributes: []
-        }],
-        where: { ticketTypeId },
-        transaction
-      }) || 0;
+      const stockKey = `concert:${concertId}:ticket:${ticketTypeId}:stock`;
+      const userLimitKey = `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
 
-      if (existingCount + quantity > ticketType.maxPerUser) {
+      // Initialize userLimitKey if not exists to ensure atomic check
+      const limitExists = await redis.exists(userLimitKey);
+      if (!limitExists) {
+        const existingCount = await OrderItem.sum('quantity', {
+          include: [{
+            model: Order,
+            where: {
+              userId,
+              concertId,
+              status: ['PAID', 'PENDING']
+            },
+            attributes: []
+          }],
+          where: { ticketTypeId },
+          transaction
+        }) || 0;
+        await redis.set(userLimitKey, existingCount);
+      }
+
+      const result = await redis.eval(
+        LUA_SCRIPT_RESERVE_TICKET,
+        2,
+        stockKey,
+        userLimitKey,
+        quantity,
+        ticketType.maxPerUser,
+        ticketType.remainingQuantity
+      );
+
+      if (result === -1) {
         throw {
           status: 400,
-          message: `Bạn đã mua ${existingCount} vé loại "${ticketType.name}". Giới hạn tối đa ${ticketType.maxPerUser} vé/tài khoản. Chỉ có thể mua thêm ${ticketType.maxPerUser - existingCount} vé.`
+          message: `Vé "${ticketType.name}" đã hết hoặc không đủ số lượng.`
         };
       }
 
-      // Atomic stock decrement via Redis
-      const redisKey = `concert:${concertId}:ticket:${ticketTypeId}:stock`;
-
-      // Initialize Redis stock from DB if not exists
-      const exists = await redis.exists(redisKey);
-      if (!exists) {
-        await redis.set(redisKey, ticketType.remainingQuantity);
-      }
-
-      const newStock = await redis.decrby(redisKey, quantity);
-      redisKeysToRevert.push({ key: redisKey, quantity });
-
-      if (newStock < 0) {
-        // Revert this decrement immediately
-        await redis.incrby(redisKey, quantity);
-        redisKeysToRevert.pop();
+      if (result === -2) {
         throw {
           status: 400,
-          message: `Vé "${ticketType.name}" đã hết hoặc không đủ số lượng (còn lại: ${newStock + quantity}).`
+          message: `Bạn đã vượt giới hạn tối đa ${ticketType.maxPerUser} vé/tài khoản cho loại "${ticketType.name}".`
         };
       }
+
+      redisKeysToRevert.push({ stockKey, userLimitKey, quantity });
 
       // Also decrement in DB
       await TicketType.decrement({ remainingQuantity: quantity }, {
@@ -195,8 +236,9 @@ exports.createOrder = async (req, res) => {
     }
 
     // Revert Redis decrements on failure
-    for (const { key, quantity } of redisKeysToRevert) {
-      await redis.incrby(key, quantity);
+    for (const { stockKey, userLimitKey, quantity } of redisKeysToRevert) {
+      await redis.incrby(stockKey, quantity);
+      await redis.decrby(userLimitKey, quantity);
     }
 
     if (err.status) {

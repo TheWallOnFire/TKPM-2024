@@ -24,6 +24,7 @@ jest.mock('bullmq', () => {
 jest.mock('ioredis', () => {
   return jest.fn().mockImplementation(() => ({
     incrby: jest.fn(),
+    decrby: jest.fn(),
     on: jest.fn()
   }));
 });

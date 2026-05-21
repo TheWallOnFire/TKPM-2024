@@ -35,7 +35,8 @@ jest.mock('../src/config/redis', () => ({
     exists: jest.fn(),
     set: jest.fn(),
     decrby: jest.fn(),
-    incrby: jest.fn()
+    incrby: jest.fn(),
+    eval: jest.fn()
   },
   deleteCache: jest.fn(),
   deleteCachePattern: jest.fn()
@@ -83,12 +84,10 @@ describe('Order Controller', () => {
       OrderItem.sum.mockResolvedValueOnce(0); // already bought 0
       
       redis.exists.mockResolvedValueOnce(1);
-      redis.decrby.mockResolvedValueOnce(-1); // dropped below zero
+      redis.eval.mockResolvedValueOnce(-1); // returns -1 from Lua
 
       await orderController.createOrder(req, res);
       
-      // Should revert redis
-      expect(redis.incrby).toHaveBeenCalledWith(expect.any(String), 5);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('đã hết') }));
     });
@@ -101,7 +100,7 @@ describe('Order Controller', () => {
       OrderItem.sum.mockResolvedValueOnce(1); // bought 1 before
       
       redis.exists.mockResolvedValueOnce(1);
-      redis.decrby.mockResolvedValueOnce(10); // still have stock
+      redis.eval.mockResolvedValueOnce(1); // Success from Lua
 
       Order.create.mockResolvedValueOnce({ id: 'new-order' });
       Order.findByPk.mockResolvedValueOnce({ id: 'new-order' });

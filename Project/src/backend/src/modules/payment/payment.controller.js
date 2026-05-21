@@ -189,7 +189,12 @@ exports.handleWebhook = async (req, res) => {
         // Rollback ticket quantities on Redis
         const redisKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
         await redis.incrby(redisKey, item.quantity);
-        console.log(`[Payment Webhook] Restored Redis stock for ticket type ${item.ticketTypeId} by ${item.quantity}`);
+        
+        // Rollback user limit on Redis
+        const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
+        await redis.decrby(userLimitKey, item.quantity);
+
+        console.log(`[Payment Webhook] Restored Redis stock and user limit for ticket type ${item.ticketTypeId} by ${item.quantity}`);
       }
 
       await transaction.commit();

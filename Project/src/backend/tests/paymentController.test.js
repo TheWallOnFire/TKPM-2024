@@ -68,6 +68,7 @@ jest.mock('../src/config/queue', () => ({
 jest.mock('ioredis', () => {
   return jest.fn().mockImplementation(() => ({
     incrby: jest.fn(),
+    decrby: jest.fn(),
     on: jest.fn()
   }));
 });

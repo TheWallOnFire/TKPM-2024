@@ -1,6 +1,6 @@
 const { Concert, TicketType, GuestList, User } = require('../../models');
 const { aiQueue, csvQueue } = require('../../config/queue');
-const { getCache, setCache, deleteCache, deleteCachePattern } = require('../../config/redis');
+const { getCache, setCache, deleteCache, deleteCachePattern, redis } = require('../../config/redis');
 const { Op } = require('sequelize');
 
 // POST /api/concerts/:id/upload-pdf
@@ -223,6 +223,14 @@ exports.createConcert = async (req, res) => {
       }
     }
 
+    if (concert.status === 'PUBLISHED') {
+      const allTicketTypes = await TicketType.findAll({ where: { concertId: concert.id } });
+      for (const tt of allTicketTypes) {
+        const redisKey = `concert:${concert.id}:ticket:${tt.id}:stock`;
+        await redis.set(redisKey, tt.remainingQuantity);
+      }
+    }
+
     // Invalidate concert list cache
     await deleteCachePattern('concerts:list:*');
 
@@ -292,6 +300,17 @@ exports.updateConcert = async (req, res) => {
             saleEnd: tt.saleEnd || null,
             zoneId: tt.zoneId
           });
+        }
+      }
+    }
+
+    if (concert.status === 'PUBLISHED') {
+      const allTicketTypes = await TicketType.findAll({ where: { concertId: concert.id } });
+      for (const tt of allTicketTypes) {
+        const redisKey = `concert:${concert.id}:ticket:${tt.id}:stock`;
+        const exists = await redis.exists(redisKey);
+        if (!exists) {
+          await redis.set(redisKey, tt.remainingQuantity);
         }
       }
     }

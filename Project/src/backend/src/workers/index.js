@@ -388,7 +388,12 @@ const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {
         // Revert stock on Redis
         const redisKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
         await redis.incrby(redisKey, item.quantity);
-        console.log(`[Order Expiry Worker] Restored Redis stock for ticket type ${item.ticketTypeId} by ${item.quantity}`);
+        
+        // Revert user limit on Redis
+        const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
+        await redis.decrby(userLimitKey, item.quantity);
+
+        console.log(`[Order Expiry Worker] Restored Redis stock and user limit for ticket type ${item.ticketTypeId} by ${item.quantity}`);
       }
       console.log(`[Order Expiry Worker] Order ${orderId} has expired. Stock reverted.`);
     }

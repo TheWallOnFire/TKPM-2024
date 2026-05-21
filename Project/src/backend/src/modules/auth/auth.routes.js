@@ -39,6 +39,16 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
  */
 router.post('/register', authController.register);
 
+const rateLimit = require('express-rate-limit');
+
+const loginLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minute
+  max: 5, // Limit each IP to 5 login requests per `window` (here, per minute)
+  message: { error: 'Quá nhiều lần đăng nhập sai. Vui lòng thử lại sau 1 phút.' },
+  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+});
+
 /**
  * @openapi
  * /api/auth/login:
@@ -64,8 +74,10 @@ router.post('/register', authController.register);
  *         description: Đăng nhập thành công, trả về JWT token
  *       401:
  *         description: Sai email hoặc mật khẩu
+ *       429:
+ *         description: Quá nhiều lần thử đăng nhập
  */
-router.post('/login', authController.login);
+router.post('/login', loginLimiter, authController.login);
 
 /**
  * @openapi
