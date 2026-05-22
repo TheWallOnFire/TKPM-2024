@@ -1,5 +1,3 @@
-version: '3.8'
-
 x-logging: &default-logging
   driver: "json-file"
   options:
@@ -23,19 +21,6 @@ x-backend-environment: &backend-environment
   REDIS_PORT: 6379
   JWT_SECRET: super_secret_jwt_key_ticketbox_2024
   GEMINI_API_KEY: YOUR_GEMINI_API_KEY
-
-x-test-backend-environment: &test-backend-environment
-  NODE_ENV: development
-  DB_HOST: postgres-test
-  DB_PORT: 5432
-  DB_NAME: ticketbox_db
-  DB_USER: ticketbox_user
-  DB_PASSWORD: ticketbox_secure_password
-  REDIS_HOST: redis-test
-  REDIS_PORT: 6379
-  JWT_SECRET: super_secret_jwt_key_ticketbox_2024
-  GEMINI_API_KEY: YOUR_GEMINI_API_KEY
-  RATE_LIMIT_MAX: 10000
 
 services:
   # Database: PostgreSQL
@@ -105,6 +90,21 @@ services:
       start_period: 20s
     logging: *backend-logging
 
+  # Health Check Logger Service
+  health:
+    image: alpine/curl
+    container_name: ticketbox-health-logger
+    restart: always
+    command: >
+      sh -c "while true; do
+        curl -s -o /dev/null -w \"📡 [REQ] GET /health → %{http_code}\\n\" http://backend:5000/health
+        sleep 10
+      done"
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging: *default-logging
+
   # Background Worker (BullMQ processing)
   worker:
     build:
@@ -152,102 +152,6 @@ services:
         condition: service_healthy
     logging: *default-logging
 
-  # ==========================================
-  # TEST ENVIRONMENT PROFILES
-  # Run with: docker-compose --profile test up -d
-  # ==========================================
-  postgres-test:
-    profiles: ["test"]
-    image: postgres:16-alpine
-    container_name: ticketbox-postgres-test
-    environment:
-      POSTGRES_DB: ticketbox_db
-      POSTGRES_USER: ticketbox_user
-      POSTGRES_PASSWORD: ticketbox_secure_password
-    ports:
-      - "5433:5432"
-    volumes:
-      - postgres-test-data:/var/lib/postgresql/data
-      - ./data/seed.sql:/docker-entrypoint-initdb.d/seed.sql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ticketbox_user -d ticketbox_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
-    networks:
-      - test_network
-
-  redis-test:
-    profiles: ["test"]
-    image: redis:7-alpine
-    container_name: ticketbox-redis-test
-    command: redis-server --appendonly yes
-    ports:
-      - "6380:6379"
-    volumes:
-      - redis-test-data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 5s
-    networks:
-      - test_network
-
-  backend-test:
-    profiles: ["test"]
-    build:
-      context: ./src/backend
-      dockerfile: Dockerfile
-      args:
-        PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
-    container_name: ticketbox-backend-test
-    ports:
-      - "5001:5000"
-    environment:
-      <<: *test-backend-environment
-      PORT: 5000
-    depends_on:
-      postgres-test:
-        condition: service_healthy
-      redis-test:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5000/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
-    networks:
-      - test_network
-
-  worker-test:
-    profiles: ["test"]
-    build:
-      context: ./src/backend
-      dockerfile: Dockerfile
-      args:
-        PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
-    command: ["node", "src/workers/index.js"]
-    container_name: ticketbox-worker-test
-    environment:
-      <<: *test-backend-environment
-    depends_on:
-      postgres-test:
-        condition: service_healthy
-      redis-test:
-        condition: service_healthy
-    networks:
-      - test_network
-
-networks:
-  test_network:
-    name: ticketbox_test_network
-
 volumes:
   postgres-data:
   redis-data:
-  postgres-test-data:
-  redis-test-data:

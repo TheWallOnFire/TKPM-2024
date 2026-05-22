@@ -1,5 +1,7 @@
 const { Ticket, GuestList, CheckInSync, TicketType, Order, Concert, sequelize } = require('../../models');
 
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * POST /api/checkin/verify
  * CHECKER — Quét QR code xác thực vé hoặc khách mời, đánh dấu checked-in
@@ -263,6 +265,10 @@ exports.syncOfflineCheckins = async (req, res) => {
  */
 exports.getCheckinStats = async (req, res) => {
   const { concertId } = req.params;
+
+  if (!uuidRegex.test(concertId)) {
+    return res.status(400).json({ error: 'ID concert không hợp lệ.' });
+  }
 
   try {
     const concert = await Concert.findByPk(concertId);

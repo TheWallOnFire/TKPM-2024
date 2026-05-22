@@ -4,6 +4,8 @@ const { deleteCache, deleteCachePattern } = require('../../config/redis');
 const { orderExpiryQueue } = require('../../config/queue');
 const { createPaymentLink } = require('../../services/paymentService');
 
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const ORDER_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 
 const LUA_SCRIPT_RESERVE_TICKET = `
@@ -294,6 +296,10 @@ exports.getOrder = async (req, res) => {
   const { id } = req.params;
   const userId = req.user.id;
 
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID đơn hàng không hợp lệ.' });
+  }
+
   try {
     const order = await Order.findOne({
       where: { id, userId },
@@ -322,6 +328,10 @@ exports.getOrder = async (req, res) => {
 exports.payOrder = async (req, res) => {
   const { id } = req.params;
   const userId = req.user.id;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID đơn hàng không hợp lệ.' });
+  }
 
   try {
     const order = await Order.findOne({
@@ -356,6 +366,10 @@ exports.payOrder = async (req, res) => {
 exports.cancelOrder = async (req, res) => {
   const { id } = req.params;
   const userId = req.user.id;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID đơn hàng không hợp lệ.' });
+  }
 
   const transaction = await sequelize.transaction();
   try {

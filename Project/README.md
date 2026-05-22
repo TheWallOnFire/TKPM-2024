@@ -83,6 +83,36 @@ Project/
 
 ---
 
+## 🐳 Một số lệnh Docker thường dùng
+
+Sau khi hệ thống đã chạy, bạn có thể cần một số lệnh sau để quản lý các container:
+
+- **Dừng và xóa toàn bộ container (Reset hệ thống):**
+  ```bash
+  docker compose down -v
+  ```
+- **Xem log của backend API để debug:**
+  ```bash
+  docker compose logs -f backend
+  ```
+- **Xem log của BullMQ Worker:**
+  ```bash
+  docker compose logs -f worker
+  ```
+- **Xem log kiểm tra sức khỏe hệ thống (Healthcheck):**
+  ```bash
+  docker compose logs -f health
+  ```
+- **Khởi động lại một dịch vụ cụ thể (VD: PWA):**
+  ```bash
+  docker compose restart pwa
+  ```
+- **Mở terminal (bash) bên trong container backend:**
+  ```bash
+  docker compose exec backend sh
+  ```
+
+---
 ## 👥 Tài khoản thử nghiệm mặc định (Seed Data)
 Dữ liệu mẫu khởi tạo sẵn trong `data/seed.sql` bao gồm các concert nổi tiếng: *Anh Trai Say Hi*, *Anh Trai Vượt Ngàn Chông Gai*, *Em Xinh Say Hi*, *Chị Đẹp Đạp Gió Rẽ Sóng*.
 
@@ -101,6 +131,12 @@ ESLint được cấu hình riêng biệt cho từng thành phần trong `src/` 
   ```bash
   cd src/backend
   npm run lint
+  ```
+  Để chạy Unit Tests, bạn cần khởi động riêng file `docker-compose.test.yml` để tạo môi trường database test, sau đó chạy test:
+  ```bash
+  # Chạy ở gốc dự án
+  docker compose -f docker-compose.test.yml up -d
+  cd src/backend
   npm run test # Chạy bộ Unit Tests cho toàn bộ API & Workers
   ```
 - **Frontend**:

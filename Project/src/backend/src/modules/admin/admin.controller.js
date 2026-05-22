@@ -1,6 +1,8 @@
 const { Order, OrderItem, Concert, TicketType, Ticket, User, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * GET /api/admin/dashboard
  * ADMIN — Thống kê tổng quan hệ thống
@@ -69,6 +71,10 @@ exports.getDashboard = async (req, res) => {
  */
 exports.getConcertRevenue = async (req, res) => {
   const { id } = req.params;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID concert không hợp lệ.' });
+  }
 
   try {
     const concert = await Concert.findByPk(id, {
@@ -188,6 +194,10 @@ exports.updateUserRole = async (req, res) => {
   const { id } = req.params;
   const { role } = req.body;
 
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID user không hợp lệ.' });
+  }
+
   if (!['ADMIN', 'CHECKER', 'AUDIENCE', 'ORGANIZER'].includes(role)) {
     return res.status(400).json({ error: 'Role không hợp lệ.' });
   }
@@ -255,6 +265,10 @@ exports.listOrders = async (req, res) => {
  */
 exports.getOrderDetails = async (req, res) => {
   const { id } = req.params;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID đơn hàng không hợp lệ.' });
+  }
 
   try {
     const order = await Order.findByPk(id, {

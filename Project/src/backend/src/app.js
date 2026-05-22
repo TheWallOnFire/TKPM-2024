@@ -42,6 +42,7 @@ console.log('✅ [DEBUG] Global middlewares registered (cors, json, urlencoded).
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
+    if (req.originalUrl === '/health') return;
     const duration = Date.now() - start;
     console.log(`📡 [REQ] ${req.method} ${req.originalUrl} → ${res.statusCode} (${duration}ms)`);
   });

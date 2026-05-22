@@ -3,6 +3,8 @@ const { aiQueue, csvQueue } = require('../../config/queue');
 const { getCache, setCache, deleteCache, deleteCachePattern, redis } = require('../../config/redis');
 const { Op } = require('sequelize');
 
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // POST /api/concerts/:id/upload-pdf
 exports.uploadPdf = async (req, res) => {
   const concertId = req.params.id;
@@ -140,6 +142,11 @@ exports.listConcerts = async (req, res) => {
  */
 exports.getConcert = async (req, res) => {
   const { id } = req.params;
+  
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID concert không hợp lệ.' });
+  }
+
   const cacheKey = `concerts:detail:${id}`;
 
   try {
@@ -406,6 +413,11 @@ exports.getGuests = async (req, res) => {
  */
 exports.getTicketTypes = async (req, res) => {
   const { id } = req.params;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID concert không hợp lệ.' });
+  }
+
   const cacheKey = `concerts:ticket-types:${id}`;
 
   try {
