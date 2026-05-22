@@ -521,6 +521,138 @@ Cache Key Pattern:
 
 ---
 
+## Mô Tả Các Luồng Nghiệp Vụ Quan Trọng
+
+### Luồng 1: Mua Vé (Ticket Purchase Flow)
+
+Từ khi bấm "Mua vé" đến khi nhận e-ticket:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Khán giả
+    participant WebApp as Web App
+    participant API as Backend API
+    participant Redis
+    participant DB as PostgreSQL
+    participant Payment as Payment Gateway
+    participant Worker as BullMQ Worker
+
+    Khán giả->>WebApp: Chọn loại vé + số lượng → Bấm Mua
+    WebApp->>WebApp: Sinh Idempotency-Key (UUID v4)
+    WebApp->>API: POST /api/orders {concertId, items, idempotencyKey}
+    API->>Redis: GET idempotency:order:{key}
+    Redis-->>API: null (key mới)
+    API->>Redis: SET key=PROCESSING (NX, TTL 24h)
+    API->>Redis: DECRBY tickets:inventory:{ttId} {qty}
+    Redis-->>API: Số vé còn lại sau khi giảm
+
+    alt Số vé âm → Hết vé
+        API->>Redis: INCRBY (rollback)
+        API-->>WebApp: 400 "Vé đã bán hết"
+        WebApp-->>Khán giả: Thông báo hết vé
+    else Còn vé
+        API->>DB: BEGIN TRANSACTION
+        API->>DB: CHECK per-user limit
+        API->>DB: INSERT Order (PENDING) + OrderItems
+        API->>DB: COMMIT
+        API->>Worker: Enqueue order-expiry-job (delay 10 phút)
+        API->>Redis: SET key=COMPLETED
+        API-->>WebApp: 201 {order, paymentUrl}
+        WebApp-->>Khán giả: Chuyển hướng trang thanh toán
+        Khán giả->>Payment: Thực hiện thanh toán
+        Payment-->>API: Webhook IPN (PAID)
+        API->>DB: UPDATE order→PAID
+        API->>DB: INSERT Tickets (QR code cho từng vé)
+        API->>Redis: DEL cache concerts:detail:{id}
+        API->>API: Socket.IO emit ticketUpdate
+        API->>Worker: Enqueue email-notification-job
+        Worker-->>Khán giả: 📧 Email xác nhận + E-ticket QR
+    end
+```
+
+### Luồng 2: Soát Vé Khi Mất Mạng & Đồng Bộ Lại
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Checker as Nhân sự soát vé
+    participant PWA
+    participant IndexedDB
+    participant ServiceWorker as Service Worker
+    participant API as Backend API
+    participant DB as PostgreSQL
+
+    note over PWA,IndexedDB: TRƯỚC SỰ KIỆN — Chuẩn bị dữ liệu offline
+    PWA->>API: GET /api/concerts/{id}/tickets (bulk download)
+    API->>DB: SELECT all valid tickets for concert
+    DB-->>API: Danh sách {qrCode, ticketId, status}
+    API-->>PWA: ~50.000 ticket records
+    PWA->>IndexedDB: Lưu toàn bộ vào local store
+
+    note over Checker,IndexedDB: TẠI SỰ KIỆN — Quét QR (có thể offline)
+    Checker->>PWA: Quét QR code của khán giả
+    PWA->>IndexedDB: Lookup qrCode
+    IndexedDB-->>PWA: Ticket record
+
+    alt Vé hợp lệ (VALID)
+        PWA->>IndexedDB: UPDATE ticket.status = USED\nINSERT outbox {ticketId, checkedAt, deviceId}
+        PWA-->>Checker: ✅ Vào cổng được
+    else Vé đã dùng (USED)
+        PWA-->>Checker: ❌ Vé đã sử dụng
+    else Vé không tìm thấy
+        PWA-->>Checker: ❌ Vé không hợp lệ
+    end
+
+    note over PWA,API: KHI CÓ MẠNG TRỞ LẠI — Đồng bộ
+    ServiceWorker->>ServiceWorker: Phát hiện online event
+    ServiceWorker->>IndexedDB: Đọc toàn bộ outbox records
+    IndexedDB-->>ServiceWorker: Danh sách check-in offline
+    ServiceWorker->>API: POST /api/checkin/sync {records: [...]}
+    API->>DB: BEGIN TRANSACTION
+    loop Từng record
+        API->>DB: Kiểm tra ticket.status trên server
+        alt Chưa check-in trên server
+            API->>DB: UPDATE ticket→USED, INSERT checkin_sync
+        else Đã check-in trên server (conflict)
+            API->>DB: INSERT checkin_conflicts (ghi nhận điều tra)
+        end
+    end
+    API->>DB: COMMIT
+    API-->>ServiceWorker: {processed: [...ticketIds], conflicts: [...]}
+    ServiceWorker->>IndexedDB: XÓA outbox records đã xử lý thành công
+```
+
+### Luồng 3: Nhập Danh Sách Khách Mời từ CSV
+
+```mermaid
+flowchart TD
+    A([Ban tổ chức upload CSV\nPOST /api/concerts/:id/import-guests]) --> B{Validate file\n.csv, ≤ 5MB}
+    B -->|Không hợp lệ| E1([400 Bad Request])
+    B -->|Hợp lệ| C[Lưu file tạm\nuploads/]
+    C --> D[Enqueue BullMQ\ncsv-import-queue]
+    D --> R([202 Accepted\nXử lý ngầm trong nền])
+    D -.->|Bất đồng bộ| W[CSV Worker nhận job]
+    W --> F{Validate header\ncó cột guest_name?}
+    F -->|Không có| E2[Job failed\nLog lỗi rõ ràng]
+    F -->|Có| G[BEGIN Transaction]
+    G --> H[Parse từng dòng CSV]
+    H --> I{Email đã tồn tại\ntrong concert này?}
+    I -->|Trùng lặp| J[Skip dòng\nghi log WARN]
+    I -->|Chưa tồn tại| K{Validate dữ liệu\nname không rỗng}
+    K -->|Lỗi| L[Skip dòng\nghi log ERROR]
+    K -->|Hợp lệ| M[INSERT guest_list]
+    J --> N{Còn dòng\ntiếp theo?}
+    L --> N
+    M --> N
+    N -->|Có| H
+    N -->|Hết| O[COMMIT Transaction]
+    O --> P[Xóa file CSV tạm]
+    P --> Q([Job hoàn thành\nLog: imported X, skipped Y])
+```
+
+---
+
 ## Các quyết định kỹ thuật quan trọng (ADR)
 
 ### ADR-1: SQL (PostgreSQL) thay vì NoSQL

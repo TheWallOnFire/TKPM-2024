@@ -1,4 +1,26 @@
-version: '3.8'
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-logging-backend: &backend-logging
+  driver: "json-file"
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-backend-environment: &backend-environment
+  NODE_ENV: development
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_NAME: ticketbox_db
+  DB_USER: ticketbox_user
+  DB_PASSWORD: ticketbox_secure_password
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  JWT_SECRET: super_secret_jwt_key_ticketbox_2024
+  GEMINI_API_KEY: YOUR_GEMINI_API_KEY
 
 services:
   # Database: PostgreSQL
@@ -21,11 +43,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
   # Cache, Queue, and PubSub: Redis
   redis:
@@ -43,33 +61,22 @@ services:
       timeout: 3s
       retries: 10
       start_period: 5s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
   # Backend Server (API & Socket.IO)
   backend:
     build:
       context: ./src/backend
       dockerfile: Dockerfile
+      args:
+        PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
     container_name: ticketbox-backend
     restart: always
     ports:
       - "5000:5000"
     environment:
-      - NODE_ENV=development
-      - PORT=5000
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_NAME=ticketbox_db
-      - DB_USER=ticketbox_user
-      - DB_PASSWORD=ticketbox_secure_password
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - JWT_SECRET=super_secret_jwt_key_ticketbox_2024
-      - GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+      <<: *backend-environment
+      PORT: 5000
     depends_on:
       postgres:
         condition: service_healthy
@@ -81,40 +88,41 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "5"
+    logging: *backend-logging
+
+  # Health Check Logger Service
+  health:
+    image: alpine/curl
+    container_name: ticketbox-health-logger
+    restart: always
+    command: >
+      sh -c "while true; do
+        curl -s -o /dev/null -w \"📡 [REQ] GET /health → %{http_code}\\n\" http://backend:5000/health
+        sleep 10
+      done"
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging: *default-logging
 
   # Background Worker (BullMQ processing)
   worker:
     build:
       context: ./src/backend
-      dockerfile: Dockerfile.worker
+      dockerfile: Dockerfile
+      args:
+        PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
+    command: ["node", "src/workers/index.js"]
     container_name: ticketbox-worker
     restart: always
     environment:
-      - NODE_ENV=development
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_NAME=ticketbox_db
-      - DB_USER=ticketbox_user
-      - DB_PASSWORD=ticketbox_secure_password
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - JWT_SECRET=super_secret_jwt_key_ticketbox_2024
-      - GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+      <<: *backend-environment
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "5"
+    logging: *backend-logging
 
   # Web App (Client & Admin)
   frontend:
@@ -128,11 +136,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
   # Checker Mobile PWA
   pwa:
@@ -146,11 +150,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
 volumes:
   postgres-data:

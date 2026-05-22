@@ -42,6 +42,7 @@ console.log('✅ [DEBUG] Global middlewares registered (cors, json, urlencoded).
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
+    if (req.originalUrl === '/health') return;
     const duration = Date.now() - start;
     console.log(`📡 [REQ] ${req.method} ${req.originalUrl} → ${res.statusCode} (${duration}ms)`);
   });
@@ -51,11 +52,11 @@ app.use((req, res, next) => {
 // 3. Simple Rate Limiting for Public API Endpoints
 const apiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 100, // Limit each IP to 100 requests per window
+  max: parseInt(process.env.RATE_LIMIT_MAX) || 100, // Configurable via env, default 100
   message: { error: 'Too many requests from this IP, please try again after a minute.' }
 });
 app.use('/api/', apiLimiter);
-console.log('✅ [DEBUG] Rate limiter applied: 100 req/min per IP on /api/*');
+console.log(`✅ [DEBUG] Rate limiter applied: ${parseInt(process.env.RATE_LIMIT_MAX) || 100} req/min per IP on /api/*`);
 
 // 3.1 Setup Swagger API Documentation
 const swaggerJsdoc = require('swagger-jsdoc');
@@ -86,7 +87,20 @@ const swaggerOptions = {
           bearerFormat: 'JWT'
         }
       }
-    }
+    },
+    tags: [
+      { name: 'General - Auth', description: 'Xác thực & Quản lý tài khoản' },
+      { name: 'General - Concert', description: 'Khám phá & Xem sự kiện' },
+      { name: 'General - Order', description: 'Đặt vé & Quản lý đơn hàng cá nhân' },
+      { name: 'General - Ticket', description: 'Quản lý vé của tôi' },
+      { name: 'General - Notification', description: 'Thông báo cá nhân' },
+      { name: 'Admin - System', description: 'Dashboard & Quản trị hệ thống' },
+      { name: 'Admin - Concert', description: 'Tạo & Quản lý Concerts' },
+      { name: 'Admin - User', description: 'Quản lý tài khoản & Phân quyền' },
+      { name: 'Admin - Order', description: 'Quản lý toàn bộ đơn hàng' },
+      { name: 'Staff - Check-in', description: 'Hệ thống soát vé tại sự kiện' },
+      { name: 'System - Payment', description: 'Cổng thanh toán nội bộ' }
+    ]
   },
   apis: ['./src/app.js', './src/modules/**/*.js']
 };
@@ -95,11 +109,41 @@ const swaggerDocs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
 console.log('✅ [DEBUG] Swagger UI available at /api-docs');
 
+// ========================================
 // Mount Module Routes
-app.use('/api/payments', require('./modules/payment/payment.routes'));
-console.log('✅ [DEBUG] Route mounted: /api/payments');
+// ========================================
+
+// Auth (register, login, me, change-password)
+app.use('/api/auth', require('./modules/auth/auth.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/auth');
+
+// Concerts (CRUD + upload-pdf + import-guests + guests)
 app.use('/api/concerts', require('./modules/concert/concert.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/concerts');
+
+// Orders (create, list, detail, pay)
+app.use('/api/orders', require('./modules/order/order.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/orders');
+
+// Tickets (list, detail)
+app.use('/api/tickets', require('./modules/ticket/ticket.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/tickets');
+
+// Check-in (verify, sync, stats)
+app.use('/api/checkin', require('./modules/checkin/checkin.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/checkin');
+
+// Payments (mock-gateway, webhook, trigger-link)
+app.use('/api/payments', require('./modules/payment/payment.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/payments');
+
+// Notifications (list, mark-read)
+app.use('/api/notifications', require('./modules/notification/notification.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/notifications');
+
+// Admin (dashboard, revenue, users)
+app.use('/api/admin', require('./modules/admin/admin.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/admin');
 
 // 4. Basic Routes
 /**
@@ -132,69 +176,6 @@ app.get('/health', (req, res) => {
     timestamp: new Date(),
     uptime: process.uptime()
   });
-});
-
-// Mock endpoints to show template response
-/**
- * @openapi
- * /api/auth/login:
- *   post:
- *     summary: Authenticate user
- *     description: Authenticates a user by email and password, returning a JWT token.
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - password
- *             properties:
- *               email:
- *                 type: string
- *                 example: organizer@ticketbox.vn
- *               password:
- *                 type: string
- *                 example: Admin@1234
- *     responses:
- *       200:
- *         description: Login successful
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 token:
- *                   type: string
- *                   example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
- *                 user:
- *                   type: object
- *                   properties:
- *                     id:
- *                       type: string
- *                     email:
- *                       type: string
- *                     role:
- *                       type: string
- */
-app.post('/api/auth/login', (req, res) => {
-  const { email, password } = req.body;
-  res.json({ message: 'Login endpoint template. Implement actual logic in auth module.' });
-});
-
-/**
- * @openapi
- * /api/concerts:
- *   get:
- *     summary: Get list of concerts
- *     description: Retrieve all active and published concerts.
- *     responses:
- *       200:
- *         description: List of concerts retrieved
- */
-app.get('/api/concerts', (req, res) => {
-  res.json({ message: 'Concert list endpoint template. Implement actual logic in concert module.' });
 });
 
 // 5. Socket.IO Connection Event
