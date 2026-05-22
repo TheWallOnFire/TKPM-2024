@@ -51,11 +51,11 @@ app.use((req, res, next) => {
 // 3. Simple Rate Limiting for Public API Endpoints
 const apiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 100, // Limit each IP to 100 requests per window
+  max: parseInt(process.env.RATE_LIMIT_MAX) || 100, // Configurable via env, default 100
   message: { error: 'Too many requests from this IP, please try again after a minute.' }
 });
 app.use('/api/', apiLimiter);
-console.log('✅ [DEBUG] Rate limiter applied: 100 req/min per IP on /api/*');
+console.log(`✅ [DEBUG] Rate limiter applied: ${parseInt(process.env.RATE_LIMIT_MAX) || 100} req/min per IP on /api/*`);
 
 // 3.1 Setup Swagger API Documentation
 const swaggerJsdoc = require('swagger-jsdoc');
@@ -88,14 +88,17 @@ const swaggerOptions = {
       }
     },
     tags: [
-      { name: 'Auth', description: 'Xác thực & Quản lý tài khoản' },
-      { name: 'Concert', description: 'Quản lý concerts' },
-      { name: 'Order', description: 'Đặt vé & Đơn hàng' },
-      { name: 'Ticket', description: 'Quản lý vé' },
-      { name: 'Check-in', description: 'Soát vé tại sự kiện' },
-      { name: 'Payment', description: 'Thanh toán' },
-      { name: 'Notification', description: 'Thông báo' },
-      { name: 'Admin', description: 'Quản trị hệ thống' }
+      { name: 'General - Auth', description: 'Xác thực & Quản lý tài khoản' },
+      { name: 'General - Concert', description: 'Khám phá & Xem sự kiện' },
+      { name: 'General - Order', description: 'Đặt vé & Quản lý đơn hàng cá nhân' },
+      { name: 'General - Ticket', description: 'Quản lý vé của tôi' },
+      { name: 'General - Notification', description: 'Thông báo cá nhân' },
+      { name: 'Admin - System', description: 'Dashboard & Quản trị hệ thống' },
+      { name: 'Admin - Concert', description: 'Tạo & Quản lý Concerts' },
+      { name: 'Admin - User', description: 'Quản lý tài khoản & Phân quyền' },
+      { name: 'Admin - Order', description: 'Quản lý toàn bộ đơn hàng' },
+      { name: 'Staff - Check-in', description: 'Hệ thống soát vé tại sự kiện' },
+      { name: 'System - Payment', description: 'Cổng thanh toán nội bộ' }
     ]
   },
   apis: ['./src/app.js', './src/modules/**/*.js']

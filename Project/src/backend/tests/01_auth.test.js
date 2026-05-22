@@ -246,4 +246,88 @@ describe('Auth Controller', () => {
       expect(res.json).toHaveBeenCalledWith({ message: 'Đăng xuất thành công.' });
     });
   });
+
+  describe('forgotPassword', () => {
+    it('should return 400 if email is missing', async () => {
+      req.body = {};
+      await authController.forgotPassword(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Vui lòng cung cấp email.' });
+    });
+
+    it('should return success message even if user not found (security)', async () => {
+      req.body = { email: 'notfound@test.com' };
+      User.findOne.mockResolvedValueOnce(null);
+
+      await authController.forgotPassword(req, res);
+
+      expect(User.findOne).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith({ message: expect.stringContaining('hướng dẫn khôi phục mật khẩu sẽ được gửi đến hộp thư') });
+    });
+
+    it('should generate a token and return success if user exists', async () => {
+      req.body = { email: 'exist@test.com' };
+      User.findOne.mockResolvedValueOnce({ id: 'u-1' });
+      jwt.sign.mockReturnValueOnce('mock_reset_token');
+
+      await authController.forgotPassword(req, res);
+
+      expect(jwt.sign).toHaveBeenCalledWith(
+        { id: 'u-1', type: 'password_reset' },
+        expect.any(String),
+        { expiresIn: '15m' }
+      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        message: expect.stringContaining('hướng dẫn khôi phục mật khẩu sẽ được gửi đến hộp thư'),
+        _mockToken: 'mock_reset_token'
+      }));
+    });
+  });
+
+  describe('resetPassword', () => {
+    it('should return 400 if token or newPassword is missing', async () => {
+      req.body = { token: 'some_token' };
+      await authController.resetPassword(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Thiếu token hoặc newPassword.' });
+    });
+
+    it('should return 400 if newPassword is too short', async () => {
+      req.body = { token: 'some_token', newPassword: 'short' };
+      await authController.resetPassword(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+    });
+
+    it('should return 400 if token is invalid or expired', async () => {
+      req.body = { token: 'invalid_token', newPassword: 'new_password123' };
+      jwt.verify.mockImplementationOnce(() => {
+        const error = new Error('Expired');
+        error.name = 'TokenExpiredError';
+        throw error;
+      });
+
+      await authController.resetPassword(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Token đã hết hạn. Vui lòng yêu cầu cấp lại mật khẩu.' });
+    });
+
+    it('should update password if token is valid', async () => {
+      req.body = { token: 'valid_token', newPassword: 'new_password123' };
+      jwt.verify.mockReturnValueOnce({ id: 'u-1', type: 'password_reset' });
+      
+      const mockUser = { id: 'u-1', save: jest.fn() };
+      User.findByPk.mockResolvedValueOnce(mockUser);
+      bcrypt.hash.mockResolvedValueOnce('new_hash');
+
+      await authController.resetPassword(req, res);
+
+      expect(jwt.verify).toHaveBeenCalled();
+      expect(bcrypt.hash).toHaveBeenCalledWith('new_password123', 10);
+      expect(mockUser.passwordHash).toBe('new_hash');
+      expect(mockUser.save).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith({ message: 'Mật khẩu đã được đặt lại thành công. Bạn có thể đăng nhập bằng mật khẩu mới.' });
+    });
+  });
 });

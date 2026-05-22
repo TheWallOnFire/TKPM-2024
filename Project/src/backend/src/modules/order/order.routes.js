@@ -8,7 +8,7 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
  * /api/orders:
  *   post:
  *     summary: Tạo đơn hàng mua vé
- *     tags: [Order]
+ *     tags: [General - Order]
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -49,7 +49,7 @@ router.post('/', authenticateToken, orderController.createOrder);
  * /api/orders:
  *   get:
  *     summary: Danh sách đơn hàng của user hiện tại
- *     tags: [Order]
+ *     tags: [General - Order]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -72,7 +72,7 @@ router.get('/', authenticateToken, orderController.listOrders);
  * /api/orders/{id}:
  *   get:
  *     summary: Chi tiết đơn hàng
- *     tags: [Order]
+ *     tags: [General - Order]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -92,7 +92,7 @@ router.get('/:id', authenticateToken, orderController.getOrder);
  * /api/orders/{id}/pay:
  *   post:
  *     summary: Kích hoạt thanh toán đơn hàng
- *     tags: [Order]
+ *     tags: [General - Order]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -112,7 +112,7 @@ router.post('/:id/pay', authenticateToken, orderController.payOrder);
  * /api/orders/{id}/cancel:
  *   post:
  *     summary: Hủy đơn hàng chủ động
- *     tags: [Order]
+ *     tags: [General - Order]
  *     security:
  *       - bearerAuth: []
  *     parameters:

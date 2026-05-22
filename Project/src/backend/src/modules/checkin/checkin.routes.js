@@ -8,7 +8,7 @@ const { authenticateToken, authorize } = require('../../middleware/auth.middlewa
  * /api/checkin/verify:
  *   post:
  *     summary: Quét QR hoặc xác thực khách mời để check-in
- *     tags: [Check-in]
+ *     tags: [Staff - Check-in]
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -42,7 +42,7 @@ router.post('/verify', authenticateToken, authorize('CHECKER', 'ADMIN'), checkin
  * /api/checkin/sync:
  *   post:
  *     summary: Đồng bộ batch check-in offline từ PWA
- *     tags: [Check-in]
+ *     tags: [Staff - Check-in]
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -78,7 +78,7 @@ router.post('/sync', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinCo
  * /api/checkin/stats/{concertId}:
  *   get:
  *     summary: Thống kê check-in theo concert
- *     tags: [Check-in]
+ *     tags: [Staff - Check-in]
  *     security:
  *       - bearerAuth: []
  *     parameters:

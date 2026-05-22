@@ -8,7 +8,7 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
  * /api/notifications:
  *   get:
  *     summary: Danh sách thông báo của user hiện tại
- *     tags: [Notification]
+ *     tags: [General - Notification]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -31,7 +31,7 @@ router.get('/', authenticateToken, notificationController.listNotifications);
  * /api/notifications/{id}/read:
  *   put:
  *     summary: Đánh dấu thông báo đã đọc
- *     tags: [Notification]
+ *     tags: [General - Notification]
  *     security:
  *       - bearerAuth: []
  *     parameters:

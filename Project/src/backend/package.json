@@ -8,7 +8,10 @@
     "dev": "nodemon src/app.js",
     "worker": "node src/workers/index.js",
     "lint": "eslint \"src/**/*.js\"",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "test:env:up": "docker-compose -f ../../docker-compose.yml --profile test up -d",
+    "test:env:down": "docker-compose -f ../../docker-compose.yml --profile test down -v",
+    "loadtest": "docker run --rm --network ticketbox_test_network -i grafana/k6 run - < tests/load/order.load.js"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",

@@ -8,7 +8,7 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
  * /api/auth/register:
  *   post:
  *     summary: Đăng ký tài khoản
- *     tags: [Auth]
+ *     tags: [General - Auth]
  *     requestBody:
  *       required: true
  *       content:
@@ -54,7 +54,7 @@ const loginLimiter = rateLimit({
  * /api/auth/login:
  *   post:
  *     summary: Đăng nhập
- *     tags: [Auth]
+ *     tags: [General - Auth]
  *     requestBody:
  *       required: true
  *       content:
@@ -84,7 +84,7 @@ router.post('/login', loginLimiter, authController.login);
  * /api/auth/me:
  *   get:
  *     summary: Thông tin user hiện tại
- *     tags: [Auth]
+ *     tags: [General - Auth]
  *     security:
  *       - bearerAuth: []
  *     responses:
@@ -100,7 +100,7 @@ router.get('/me', authenticateToken, authController.getMe);
  * /api/auth/me:
  *   put:
  *     summary: Cập nhật thông tin cá nhân
- *     tags: [Auth]
+ *     tags: [General - Auth]
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -129,7 +129,7 @@ router.put('/me', authenticateToken, authController.updateMe);
  * /api/auth/change-password:
  *   put:
  *     summary: Đổi mật khẩu
- *     tags: [Auth]
+ *     tags: [General - Auth]
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -155,7 +155,7 @@ router.put('/change-password', authenticateToken, authController.changePassword)
  * /api/auth/logout:
  *   post:
  *     summary: Đăng xuất
- *     tags: [Auth]
+ *     tags: [General - Auth]
  *     security:
  *       - bearerAuth: []
  *     responses:
@@ -165,5 +165,52 @@ router.put('/change-password', authenticateToken, authController.changePassword)
  *         description: Chưa đăng nhập
  */
 router.post('/logout', authenticateToken, authController.logout);
+/**
+ * @openapi
+ * /api/auth/forgot-password:
+ *   post:
+ *     summary: Yêu cầu khôi phục mật khẩu
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Đã gửi email khôi phục
+ */
+router.post('/forgot-password', authController.forgotPassword);
+
+/**
+ * @openapi
+ * /api/auth/reset-password:
+ *   post:
+ *     summary: Đặt lại mật khẩu bằng token
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [token, newPassword]
+ *             properties:
+ *               token:
+ *                 type: string
+ *               newPassword:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Đổi mật khẩu thành công
+ *       400:
+ *         description: Token không hợp lệ hoặc lỗi dữ liệu
+ */
+router.post('/reset-password', authController.resetPassword);
 
 module.exports = router;

@@ -8,7 +8,7 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
  * /api/tickets:
  *   get:
  *     summary: Danh sách vé của user hiện tại
- *     tags: [Ticket]
+ *     tags: [General - Ticket]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -31,7 +31,7 @@ router.get('/', authenticateToken, ticketController.listTickets);
  * /api/tickets/{id}:
  *   get:
  *     summary: Chi tiết vé + QR code
- *     tags: [Ticket]
+ *     tags: [General - Ticket]
  *     security:
  *       - bearerAuth: []
  *     parameters:

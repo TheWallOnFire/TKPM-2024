@@ -228,3 +228,78 @@ exports.logout = async (req, res) => {
     return res.status(500).json({ error: 'Lỗi server khi đăng xuất.' });
   }
 };
+
+/**
+ * POST /api/auth/forgot-password
+ * Public — Yêu cầu cấp lại mật khẩu
+ */
+exports.forgotPassword = async (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ error: 'Vui lòng cung cấp email.' });
+  }
+
+  try {
+    const user = await User.findOne({ where: { email: email.toLowerCase().trim() } });
+    if (!user) {
+      // Return success even if user not found to prevent email enumeration
+      return res.json({ message: 'Nếu email tồn tại trong hệ thống, hướng dẫn khôi phục mật khẩu sẽ được gửi đến hộp thư của bạn.' });
+    }
+
+    // Generate a reset token valid for 15 minutes
+    const resetToken = jwt.sign({ id: user.id, type: 'password_reset' }, JWT_SECRET, { expiresIn: '15m' });
+
+    // Store in redis or db (for simplicity, we just use the stateless JWT approach here, but in a real app we'd email it)
+    console.log(`[Auth] Cấp token khôi phục mật khẩu cho ${email}: ${resetToken}`);
+
+    // In a real application, send this token via email.
+    // For now, we mock the email sending process.
+    return res.json({ 
+      message: 'Nếu email tồn tại trong hệ thống, hướng dẫn khôi phục mật khẩu sẽ được gửi đến hộp thư của bạn.',
+      _mockToken: resetToken // Expose for testing purposes
+    });
+  } catch (err) {
+    console.error('[Auth] Forgot Password error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi xử lý yêu cầu khôi phục mật khẩu.' });
+  }
+};
+
+/**
+ * POST /api/auth/reset-password
+ * Public — Đặt lại mật khẩu bằng token
+ */
+exports.resetPassword = async (req, res) => {
+  const { token, newPassword } = req.body;
+
+  if (!token || !newPassword) {
+    return res.status(400).json({ error: 'Thiếu token hoặc newPassword.' });
+  }
+
+  if (newPassword.length < 6) {
+    return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.type !== 'password_reset') {
+      return res.status(400).json({ error: 'Token không hợp lệ.' });
+    }
+
+    const user = await User.findByPk(decoded.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User không tồn tại.' });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    await user.save();
+
+    return res.json({ message: 'Mật khẩu đã được đặt lại thành công. Bạn có thể đăng nhập bằng mật khẩu mới.' });
+  } catch (err) {
+    console.error('[Auth] Reset Password error:', err);
+    if (err.name === 'TokenExpiredError') {
+      return res.status(400).json({ error: 'Token đã hết hạn. Vui lòng yêu cầu cấp lại mật khẩu.' });
+    }
+    return res.status(400).json({ error: 'Token không hợp lệ hoặc đã bị lỗi.' });
+  }
+};

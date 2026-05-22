@@ -179,3 +179,108 @@ exports.listUsers = async (req, res) => {
     return res.status(500).json({ error: 'Lỗi server khi lấy danh sách users.' });
   }
 };
+
+/**
+ * PUT /api/admin/users/:id/role
+ * ADMIN — Thay đổi quyền của user
+ */
+exports.updateUserRole = async (req, res) => {
+  const { id } = req.params;
+  const { role } = req.body;
+
+  if (!['ADMIN', 'CHECKER', 'AUDIENCE', 'ORGANIZER'].includes(role)) {
+    return res.status(400).json({ error: 'Role không hợp lệ.' });
+  }
+
+  try {
+    const user = await User.findByPk(id);
+    if (!user) {
+      return res.status(404).json({ error: 'User không tồn tại.' });
+    }
+
+    user.role = role;
+    await user.save();
+
+    return res.json({ message: 'Cập nhật phân quyền thành công.', user: { id: user.id, email: user.email, role: user.role } });
+  } catch (err) {
+    console.error('[Admin] Update user role error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi cập nhật quyền.' });
+  }
+};
+
+/**
+ * GET /api/admin/orders
+ * ADMIN — Xem toàn bộ đơn hàng trong hệ thống
+ */
+exports.listOrders = async (req, res) => {
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 20;
+  const offset = (page - 1) * limit;
+  const { status, concertId } = req.query;
+
+  try {
+    const whereClause = {};
+    if (status) whereClause.status = status;
+    if (concertId) whereClause.concertId = concertId;
+
+    const { count, rows } = await Order.findAndCountAll({
+      where: whereClause,
+      include: [
+        { model: User, attributes: ['id', 'email', 'fullName'] },
+        { model: Concert, attributes: ['id', 'title'] }
+      ],
+      order: [['createdAt', 'DESC']],
+      limit,
+      offset
+    });
+
+    return res.json({
+      orders: rows,
+      pagination: {
+        total: count,
+        page,
+        limit,
+        totalPages: Math.ceil(count / limit)
+      }
+    });
+  } catch (err) {
+    console.error('[Admin] List orders error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi lấy danh sách đơn hàng.' });
+  }
+};
+
+/**
+ * GET /api/admin/orders/:id
+ * ADMIN — Xem chi tiết một đơn hàng
+ */
+exports.getOrderDetails = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const order = await Order.findByPk(id, {
+      include: [
+        { model: User, attributes: ['id', 'email', 'fullName', 'phone'] },
+        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate'] },
+        {
+          model: OrderItem,
+          as: 'items',
+          include: [{ model: TicketType, as: 'ticketType', attributes: ['name', 'zoneId'] }]
+        },
+        {
+          model: Ticket,
+          as: 'tickets',
+          attributes: ['id', 'code', 'status', 'seatCode']
+        }
+      ]
+    });
+
+    if (!order) {
+      return res.status(404).json({ error: 'Đơn hàng không tồn tại.' });
+    }
+
+    return res.json({ order });
+  } catch (err) {
+    console.error('[Admin] Get order details error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi lấy chi tiết đơn hàng.' });
+  }
+};

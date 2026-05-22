@@ -58,7 +58,7 @@ const upload = multer({
  * /api/concerts:
  *   get:
  *     summary: Danh sách concerts (public, cached)
- *     tags: [Concert]
+ *     tags: [General - Concert]
  *     parameters:
  *       - in: query
  *         name: page
@@ -85,7 +85,7 @@ router.get('/', concertController.listConcerts);
  * /api/concerts/{id}:
  *   get:
  *     summary: Chi tiết concert (public, cached)
- *     tags: [Concert]
+ *     tags: [General - Concert]
  *     parameters:
  *       - in: path
  *         name: id
@@ -100,6 +100,26 @@ router.get('/', concertController.listConcerts);
  */
 router.get('/:id', concertController.getConcert);
 
+/**
+ * @openapi
+ * /api/concerts/{id}/ticket-types:
+ *   get:
+ *     summary: Lấy trạng thái vé theo thời gian thực (dành cho polling)
+ *     tags: [General - Concert]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Mảng các loại vé và số lượng còn lại
+ *       404:
+ *         description: Không tìm thấy concert
+ */
+router.get('/:id/ticket-types', concertController.getTicketTypes);
+
 // ========== Admin Routes ==========
 
 /**
@@ -107,7 +127,7 @@ router.get('/:id', concertController.getConcert);
  * /api/concerts:
  *   post:
  *     summary: Tạo concert mới (ADMIN only)
- *     tags: [Concert]
+ *     tags: [Admin - Concert]
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -147,14 +167,14 @@ router.get('/:id', concertController.getConcert);
  *       201:
  *         description: Concert đã tạo
  */
-router.post('/', authenticateToken, authorize('ADMIN'), concertController.createConcert);
+router.post('/', authenticateToken, authorize('ADMIN', 'ORGANIZER'), concertController.createConcert);
 
 /**
  * @openapi
  * /api/concerts/{id}:
  *   put:
  *     summary: Cập nhật concert (ADMIN only)
- *     tags: [Concert]
+ *     tags: [Admin - Concert]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -167,14 +187,14 @@ router.post('/', authenticateToken, authorize('ADMIN'), concertController.create
  *       200:
  *         description: Concert đã cập nhật
  */
-router.put('/:id', authenticateToken, authorize('ADMIN'), concertController.updateConcert);
+router.put('/:id', authenticateToken, authorize('ADMIN', 'ORGANIZER'), concertController.updateConcert);
 
 /**
  * @openapi
  * /api/concerts/{id}:
  *   delete:
  *     summary: Hủy concert (ADMIN only)
- *     tags: [Concert]
+ *     tags: [Admin - Concert]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -187,7 +207,7 @@ router.put('/:id', authenticateToken, authorize('ADMIN'), concertController.upda
  *       200:
  *         description: Concert đã hủy
  */
-router.delete('/:id', authenticateToken, authorize('ADMIN'), concertController.deleteConcert);
+router.delete('/:id', authenticateToken, authorize('ADMIN', 'ORGANIZER'), concertController.deleteConcert);
 
 // ========== Admin/Checker Routes ==========
 
@@ -196,7 +216,7 @@ router.delete('/:id', authenticateToken, authorize('ADMIN'), concertController.d
  * /api/concerts/{id}/guests:
  *   get:
  *     summary: Danh sách khách mời (ADMIN, CHECKER)
- *     tags: [Concert]
+ *     tags: [Admin - Concert]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -209,14 +229,14 @@ router.delete('/:id', authenticateToken, authorize('ADMIN'), concertController.d
  *       200:
  *         description: Danh sách khách mời
  */
-router.get('/:id/guests', authenticateToken, authorize('ADMIN', 'CHECKER'), concertController.getGuests);
+router.get('/:id/guests', authenticateToken, authorize('ADMIN', 'ORGANIZER', 'CHECKER'), concertController.getGuests);
 
 /**
  * @openapi
  * /api/concerts/{id}/upload-pdf:
  *   post:
  *     summary: Upload PDF hồ sơ nghệ sĩ cho AI bio (ADMIN only)
- *     tags: [Concert]
+ *     tags: [Admin - Concert]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -238,14 +258,14 @@ router.get('/:id/guests', authenticateToken, authorize('ADMIN', 'CHECKER'), conc
  *       202:
  *         description: PDF đã tải lên, đang xử lý
  */
-router.post('/:id/upload-pdf', authenticateToken, authorize('ADMIN'), upload.single('pdf'), concertController.uploadPdf);
+router.post('/:id/upload-pdf', authenticateToken, authorize('ADMIN', 'ORGANIZER'), upload.single('pdf'), concertController.uploadPdf);
 
 /**
  * @openapi
  * /api/concerts/{id}/import-guests:
  *   post:
  *     summary: Import danh sách khách mời từ CSV (ADMIN only)
- *     tags: [Concert]
+ *     tags: [Admin - Concert]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -267,7 +287,7 @@ router.post('/:id/upload-pdf', authenticateToken, authorize('ADMIN'), upload.sin
  *       202:
  *         description: CSV đã tải lên, đang xử lý
  */
-router.post('/:id/import-guests', authenticateToken, authorize('ADMIN'), upload.single('csv'), concertController.importGuests);
+router.post('/:id/import-guests', authenticateToken, authorize('ADMIN', 'ORGANIZER'), upload.single('csv'), concertController.importGuests);
 
 // Error handler for Multer errors
 router.use((err, req, res, next) => {

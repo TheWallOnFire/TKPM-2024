@@ -399,3 +399,53 @@ exports.getGuests = async (req, res) => {
     return res.status(500).json({ error: 'Lỗi server khi lấy danh sách khách mời.' });
   }
 };
+
+/**
+ * GET /api/concerts/:id/ticket-types
+ * Public — Lấy trạng thái vé (dành cho polling khi mua vé)
+ */
+exports.getTicketTypes = async (req, res) => {
+  const { id } = req.params;
+  const cacheKey = `concerts:ticket-types:${id}`;
+
+  try {
+    const cached = await getCache(cacheKey);
+    if (cached) {
+      return res.json({ ...cached, _cached: true });
+    }
+
+    const ticketTypes = await TicketType.findAll({
+      where: { concertId: id },
+      attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'maxPerUser', 'zoneId']
+    });
+
+    if (!ticketTypes || ticketTypes.length === 0) {
+      // Check if concert exists
+      const concertExists = await Concert.findByPk(id);
+      if (!concertExists) {
+        return res.status(404).json({ error: 'Concert không tồn tại.' });
+      }
+      return res.json({ ticketTypes: [] });
+    }
+
+    // Refresh remainingQuantity from Redis to get the most accurate real-time stock
+    const result = [];
+    for (const tt of ticketTypes) {
+      const stock = await redis.get(`concert:${id}:ticket:${tt.id}:stock`);
+      result.push({
+        ...tt.toJSON(),
+        remainingQuantity: stock !== null ? parseInt(stock) : tt.remainingQuantity
+      });
+    }
+
+    const response = { ticketTypes: result };
+    
+    // Cache very shortly (e.g. 5 seconds) to reduce DB load but keep it real-time enough
+    await setCache(cacheKey, response, 5);
+
+    return res.json(response);
+  } catch (err) {
+    console.error('[Concert] Get ticket types error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi lấy thông tin loại vé.' });
+  }
+};

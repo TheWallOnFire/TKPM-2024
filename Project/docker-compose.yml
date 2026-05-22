@@ -1,5 +1,42 @@
 version: '3.8'
 
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-logging-backend: &backend-logging
+  driver: "json-file"
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-backend-environment: &backend-environment
+  NODE_ENV: development
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_NAME: ticketbox_db
+  DB_USER: ticketbox_user
+  DB_PASSWORD: ticketbox_secure_password
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  JWT_SECRET: super_secret_jwt_key_ticketbox_2024
+  GEMINI_API_KEY: YOUR_GEMINI_API_KEY
+
+x-test-backend-environment: &test-backend-environment
+  NODE_ENV: development
+  DB_HOST: postgres-test
+  DB_PORT: 5432
+  DB_NAME: ticketbox_db
+  DB_USER: ticketbox_user
+  DB_PASSWORD: ticketbox_secure_password
+  REDIS_HOST: redis-test
+  REDIS_PORT: 6379
+  JWT_SECRET: super_secret_jwt_key_ticketbox_2024
+  GEMINI_API_KEY: YOUR_GEMINI_API_KEY
+  RATE_LIMIT_MAX: 10000
+
 services:
   # Database: PostgreSQL
   postgres:
@@ -21,11 +58,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
   # Cache, Queue, and PubSub: Redis
   redis:
@@ -43,33 +76,22 @@ services:
       timeout: 3s
       retries: 10
       start_period: 5s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
   # Backend Server (API & Socket.IO)
   backend:
     build:
       context: ./src/backend
       dockerfile: Dockerfile
+      args:
+        PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
     container_name: ticketbox-backend
     restart: always
     ports:
       - "5000:5000"
     environment:
-      - NODE_ENV=development
-      - PORT=5000
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_NAME=ticketbox_db
-      - DB_USER=ticketbox_user
-      - DB_PASSWORD=ticketbox_secure_password
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - JWT_SECRET=super_secret_jwt_key_ticketbox_2024
-      - GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+      <<: *backend-environment
+      PORT: 5000
     depends_on:
       postgres:
         condition: service_healthy
@@ -81,40 +103,26 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "5"
+    logging: *backend-logging
 
   # Background Worker (BullMQ processing)
   worker:
     build:
       context: ./src/backend
-      dockerfile: Dockerfile.worker
+      dockerfile: Dockerfile
+      args:
+        PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
+    command: ["node", "src/workers/index.js"]
     container_name: ticketbox-worker
     restart: always
     environment:
-      - NODE_ENV=development
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_NAME=ticketbox_db
-      - DB_USER=ticketbox_user
-      - DB_PASSWORD=ticketbox_secure_password
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - JWT_SECRET=super_secret_jwt_key_ticketbox_2024
-      - GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+      <<: *backend-environment
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "20m"
-        max-file: "5"
+    logging: *backend-logging
 
   # Web App (Client & Admin)
   frontend:
@@ -128,11 +136,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
 
   # Checker Mobile PWA
   pwa:
@@ -146,12 +150,104 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    logging: *default-logging
+
+  # ==========================================
+  # TEST ENVIRONMENT PROFILES
+  # Run with: docker-compose --profile test up -d
+  # ==========================================
+  postgres-test:
+    profiles: ["test"]
+    image: postgres:16-alpine
+    container_name: ticketbox-postgres-test
+    environment:
+      POSTGRES_DB: ticketbox_db
+      POSTGRES_USER: ticketbox_user
+      POSTGRES_PASSWORD: ticketbox_secure_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-test-data:/var/lib/postgresql/data
+      - ./data/seed.sql:/docker-entrypoint-initdb.d/seed.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketbox_user -d ticketbox_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - test_network
+
+  redis-test:
+    profiles: ["test"]
+    image: redis:7-alpine
+    container_name: ticketbox-redis-test
+    command: redis-server --appendonly yes
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-test-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - test_network
+
+  backend-test:
+    profiles: ["test"]
+    build:
+      context: ./src/backend
+      dockerfile: Dockerfile
+      args:
+        PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
+    container_name: ticketbox-backend-test
+    ports:
+      - "5001:5000"
+    environment:
+      <<: *test-backend-environment
+      PORT: 5000
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - test_network
+
+  worker-test:
+    profiles: ["test"]
+    build:
+      context: ./src/backend
+      dockerfile: Dockerfile
+      args:
+        PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
+    command: ["node", "src/workers/index.js"]
+    container_name: ticketbox-worker-test
+    environment:
+      <<: *test-backend-environment
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    networks:
+      - test_network
+
+networks:
+  test_network:
+    name: ticketbox_test_network
 
 volumes:
   postgres-data:
   redis-data:
+  postgres-test-data:
+  redis-test-data:
