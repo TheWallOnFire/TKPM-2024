@@ -1,0 +1,80 @@
+import { useLocation, Link } from 'react-router-dom';
+import Button from '../../components/Button/Button';
+import { CheckCircle, XCircle, Ticket, Home } from 'lucide-react';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { useEffect, useState } from 'react';
+
+function Confetti() {
+  const [pieces] = useState(() =>
+    Array.from({ length: 50 }, (_, i) => ({
+      id: i,
+      left: `${Math.random() * 100}%`,
+      delay: `${Math.random() * 3}s`,
+      duration: `${2 + Math.random() * 3}s`,
+      color: ['#ec4899','#f59e0b','#06b6d4','#10b981','#8b5cf6','#ffffff'][Math.floor(Math.random() * 6)],
+      size: 6 + Math.random() * 8,
+    }))
+  );
+  return (
+    <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden">
+      {pieces.map(p => (
+        <div key={p.id} className="absolute top-[-10%] opacity-0 rounded-sm animate-confetti"
+          style={{ left:p.left, animationDelay:p.delay, animationDuration:p.duration,
+            backgroundColor:p.color, width:p.size, height:p.size }} />
+      ))}
+    </div>
+  );
+}
+
+export default function PaymentResultPage() {
+  const location = useLocation();
+  const data = location.state || {};
+  const isSuccess = data.status === 'success';
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[#050505]">
+      {isSuccess && <Confetti />}
+      <div className="relative w-full max-w-md bg-[#121214]/90 backdrop-blur-xl border border-[#2C2C31] rounded-[24px] p-8 md:p-10 text-center shadow-2xl overflow-hidden">
+        
+        {/* Glow behind card */}
+        <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-[200px] h-[200px] rounded-full blur-[80px] pointer-events-none -z-10 opacity-30 ${isSuccess ? 'bg-success' : 'bg-error'}`} />
+
+        <div className={`w-24 h-24 mx-auto rounded-full flex items-center justify-center mb-6 shadow-xl ${isSuccess ? 'bg-success/20 text-success border-4 border-success/30' : 'bg-error/20 text-error border-4 border-error/30'}`}>
+          {isSuccess ? <CheckCircle size={56} /> : <XCircle size={56} />}
+        </div>
+        
+        <h2 className="font-sora text-2xl font-extrabold mb-3 text-on-surface">
+          {isSuccess ? 'Mua vé thành công!' : 'Thanh toán thất bại'}
+        </h2>
+        
+        <p className="text-sm font-medium text-on-surface-variant leading-relaxed mb-6 px-4">
+          {isSuccess
+            ? `Bạn đã mua thành công ${data.quantity} vé ${data.ticketTypeName} cho đêm diễn ${data.concertTitle}`
+            : data.message || 'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại.'}
+        </p>
+        
+        {isSuccess && data.totalAmount && (
+          <div className="bg-[#1A1A1E] border border-[#2C2C31] rounded-xl p-4 mb-8">
+            <span className="text-xs font-semibold text-outline-variant uppercase tracking-wider block mb-1">Tổng thanh toán</span>
+            <span className="font-sora text-2xl font-bold text-primary-fixed-dim">{formatCurrency(data.totalAmount)}</span>
+          </div>
+        )}
+        
+        <div className="flex flex-col gap-3">
+          {isSuccess && (
+            <Link to="/my-tickets">
+              <Button fullWidth size="lg" className="shadow-lg">
+                <Ticket size={18} className="mr-2" /> Xem vé của tôi
+              </Button>
+            </Link>
+          )}
+          <Link to="/">
+            <Button variant={isSuccess ? "ghost" : "primary"} fullWidth size="lg">
+              <Home size={18} className="mr-2" /> Về trang chủ
+            </Button>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

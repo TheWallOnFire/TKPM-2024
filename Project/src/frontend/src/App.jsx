@@ -1,65 +1,97 @@
-import { useState, useEffect } from 'react';
-import io from 'socket.io-client';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { AuthProvider } from './contexts/AuthContext';
+import { Toaster } from 'react-hot-toast';
 
-const socket = io(import.meta.env.VITE_API_URL || 'http://localhost:5000');
+import MainLayout from './layouts/MainLayout';
+import AuthLayout from './layouts/AuthLayout';
+import AdminLayout from './layouts/AdminLayout';
+import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 
-function App() {
-  const [concerts, setConcerts] = useState([
-    { id: 'c1', title: 'Anh Trai Say Hi - Concert 2024', status: 'PUBLISHED', ticketsLeft: 2700 },
-    { id: 'c2', title: 'Chị Đẹp Đạp Gió Rẽ Sóng 2024', status: 'PUBLISHED', ticketsLeft: 1200 }
-  ]);
+import HomePage from './pages/public/HomePage';
+import ConcertDetailPage from './pages/public/ConcertDetailPage';
+import CheckoutPage from './pages/public/CheckoutPage';
+import PaymentResultPage from './pages/public/PaymentResultPage';
+import MyTicketsPage from './pages/public/MyTicketsPage';
+import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
+import DashboardPage from './pages/admin/DashboardPage';
+import ConcertListPage from './pages/admin/ConcertListPage';
+import ConcertFormPage from './pages/admin/ConcertFormPage';
+import GuestListPage from './pages/admin/GuestListPage';
+import ArtistBioPage from './pages/admin/ArtistBioPage';
+import ForbiddenPage from './pages/ForbiddenPage';
 
-  useEffect(() => {
-    console.log('Connecting to real-time ticket socket...');
-    socket.on('ticketUpdate', (data) => {
-      // Structure expected: { concertId, ticketTypeId, remaining_quantity }
-      console.log('Received real-time ticket update:', data);
-      setConcerts(prev => prev.map(c => {
-        if (c.id === data.concertId) {
-          return { ...c, ticketsLeft: data.remaining_quantity };
-        }
-        return c;
-      }));
-    });
-
-    return () => {
-      socket.off('ticketUpdate');
-    };
-  }, []);
-
+function AdminGuard() {
   return (
-    <div style={{ padding: '2rem', maxWidth: '800px', margin: '0 auto' }}>
-      <header style={{ borderBottom: '1px solid #444', paddingBottom: '1rem', marginBottom: '2rem' }}>
-        <h1>🎫 TicketBox</h1>
-        <p>Hệ thống bán vé concert âm nhạc có khả năng chịu tải cực cao</p>
-      </header>
-
-      <section>
-        <h2>Danh Sách Concert Đang Mở Bán</h2>
-        <div style={{ display: 'grid', gap: '1.5rem', marginTop: '1.5rem' }}>
-          {concerts.map(concert => (
-            <div key={concert.id} style={{
-              border: '1px solid #444',
-              borderRadius: '8px',
-              padding: '1.5rem',
-              background: '#2a2a2a',
-              color: '#fff'
-            }}>
-              <h3>{concert.title}</h3>
-              <p>Trạng thái: <span style={{ color: '#4caf50' }}>{concert.status}</span></p>
-              <p>Số vé còn lại: <strong>{concert.ticketsLeft}</strong> (Cập nhật thời gian thực)</p>
-              <button style={{
-                background: '#646cff',
-                color: '#fff',
-                border: 'none',
-                marginTop: '0.5rem'
-              }} onClick={() => alert(`Đặt vé cho: ${concert.title}`)}>Mua Vé Ngay</button>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
+    <ProtectedRoute allowedRoles={['ORGANIZER']}>
+      <AdminLayout />
+    </ProtectedRoute>
   );
 }
 
-export default App;
+function AudienceGuard({ children }) {
+  return (
+    <ProtectedRoute allowedRoles={['AUDIENCE', 'ORGANIZER']}>
+      {children}
+    </ProtectedRoute>
+  );
+}
+
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <MainLayout />,
+    children: [
+      { index: true, element: <HomePage /> },
+      { path: 'concerts/:id', element: <ConcertDetailPage /> },
+      {
+        path: 'checkout',
+        element: <AudienceGuard><CheckoutPage /></AudienceGuard>,
+      },
+      { path: 'payment-result', element: <PaymentResultPage /> },
+      {
+        path: 'my-tickets',
+        element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
+      },
+      { path: '403', element: <ForbiddenPage /> },
+    ],
+  },
+  {
+    element: <AuthLayout />,
+    children: [
+      { path: 'login', element: <LoginPage /> },
+      { path: 'register', element: <RegisterPage /> },
+    ],
+  },
+  {
+    path: '/admin',
+    element: <AdminGuard />,
+    children: [
+      { index: true, element: <DashboardPage /> },
+      { path: 'concerts', element: <ConcertListPage /> },
+      { path: 'concerts/new', element: <ConcertFormPage /> },
+      { path: 'concerts/:id/edit', element: <ConcertFormPage /> },
+      { path: 'guests', element: <GuestListPage /> },
+      { path: 'artist-bio', element: <ArtistBioPage /> },
+    ],
+  },
+]);
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          style: {
+            background: '#1A1A1E',
+            color: '#e2e2e5',
+            border: '1px solid rgba(157, 0, 255, 0.2)',
+            borderRadius: '12px',
+          },
+        }}
+      />
+    </AuthProvider>
+  );
+}
