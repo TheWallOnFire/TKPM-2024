@@ -60,6 +60,12 @@ describe('Admin Controller', () => {
         }
       }));
     });
+
+    it('should return 500 on database error', async () => {
+      Order.sum.mockRejectedValueOnce(new Error('DB error'));
+      await adminController.getDashboard(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('listUsers', () => {
@@ -74,9 +80,21 @@ describe('Admin Controller', () => {
         pagination: expect.any(Object)
       }));
     });
+
+    it('should return 500 on database error', async () => {
+      User.findAndCountAll.mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.listUsers(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('getConcertRevenue', () => {
+    it('should return 400 if ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await adminController.getConcertRevenue(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
     it('should return 404 if concert not found', async () => {
       req.params = { id: 'missing' };
       Concert.findByPk.mockResolvedValueOnce(null);
@@ -119,6 +137,13 @@ describe('Admin Controller', () => {
         })
       }));
     });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.getConcertRevenue(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('updateUserRole', () => {
@@ -128,6 +153,13 @@ describe('Admin Controller', () => {
       await adminController.updateUserRole(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: 'Role không hợp lệ.' }));
+    });
+
+    it('should return 400 if user ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      req.body = { role: 'CHECKER' };
+      await adminController.updateUserRole(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
     });
 
     it('should return 404 if user not found', async () => {
@@ -152,6 +184,14 @@ describe('Admin Controller', () => {
         message: 'Cập nhật phân quyền thành công.'
       }));
     });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'd0000000-0000-0000-0000-000000000001' };
+      req.body = { role: 'CHECKER' };
+      User.findByPk = jest.fn().mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.updateUserRole(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('listOrders', () => {
@@ -167,9 +207,22 @@ describe('Admin Controller', () => {
         pagination: expect.any(Object)
       }));
     });
+
+    it('should return 500 on database error', async () => {
+      req.query = { page: 1, limit: 10 };
+      Order.findAndCountAll = jest.fn().mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.listOrders(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('getOrderDetails', () => {
+    it('should return 400 if order ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await adminController.getOrderDetails(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
     it('should return 404 if order not found', async () => {
       req.params = { id: 'o-missing' };
       Order.findByPk = jest.fn().mockResolvedValueOnce(null);
@@ -186,6 +239,13 @@ describe('Admin Controller', () => {
       
       expect(Order.findByPk).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith({ order: mockOrder });
+    });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'e0000000-0000-0000-0000-000000000001' };
+      Order.findByPk = jest.fn().mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.getOrderDetails(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
     });
   });
 });

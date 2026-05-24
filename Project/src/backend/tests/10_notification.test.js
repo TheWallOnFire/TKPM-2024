@@ -37,6 +37,13 @@ describe('Notification Controller', () => {
         pagination: expect.any(Object)
       }));
     });
+
+    it('should return 500 on database error during listNotifications', async () => {
+      Notification.findAndCountAll.mockRejectedValueOnce(new Error('DB Error'));
+
+      await notificationController.listNotifications(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('markAsRead', () => {
@@ -58,6 +65,20 @@ describe('Notification Controller', () => {
       expect(mockNotif.status).toBe('READ');
       expect(mockNotif.save).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.any(String) }));
+    });
+
+    it('should return 400 if notification ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await notificationController.markAsRead(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('should return 500 on database error during markAsRead', async () => {
+      req.params = { id: 'a0000000-0000-0000-0000-000000000001' };
+      Notification.findOne.mockRejectedValueOnce(new Error('DB Error'));
+
+      await notificationController.markAsRead(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
     });
   });
 });

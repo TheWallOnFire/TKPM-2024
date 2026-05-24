@@ -8,6 +8,7 @@ build/
 .next/
 out/
 *.log
+*.txt
 
 # Environment variables
 .env

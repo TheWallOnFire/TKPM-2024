@@ -35,6 +35,13 @@ describe('Ticket Controller', () => {
         pagination: expect.any(Object)
       }));
     });
+
+    it('should return 500 on database error', async () => {
+      Ticket.findAndCountAll.mockRejectedValueOnce(new Error('DB Error'));
+
+      await ticketController.listTickets(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('getTicket', () => {
@@ -53,6 +60,20 @@ describe('Ticket Controller', () => {
 
       await ticketController.getTicket(req, res);
       expect(res.json).toHaveBeenCalledWith({ ticket: { id: 't-1', qrCode: 'ABC' } });
+    });
+
+    it('should return 400 if ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await ticketController.getTicket(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'f0000000-0000-0000-0000-000000000001' };
+      Ticket.findOne.mockRejectedValueOnce(new Error('DB Error'));
+
+      await ticketController.getTicket(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
     });
   });
 });

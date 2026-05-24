@@ -263,6 +263,10 @@ exports.updateConcert = async (req, res) => {
   const { id } = req.params;
   const updates = req.body;
 
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID concert không hợp lệ.' });
+  }
+
   try {
     const concert = await Concert.findByPk(id);
     if (!concert) {
@@ -346,6 +350,10 @@ exports.updateConcert = async (req, res) => {
  */
 exports.deleteConcert = async (req, res) => {
   const { id } = req.params;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'ID concert không hợp lệ.' });
+  }
 
   try {
     const concert = await Concert.findByPk(id);

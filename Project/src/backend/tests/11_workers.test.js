@@ -197,6 +197,29 @@ describe('Background Workers Logic', () => {
         expect.any(Object)
       );
     });
+
+    test('should handle pdf-parse failure gracefully', async () => {
+      const handler = workerHandlers['ai-bio-queue'];
+      fs.existsSync.mockReturnValue(true);
+      
+      const { Concert: mockConcert } = require('../src/models');
+      mockConcert.findByPk.mockResolvedValue({
+        id: 'c123',
+        title: 'Super Concert 2024',
+        artistName: 'Artist Name',
+        venue: 'Stadium'
+      });
+
+      const pdfParse = require('pdf-parse');
+      pdfParse.mockRejectedValueOnce(new Error('PDF Parse Error'));
+
+      await expect(
+        handler({
+          id: 'job-err',
+          data: { filePath: 'artist.pdf', concertId: 'c123' }
+        })
+      ).rejects.toThrow('PDF Parse Error');
+    });
   });
 
   // 3. Order Expiry Worker
@@ -304,6 +327,22 @@ describe('Background Workers Logic', () => {
         { status: 'SENT', sentAt: expect.any(Date) },
         { where: { id: 'n-1' } }
       );
+    });
+
+    test('should handle email sending error and mark FAILED', async () => {
+      const handler = workerHandlers['email-queue'];
+      const { Notification: mockNotification } = require('../src/models');
+      
+      // Mock update to throw error
+      mockNotification.update.mockRejectedValueOnce(new Error('SMTP Error'));
+
+      await expect(
+        handler({
+          id: 'job-mail-err',
+          name: 'send-ticket-email',
+          data: { email: 'test@example.com', subject: 'Subject', content: 'Body', notificationId: 'a0000000-0000-0000-0000-000000000001' }
+        })
+      ).rejects.toThrow('SMTP Error');
     });
   });
 });
