@@ -1,0 +1,84 @@
+import { USE_MOCK } from '../utils/constants';
+import { mockOrders, mockConcerts } from '../mock/data';
+import api from './api';
+
+function generateIdempotencyKey() {
+  return `idem-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
+}
+
+const orderService = {
+  async createOrder({ concertId, ticketTypeId, quantity, paymentMethod }) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 1000));
+      const concert = mockConcerts.find(c => c.id === concertId);
+      if (!concert) throw new Error('Concert không tồn tại');
+      const ticketType = concert.ticketTypes.find(tt => tt.id === ticketTypeId);
+      if (!ticketType) throw new Error('Loại vé không tồn tại');
+      if (ticketType.remainingQuantity < quantity) throw new Error('Không đủ vé');
+
+      // Simulate atomic ticket reservation
+      ticketType.remainingQuantity -= quantity;
+
+      const order = {
+        id: `order-${Date.now()}`,
+        userId: 'user-001',
+        concertId,
+        concertTitle: concert.title,
+        ticketTypeId,
+        ticketTypeName: ticketType.name,
+        ticketType: ticketType.type,
+        quantity,
+        unitPrice: ticketType.price,
+        totalAmount: ticketType.price * quantity,
+        status: 'PENDING',
+        paymentMethod,
+        idempotencyKey: generateIdempotencyKey(),
+        createdAt: new Date().toISOString(),
+        paidAt: null,
+      };
+      mockOrders.push(order);
+      return { order, paymentUrl: `/payment-result?orderId=${order.id}&status=success` };
+    }
+    return api.post('/orders', { concertId, ticketTypeId, quantity, paymentMethod, idempotencyKey: generateIdempotencyKey() });
+  },
+
+  async getMyOrders() {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 400));
+      return mockOrders.filter(o => o.userId === 'user-001');
+    }
+    return api.get('/orders/my');
+  },
+
+  async getOrderById(id) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 300));
+      const order = mockOrders.find(o => o.id === id);
+      if (!order) throw new Error('Đơn hàng không tồn tại');
+      return order;
+    }
+    return api.get(`/orders/${id}`);
+  },
+
+  async confirmPayment(orderId) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 800));
+      const order = mockOrders.find(o => o.id === orderId);
+      if (!order) throw new Error('Đơn hàng không tồn tại');
+      order.status = 'COMPLETED';
+      order.paidAt = new Date().toISOString();
+      return order;
+    }
+    return api.post(`/orders/${orderId}/confirm`);
+  },
+
+  async getAllOrders() {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 500));
+      return mockOrders;
+    }
+    return api.get('/orders');
+  },
+};
+
+export default orderService;
