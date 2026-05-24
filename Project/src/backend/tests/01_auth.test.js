@@ -118,7 +118,7 @@ describe('Auth Controller', () => {
 
   describe('updateMe', () => {
     it('should return 404 if user not found', async () => {
-      req.user = { id: 'u-1' };
+      req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
       User.findByPk.mockResolvedValueOnce(null);
 
       await authController.updateMe(req, res);
@@ -126,11 +126,11 @@ describe('Auth Controller', () => {
     });
 
     it('should update fullName and phone but NOT role', async () => {
-      req.user = { id: 'u-1' };
+      req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
       req.body = { fullName: 'New Name', phone: '0123456789', role: 'ADMIN' };
       
       const mockUser = {
-        id: 'u-1',
+        id: 'd0000000-0000-0000-0000-000000000001',
         fullName: 'Old Name',
         phone: '111',
         role: 'AUDIENCE',
@@ -151,10 +151,10 @@ describe('Auth Controller', () => {
     });
 
     it('should set phone to null if an empty string is provided', async () => {
-      req.user = { id: 'u-1' };
+      req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
       req.body = { phone: '' };
       const mockUser = {
-        id: 'u-1',
+        id: 'd0000000-0000-0000-0000-000000000001',
         phone: '111',
         save: jest.fn()
       };
@@ -172,14 +172,14 @@ describe('Auth Controller', () => {
 
   describe('changePassword', () => {
     it('should return 400 if missing fields', async () => {
-      req.user = { id: 'u-1' };
+      req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
       req.body = { currentPassword: 'old' }; // missing newPassword
       await authController.changePassword(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
     });
 
     it('should return 400 if newPassword is less than 6 characters', async () => {
-      req.user = { id: 'u-1' };
+      req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
       req.body = { currentPassword: 'old', newPassword: 'short' };
       await authController.changePassword(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
@@ -187,10 +187,10 @@ describe('Auth Controller', () => {
     });
 
     it('should return 401 if current password is wrong', async () => {
-      req.user = { id: 'u-1' };
+      req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
       req.body = { currentPassword: 'wrong', newPassword: 'new_password' };
       
-      User.findByPk.mockResolvedValueOnce({ id: 'u-1', passwordHash: 'hash' });
+      User.findByPk.mockResolvedValueOnce({ id: 'd0000000-0000-0000-0000-000000000001', passwordHash: 'hash' });
       bcrypt.compare.mockResolvedValueOnce(false);
 
       await authController.changePassword(req, res);
@@ -198,10 +198,10 @@ describe('Auth Controller', () => {
     });
 
     it('should update password successfully', async () => {
-      req.user = { id: 'u-1' };
+      req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
       req.body = { currentPassword: 'correct', newPassword: 'new_password' };
       
-      const mockUser = { id: 'u-1', passwordHash: 'hash', save: jest.fn() };
+      const mockUser = { id: 'd0000000-0000-0000-0000-000000000001', passwordHash: 'hash', save: jest.fn() };
       User.findByPk.mockResolvedValueOnce(mockUser);
       bcrypt.compare.mockResolvedValueOnce(true);
       bcrypt.hash.mockResolvedValueOnce('new_hash');
@@ -267,13 +267,13 @@ describe('Auth Controller', () => {
 
     it('should generate a token and return success if user exists', async () => {
       req.body = { email: 'exist@test.com' };
-      User.findOne.mockResolvedValueOnce({ id: 'u-1' });
+      User.findOne.mockResolvedValueOnce({ id: 'd0000000-0000-0000-0000-000000000001' });
       jwt.sign.mockReturnValueOnce('mock_reset_token');
 
       await authController.forgotPassword(req, res);
 
       expect(jwt.sign).toHaveBeenCalledWith(
-        { id: 'u-1', type: 'password_reset' },
+        { id: 'd0000000-0000-0000-0000-000000000001', type: 'password_reset' },
         expect.any(String),
         { expiresIn: '15m' }
       );
@@ -315,9 +315,9 @@ describe('Auth Controller', () => {
 
     it('should update password if token is valid', async () => {
       req.body = { token: 'valid_token', newPassword: 'new_password123' };
-      jwt.verify.mockReturnValueOnce({ id: 'u-1', type: 'password_reset' });
+      jwt.verify.mockReturnValueOnce({ id: 'd0000000-0000-0000-0000-000000000001', type: 'password_reset' });
       
-      const mockUser = { id: 'u-1', save: jest.fn() };
+      const mockUser = { id: 'd0000000-0000-0000-0000-000000000001', save: jest.fn() };
       User.findByPk.mockResolvedValueOnce(mockUser);
       bcrypt.hash.mockResolvedValueOnce('new_hash');
 

@@ -62,7 +62,7 @@ describe('Checkin Controller', () => {
 
     it('should successfully checkin ticket and create sync record', async () => {
       req.body = { qrCode: 'VALID' };
-      const mockTicket = { id: 't-1', status: 'VALID', Order: { status: 'PAID', concertId: 'c-1' }, save: jest.fn() };
+      const mockTicket = { id: 'f0000000-0000-0000-0000-000000000001', status: 'VALID', Order: { status: 'PAID', concertId: 'c0000000-0000-0000-0000-000000000001' }, save: jest.fn() };
       Ticket.findOne.mockResolvedValueOnce(mockTicket);
 
       await checkinController.verifyCheckin(req, res);
@@ -77,13 +77,13 @@ describe('Checkin Controller', () => {
     it('should process a batch of offline checkins correctly', async () => {
       req.body = {
         records: [
-          { qrCode: 'VALID_TICKET', checkedAt: new Date(), deviceId: 'dev-1' },
-          { guestId: 'g-1', checkedAt: new Date(), deviceId: 'dev-1' },
-          { qrCode: 'INVALID_TICKET', checkedAt: new Date(), deviceId: 'dev-1' }
+          { qrCode: 'VALID_TICKET', checkedAt: new Date(), deviceId: 'b1000000-0000-0000-0000-000000000001' },
+          { guestId: 'b0000000-0000-0000-0000-000000000001', checkedAt: new Date(), deviceId: 'b1000000-0000-0000-0000-000000000001' },
+          { qrCode: 'INVALID_TICKET', checkedAt: new Date(), deviceId: 'b1000000-0000-0000-0000-000000000001' }
         ]
       };
 
-      const mockTicket = { id: 't-1', status: 'VALID', save: jest.fn() };
+      const mockTicket = { id: 'f0000000-0000-0000-0000-000000000001', status: 'VALID', save: jest.fn() };
       const { Ticket, GuestList } = require('../src/models');
       
       // Mocks for ticket
@@ -93,9 +93,9 @@ describe('Checkin Controller', () => {
       });
 
       // Mocks for guest
-      const mockGuest = { id: 'g-1', status: 'PENDING', save: jest.fn() };
+      const mockGuest = { id: 'b0000000-0000-0000-0000-000000000001', status: 'PENDING', save: jest.fn() };
       GuestList.findByPk.mockImplementation(async (id) => {
-        if (id === 'g-1') return mockGuest;
+        if (id === 'b0000000-0000-0000-0000-000000000001') return mockGuest;
         return null;
       });
 
@@ -113,10 +113,10 @@ describe('Checkin Controller', () => {
 
   describe('getCheckinStats', () => {
     it('should return checkin stats for a concert', async () => {
-      req.params = { concertId: 'c-1' };
+      req.params = { concertId: 'c0000000-0000-0000-0000-000000000001' };
       const { Concert, Ticket, GuestList } = require('../src/models');
       
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', title: 'Test Concert' });
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', title: 'Test Concert' });
       
       // Mock ticket counts
       Ticket.count

@@ -266,26 +266,26 @@ describe('Background Workers Logic', () => {
       const { emailQueue } = require('../src/config/queue');
 
       mockConcert.findAll.mockResolvedValueOnce([
-        { id: 'c-1', title: 'Concert A', eventDate: new Date(), venue: 'Venue A' }
+        { id: 'c0000000-0000-0000-0000-000000000001', title: 'Concert A', eventDate: new Date(), venue: 'Venue A' }
       ]);
 
       mockTicket.findAll.mockResolvedValueOnce([
-        { id: 't-1', qrCode: 'QR123', User: { id: 'u-1', email: 'test@example.com', fullName: 'John Doe' } }
+        { id: 'f0000000-0000-0000-0000-000000000001', qrCode: 'QR123', User: { id: 'd0000000-0000-0000-0000-000000000001', email: 'test@example.com', fullName: 'John Doe' } }
       ]);
 
       mockNotification.findOne.mockResolvedValueOnce(null); // No existing notification
-      mockNotification.create.mockResolvedValueOnce({ id: 'n-1', content: 'Reminder content' });
+      mockNotification.create.mockResolvedValueOnce({ id: 'a0000000-0000-0000-0000-000000000001', content: 'Reminder content' });
 
       const result = await handler({ name: 'send-reminders', data: {} });
 
       expect(result.success).toBe(true);
       expect(result.processedConcertsCount).toBe(1);
       expect(mockNotification.create).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: 'u-1', type: 'CONCERT_REMINDER', status: 'PENDING' })
+        expect.objectContaining({ userId: 'd0000000-0000-0000-0000-000000000001', type: 'CONCERT_REMINDER', status: 'PENDING' })
       );
       expect(emailQueue.add).toHaveBeenCalledWith(
         'send-ticket-email',
-        expect.objectContaining({ email: 'test@example.com', notificationId: 'n-1' })
+        expect.objectContaining({ email: 'test@example.com', notificationId: 'a0000000-0000-0000-0000-000000000001' })
       );
     });
 
@@ -296,13 +296,13 @@ describe('Background Workers Logic', () => {
       const result = await handler({
         id: 'job-mail-1',
         name: 'send-ticket-email',
-        data: { email: 'test@example.com', subject: 'Subject', content: 'Body', notificationId: 'n-1' }
+        data: { email: 'test@example.com', subject: 'Subject', content: 'Body', notificationId: 'a0000000-0000-0000-0000-000000000001' }
       });
 
       expect(result.success).toBe(true);
       expect(mockNotification.update).toHaveBeenCalledWith(
         { status: 'SENT', sentAt: expect.any(Date) },
-        { where: { id: 'n-1' } }
+        { where: { id: 'a0000000-0000-0000-0000-000000000001' } }
       );
     });
   });

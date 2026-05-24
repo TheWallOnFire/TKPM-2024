@@ -58,14 +58,14 @@ describe('Concert Controller', () => {
 
     it('should fetch from DB and cache if no cache', async () => {
       getCache.mockResolvedValueOnce(null);
-      Concert.findAndCountAll.mockResolvedValueOnce({ count: 1, rows: [{ id: 'c-1' }] });
+      Concert.findAndCountAll.mockResolvedValueOnce({ count: 1, rows: [{ id: 'c0000000-0000-0000-0000-000000000001' }] });
 
       await concertController.listConcerts(req, res);
 
       expect(Concert.findAndCountAll).toHaveBeenCalled();
       expect(setCache).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        concerts: [{ id: 'c-1' }]
+        concerts: [{ id: 'c0000000-0000-0000-0000-000000000001' }]
       }));
     });
   });
@@ -86,8 +86,8 @@ describe('Concert Controller', () => {
         ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50 }]
       };
       
-      Concert.create.mockResolvedValueOnce({ id: 'new-c-1' });
-      Concert.findByPk.mockResolvedValueOnce({ id: 'new-c-1', ticketTypes: [] });
+      Concert.create.mockResolvedValueOnce({ id: 'new-c0000000-0000-0000-0000-000000000001' });
+      Concert.findByPk.mockResolvedValueOnce({ id: 'new-c0000000-0000-0000-0000-000000000001', ticketTypes: [] });
 
       await concertController.createConcert(req, res);
 
@@ -106,19 +106,19 @@ describe('Concert Controller', () => {
         ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50 }]
       };
       
-      const mockConcert = { id: 'new-c-2', status: 'PUBLISHED' };
+      const mockConcert = { id: 'c0000000-0000-0000-0000-000000000003', status: 'PUBLISHED' };
       Concert.create.mockResolvedValueOnce(mockConcert);
       Concert.findByPk.mockResolvedValueOnce(mockConcert);
       TicketType.findAll.mockResolvedValueOnce([
-        { id: 'tt-1', remainingQuantity: 50 }
+        { id: 'c1000000-0000-0000-0000-000000000001', remainingQuantity: 50 }
       ]);
       
       const { redis } = require('../src/config/redis');
 
       await concertController.createConcert(req, res);
 
-      expect(TicketType.findAll).toHaveBeenCalledWith({ where: { concertId: 'new-c-2' } });
-      expect(redis.set).toHaveBeenCalledWith('concert:new-c-2:ticket:tt-1:stock', 50);
+      expect(TicketType.findAll).toHaveBeenCalledWith({ where: { concertId: 'c0000000-0000-0000-0000-000000000003' } });
+      expect(redis.set).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000003:ticket:c1000000-0000-0000-0000-000000000001:stock', 50);
       expect(res.status).toHaveBeenCalledWith(201);
     });
   });
@@ -132,18 +132,18 @@ describe('Concert Controller', () => {
     });
 
     it('should update fields and trigger Redis Cold Start if status becomes PUBLISHED', async () => {
-      req.params = { id: 'c-1' };
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       req.body = { status: 'PUBLISHED' };
 
       const mockConcert = {
-        id: 'c-1',
+        id: 'c0000000-0000-0000-0000-000000000001',
         status: 'DRAFT',
         save: jest.fn()
       };
       Concert.findByPk.mockResolvedValueOnce(mockConcert).mockResolvedValueOnce(mockConcert);
       
       TicketType.findAll.mockResolvedValueOnce([
-        { id: 'tt-1', remainingQuantity: 100 }
+        { id: 'c1000000-0000-0000-0000-000000000001', remainingQuantity: 100 }
       ]);
       const { redis, deleteCachePattern } = require('../src/config/redis');
       redis.exists.mockResolvedValueOnce(0); // false
@@ -152,8 +152,8 @@ describe('Concert Controller', () => {
 
       expect(mockConcert.status).toBe('PUBLISHED');
       expect(mockConcert.save).toHaveBeenCalled();
-      expect(redis.exists).toHaveBeenCalledWith('concert:c-1:ticket:tt-1:stock');
-      expect(redis.set).toHaveBeenCalledWith('concert:c-1:ticket:tt-1:stock', 100);
+      expect(redis.exists).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000001:ticket:c1000000-0000-0000-0000-000000000001:stock');
+      expect(redis.set).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000001:ticket:c1000000-0000-0000-0000-000000000001:stock', 100);
       expect(deleteCachePattern).toHaveBeenCalledWith('concerts:list:*');
       expect(res.json).toHaveBeenCalled();
     });
@@ -161,23 +161,23 @@ describe('Concert Controller', () => {
 
   describe('uploadPdf', () => {
     it('should return 400 if no file', async () => {
-      req.params = { id: 'c-1' };
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       req.file = null;
       await concertController.uploadPdf(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
     });
 
     it('should enqueue AI job on success', async () => {
-      req.params = { id: 'c-1' };
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       req.file = { path: '/tmp/artist.pdf' };
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1' });
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
 
       const { aiQueue } = require('../src/config/queue');
       aiQueue.add.mockResolvedValueOnce({ id: 'job-123' });
 
       await concertController.uploadPdf(req, res);
 
-      expect(aiQueue.add).toHaveBeenCalledWith('process-pdf-bio', { filePath: '/tmp/artist.pdf', concertId: 'c-1' });
+      expect(aiQueue.add).toHaveBeenCalledWith('process-pdf-bio', { filePath: '/tmp/artist.pdf', concertId: 'c0000000-0000-0000-0000-000000000001' });
       expect(res.status).toHaveBeenCalledWith(202);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'job-123' }));
     });
@@ -185,9 +185,9 @@ describe('Concert Controller', () => {
 
   describe('importGuests', () => {
     it('should enqueue CSV job on success', async () => {
-      req.params = { id: 'c-1' };
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       req.file = { path: '/tmp/guests.csv' };
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1' });
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
 
       const { csvQueue } = require('../src/config/queue');
       csvQueue.add.mockResolvedValueOnce({ id: 'job-456' });
@@ -196,7 +196,7 @@ describe('Concert Controller', () => {
 
       expect(csvQueue.add).toHaveBeenCalledWith('process-csv-guests', expect.objectContaining({
         filePath: '/tmp/guests.csv',
-        concertId: 'c-1',
+        concertId: 'c0000000-0000-0000-0000-000000000001',
         batchId: expect.any(String)
       }));
       expect(res.status).toHaveBeenCalledWith(202);
@@ -205,8 +205,8 @@ describe('Concert Controller', () => {
 
   describe('deleteConcert', () => {
     it('should soft delete concert and invalidate cache', async () => {
-      req.params = { id: 'c-1' };
-      const mockConcert = { id: 'c-1', status: 'PUBLISHED', save: jest.fn() };
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      const mockConcert = { id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', save: jest.fn() };
       Concert.findByPk.mockResolvedValueOnce(mockConcert);
       const { deleteCache, deleteCachePattern } = require('../src/config/redis');
 
@@ -214,7 +214,7 @@ describe('Concert Controller', () => {
 
       expect(mockConcert.status).toBe('CANCELLED');
       expect(mockConcert.save).toHaveBeenCalled();
-      expect(deleteCache).toHaveBeenCalledWith('concerts:detail:c-1');
+      expect(deleteCache).toHaveBeenCalledWith('concerts:detail:c0000000-0000-0000-0000-000000000001');
       expect(deleteCachePattern).toHaveBeenCalledWith('concerts:list:*');
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         message: expect.stringContaining('thành công')
@@ -224,21 +224,21 @@ describe('Concert Controller', () => {
 
   describe('getGuests', () => {
     it('should return guest list with pagination', async () => {
-      req.params = { id: 'c-1' };
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1' });
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
       const { GuestList } = require('../src/models');
       GuestList.findAndCountAll = jest.fn().mockResolvedValueOnce({
         count: 5,
-        rows: [{ id: 'g-1' }]
+        rows: [{ id: 'b0000000-0000-0000-0000-000000000001' }]
       });
 
       await concertController.getGuests(req, res);
 
       expect(GuestList.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({
-        where: { concertId: 'c-1' }
+        where: { concertId: 'c0000000-0000-0000-0000-000000000001' }
       }));
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        guests: [{ id: 'g-1' }],
+        guests: [{ id: 'b0000000-0000-0000-0000-000000000001' }],
         pagination: expect.any(Object)
       }));
     });
