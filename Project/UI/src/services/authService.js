@@ -1,0 +1,72 @@
+import { USE_MOCK } from '../utils/constants';
+import { mockUsers } from '../mock/data';
+import api from './api';
+
+// Simple JWT-like token for mock (base64 encoded JSON)
+function createMockToken(user) {
+  const payload = {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    exp: Date.now() + 24 * 60 * 60 * 1000,
+  };
+  return btoa(JSON.stringify(payload));
+}
+
+export function parseToken(token) {
+  try {
+    return JSON.parse(atob(token));
+  } catch {
+    return null;
+  }
+}
+
+const authService = {
+  async login(email, password) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 600));
+      const user = mockUsers.find(u => u.email === email && u.password === password);
+      if (!user) throw new Error('Email hoặc mật khẩu không đúng');
+      const token = createMockToken(user);
+      return { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, phone: user.phone } };
+    }
+    return api.post('/auth/login', { email, password });
+  },
+
+  async register(data) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 800));
+      const exists = mockUsers.find(u => u.email === data.email);
+      if (exists) throw new Error('Email đã được sử dụng');
+      const newUser = {
+        id: `user-${Date.now()}`,
+        name: data.name,
+        email: data.email,
+        password: data.password,
+        role: data.role || 'AUDIENCE',
+        phone: data.phone || '',
+      };
+      mockUsers.push(newUser);
+      const token = createMockToken(newUser);
+      return { token, user: { id: newUser.id, name: newUser.name, email: newUser.email, role: newUser.role, phone: newUser.phone } };
+    }
+    return api.post('/auth/register', data);
+  },
+
+  async getProfile() {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 300));
+      const token = localStorage.getItem('ticketbox_token');
+      if (!token) throw new Error('Unauthorized');
+      const payload = parseToken(token);
+      if (!payload || payload.exp < Date.now()) throw new Error('Token expired');
+      const user = mockUsers.find(u => u.id === payload.id);
+      if (!user) throw new Error('User not found');
+      return { id: user.id, name: user.name, email: user.email, role: user.role, phone: user.phone };
+    }
+    return api.get('/auth/profile');
+  },
+};
+
+export default authService;

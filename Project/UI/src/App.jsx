@@ -1,0 +1,97 @@
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { AuthProvider } from './contexts/AuthContext';
+import { Toaster } from 'react-hot-toast';
+
+import MainLayout from './layouts/MainLayout';
+import AuthLayout from './layouts/AuthLayout';
+import AdminLayout from './layouts/AdminLayout';
+import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
+
+import HomePage from './pages/public/HomePage';
+import ConcertDetailPage from './pages/public/ConcertDetailPage';
+import CheckoutPage from './pages/public/CheckoutPage';
+import PaymentResultPage from './pages/public/PaymentResultPage';
+import MyTicketsPage from './pages/public/MyTicketsPage';
+import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
+import DashboardPage from './pages/admin/DashboardPage';
+import ConcertListPage from './pages/admin/ConcertListPage';
+import ConcertFormPage from './pages/admin/ConcertFormPage';
+import GuestListPage from './pages/admin/GuestListPage';
+import ArtistBioPage from './pages/admin/ArtistBioPage';
+import ForbiddenPage from './pages/ForbiddenPage';
+
+function AdminGuard() {
+  return (
+    <ProtectedRoute allowedRoles={['ORGANIZER']}>
+      <AdminLayout />
+    </ProtectedRoute>
+  );
+}
+
+function AudienceGuard({ children }) {
+  return (
+    <ProtectedRoute allowedRoles={['AUDIENCE', 'ORGANIZER']}>
+      {children}
+    </ProtectedRoute>
+  );
+}
+
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <MainLayout />,
+    children: [
+      { index: true, element: <HomePage /> },
+      { path: 'concerts/:id', element: <ConcertDetailPage /> },
+      {
+        path: 'checkout',
+        element: <AudienceGuard><CheckoutPage /></AudienceGuard>,
+      },
+      { path: 'payment-result', element: <PaymentResultPage /> },
+      {
+        path: 'my-tickets',
+        element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
+      },
+      { path: '403', element: <ForbiddenPage /> },
+    ],
+  },
+  {
+    element: <AuthLayout />,
+    children: [
+      { path: 'login', element: <LoginPage /> },
+      { path: 'register', element: <RegisterPage /> },
+    ],
+  },
+  {
+    path: '/admin',
+    element: <AdminGuard />,
+    children: [
+      { index: true, element: <DashboardPage /> },
+      { path: 'concerts', element: <ConcertListPage /> },
+      { path: 'concerts/new', element: <ConcertFormPage /> },
+      { path: 'concerts/:id/edit', element: <ConcertFormPage /> },
+      { path: 'guests', element: <GuestListPage /> },
+      { path: 'artist-bio', element: <ArtistBioPage /> },
+    ],
+  },
+]);
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          style: {
+            background: '#1A1A1E',
+            color: '#e2e2e5',
+            border: '1px solid rgba(157, 0, 255, 0.2)',
+            borderRadius: '12px',
+          },
+        }}
+      />
+    </AuthProvider>
+  );
+}
