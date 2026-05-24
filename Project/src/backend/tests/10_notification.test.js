@@ -24,7 +24,7 @@ describe('Notification Controller', () => {
 
   describe('listNotifications', () => {
     it('should return list of notifications and unread count', async () => {
-      Notification.findAndCountAll.mockResolvedValueOnce({ count: 2, rows: [{ id: 'n-1' }, { id: 'n-2' }] });
+      Notification.findAndCountAll.mockResolvedValueOnce({ count: 2, rows: [{ id: 'e0000000-0000-0000-0000-000000000001' }, { id: 'n-2' }] });
       Notification.count.mockResolvedValueOnce(1); // 1 unread
 
       await notificationController.listNotifications(req, res);
@@ -48,7 +48,7 @@ describe('Notification Controller', () => {
 
   describe('markAsRead', () => {
     it('should return 404 if notification not found', async () => {
-      req.params = { id: 'n-1' };
+      req.params = { id: 'e0000000-0000-0000-0000-000000000001' };
       Notification.findOne.mockResolvedValueOnce(null);
 
       await notificationController.markAsRead(req, res);
@@ -56,8 +56,8 @@ describe('Notification Controller', () => {
     });
 
     it('should mark notification as read', async () => {
-      req.params = { id: 'n-1' };
-      const mockNotif = { id: 'n-1', status: 'PENDING', save: jest.fn() };
+      req.params = { id: 'e0000000-0000-0000-0000-000000000001' };
+      const mockNotif = { id: 'e0000000-0000-0000-0000-000000000001', status: 'PENDING', save: jest.fn() };
       Notification.findOne.mockResolvedValueOnce(mockNotif);
 
       await notificationController.markAsRead(req, res);

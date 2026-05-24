@@ -135,6 +135,28 @@ describe('Payment Controller Webhook Processor', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 
+  test('should not emit socket event if io is undefined', async () => {
+    req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
+    const order = await Order.findByPk('order-111');
+    order.status = 'PENDING';
+    req.app.get.mockReturnValueOnce(undefined);
+    
+    await paymentController.handleWebhook(req, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  });
+
+  test('should skip ticket update emission if TicketType not found', async () => {
+    req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
+    const order = await Order.findByPk('order-111');
+    order.status = 'PENDING';
+    const { TicketType } = require('../src/models');
+    // For items: loop runs twice
+    TicketType.findByPk.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    
+    await paymentController.handleWebhook(req, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  });
+
   test('should return 200 and message if order is already processed', async () => {
     req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
     const order = await Order.findByPk('order-111');
@@ -198,6 +220,23 @@ describe('Payment Controller Webhook Processor', () => {
     await paymentController.handleWebhook(req, res);
     expect(res.status).toHaveBeenCalledWith(500);
     expect(mockTransaction.rollback).toHaveBeenCalled();
+  });
+
+  test('should not rollback transaction if it is already finished on error', async () => {
+    req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
+    const order = await Order.findByPk('order-111');
+    order.status = 'PENDING';
+    
+    // Trigger an error after transaction commit by mocking res.json to throw
+    res.json.mockImplementationOnce(() => {
+      mockTransaction.finished = 'commit';
+      throw new Error('Post-commit error');
+    });
+    
+    await paymentController.handleWebhook(req, res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    // Since it was mocked to be "commit", rollback shouldn't be called in the catch block for this error
+    expect(mockTransaction.rollback).not.toHaveBeenCalled();
   });
 });
 

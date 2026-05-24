@@ -66,14 +66,14 @@ describe('Order Controller', () => {
   });
 
   describe('createOrder', () => {
-    it('should return 400 if idempotencyKey is missing', async () => {
-      req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 2 }] };
+    it('should return 400 if idempotencyKey is f0000000-0000-0000-0000-00000000000f', async () => {
+      req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 2 }] };
       await orderController.createOrder(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
     });
 
     it('should return existing order if idempotencyKey matches', async () => {
-      req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 1 }], idempotencyKey: 'key-1' };
+      req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 1 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce({ id: 'old-order' });
 
       await orderController.createOrder(req, res);
@@ -84,55 +84,55 @@ describe('Order Controller', () => {
     });
 
     it('should fail if quantity is less than 1', async () => {
-      req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 0 }], idempotencyKey: 'key-1' };
+      req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 0 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
-      
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
+
       await orderController.createOrder(req, res);
-      
+
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('quantity >= 1') }));
     });
 
     it('should fail if user exceeds maxPerUser limit', async () => {
-      req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 5 }], idempotencyKey: 'key-1' };
+      req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 5 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
       TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 4, price: 100 });
       OrderItem.sum.mockResolvedValueOnce(0);
-      
+
       redis.exists.mockResolvedValueOnce(1);
       redis.eval.mockResolvedValueOnce(-2); // returns -2 from Lua (max limit exceeded)
 
       await orderController.createOrder(req, res);
-      
+
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('vượt giới hạn') }));
     });
 
     it('should fail if redis stock drops below zero', async () => {
-      req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 5 }], idempotencyKey: 'key-1' };
+      req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 5 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
       TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 10, price: 100 });
       OrderItem.sum.mockResolvedValueOnce(0); // already bought 0
-      
+
       redis.exists.mockResolvedValueOnce(1);
       redis.eval.mockResolvedValueOnce(-1); // returns -1 from Lua
 
       await orderController.createOrder(req, res);
-      
+
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('đã hết') }));
     });
 
     it('should create order and add to expiry queue', async () => {
-      req.body = { concertId: 'c-1', items: [{ ticketTypeId: 'tt-1', quantity: 2 }], idempotencyKey: 'key-1' };
+      req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 2 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
       TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 4, price: 100 });
       OrderItem.sum.mockResolvedValueOnce(1); // bought 1 before
-      
+
       redis.exists.mockResolvedValueOnce(1);
       redis.eval.mockResolvedValueOnce(1); // Success from Lua
 
@@ -147,8 +147,8 @@ describe('Order Controller', () => {
       expect(res.status).toHaveBeenCalledWith(201);
     });
 
-    it('should return 400 if concertId or items are missing', async () => {
-      req.body = { idempotencyKey: 'key-1' }; // missing concertId and items
+    it('should return 400 if concertId or items are f0000000-0000-0000-0000-00000000000f', async () => {
+      req.body = { idempotencyKey: 'key-1' }; // f0000000-0000-0000-0000-00000000000f concertId and items
       await orderController.createOrder(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('Thiếu thông tin') }));
@@ -172,7 +172,7 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'c1000000-0000-0000-0000-000000000001', quantity: 1 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'DRAFT' });
-      
+
       await orderController.createOrder(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('chưa mở bán') }));
@@ -182,14 +182,14 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'c1000000-0000-0000-0000-000000000001', quantity: 1 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2099-01-01' });
-      
+
       await orderController.createOrder(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('chưa mở bán vé') }));
     });
 
     it('should return 404 if ticketType is not found', async () => {
-      req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'missing-tt', quantity: 1 }], idempotencyKey: 'key-1' };
+      req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'f0000000-0000-0000-0000-00000000000f-tt', quantity: 1 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
       TicketType.findOne.mockResolvedValueOnce(null);
@@ -204,7 +204,7 @@ describe('Order Controller', () => {
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
       TicketType.findOne.mockResolvedValueOnce({ id: 'c1000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100 });
-      
+
       redis.exists.mockResolvedValueOnce(0); // false, doesn't exist
       OrderItem.sum.mockResolvedValueOnce(0); // sum existing
       redis.eval.mockResolvedValueOnce(1); // Lua success
@@ -225,7 +225,7 @@ describe('Order Controller', () => {
       TicketType.findOne.mockResolvedValueOnce({ id: 'c1000000-0000-0000-0000-000000000001', maxPerUser: 5, price: 100 });
       redis.exists.mockResolvedValueOnce(1);
       redis.eval.mockResolvedValueOnce(1); // Lua success
-      
+
       Order.create.mockRejectedValueOnce(new Error('DB Create Error'));
 
       await orderController.createOrder(req, res);
@@ -243,6 +243,44 @@ describe('Order Controller', () => {
       await orderController.createOrder(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: 'Lỗi server khi tạo đơn hàng.' }));
+    });
+  });
+
+  describe('Create Order', () => {
+    it('should return 400 if quantity is zero or negative', async () => {
+      req.body = { idempotencyKey: 'key-1', concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 't0000000-0000-0000-0000-000000000001', quantity: -5 }] };
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c1', status: 'PUBLISHED', saleStartDate: new Date(Date.now() - 10000) });
+      await orderController.createOrder(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('Mỗi item cần có ticketTypeId và quantity >= 1') }));
+    });
+
+    it('should return 400 if concert status is CANCELLED', async () => {
+      req.body = { idempotencyKey: 'key-1', concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 't0000000-0000-0000-0000-000000000001', quantity: 2 }] };
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c1', status: 'CANCELLED', saleStartDate: new Date(Date.now() - 10000) });
+      await orderController.createOrder(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('chưa mở bán') }));
+    });
+
+    it('should return 400 if ordering more tickets than maxPerUser allows', async () => {
+      req.body = { idempotencyKey: 'key-1', concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 't0000000-0000-0000-0000-000000000001', quantity: 10 }] };
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c1', status: 'PUBLISHED', saleStartDate: new Date(Date.now() - 10000) });
+      TicketType.findOne.mockResolvedValueOnce({ id: 't0000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100000 });
+      redis.exists.mockResolvedValueOnce(0);
+      OrderItem.sum.mockResolvedValueOnce(0);
+      redis.get.mockResolvedValueOnce(0);
+      redis.eval.mockResolvedValueOnce(-2); // -2 means maxPerUser exceeded in Lua
+
+      await orderController.createOrder(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('giới hạn tối đa') }));
+    });
+
+    it('should return 400 if payload is missing', async () => {
+      req.params = { id: 'invalid-id' };
+      await orderController.payOrder(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
     });
   });
 
@@ -289,7 +327,7 @@ describe('Order Controller', () => {
 
   describe('cancelOrder Workflow', () => {
     it('should return 404 if order not found', async () => {
-      req.params = { id: 'o-1' };
+      req.params = { id: 'b0000000-0000-0000-0000-000000000001' };
       Order.findOne.mockResolvedValueOnce(null);
 
       await orderController.cancelOrder(req, res);
@@ -310,7 +348,7 @@ describe('Order Controller', () => {
     });
 
     it('should return 400 if order is not PENDING', async () => {
-      req.params = { id: 'o-1' };
+      req.params = { id: 'b0000000-0000-0000-0000-000000000001' };
       Order.findOne.mockResolvedValueOnce({ status: 'PAID' });
 
       await orderController.cancelOrder(req, res);
@@ -321,11 +359,11 @@ describe('Order Controller', () => {
     });
 
     it('should successfully cancel PENDING order and restore stock to DB and Redis', async () => {
-      req.params = { id: 'o-1' };
+      req.params = { id: 'b0000000-0000-0000-0000-000000000001' };
       const mockOrder = {
-        id: 'o-1',
-        userId: 'u-1',
-        concertId: 'c-1',
+        id: 'b0000000-0000-0000-0000-000000000001',
+        userId: 'a0000000-0000-0000-0000-000000000001',
+        concertId: 'c0000000-0000-0000-0000-000000000001',
         status: 'PENDING',
         items: [
           { ticketTypeId: 'tt-1', quantity: 2 },
@@ -351,8 +389,8 @@ describe('Order Controller', () => {
       expect(redis.decrby).toHaveBeenCalledTimes(2);
 
       // Verify cache cleared
-      expect(require('../src/config/redis').deleteCache).toHaveBeenCalledWith('concerts:detail:c-1');
-      
+      expect(require('../src/config/redis').deleteCache).toHaveBeenCalledWith('concerts:detail:c0000000-0000-0000-0000-000000000001');
+
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('thành công') }));
     });
   });
@@ -361,7 +399,7 @@ describe('Order Controller', () => {
     it('should return orders with pagination', async () => {
       Order.findAndCountAll.mockResolvedValueOnce({
         count: 5,
-        rows: [{ id: 'o-1' }]
+        rows: [{ id: 'b0000000-0000-0000-0000-000000000001' }]
       });
 
       await orderController.listOrders(req, res);
@@ -370,7 +408,7 @@ describe('Order Controller', () => {
         where: { userId: 'user-1' }
       }));
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        orders: [{ id: 'o-1' }],
+        orders: [{ id: 'b0000000-0000-0000-0000-000000000001' }],
         pagination: expect.any(Object)
       }));
     });
@@ -384,7 +422,7 @@ describe('Order Controller', () => {
 
   describe('getOrder', () => {
     it('should return 404 if order not found or not owned by user', async () => {
-      req.params = { id: 'missing' };
+      req.params = { id: 'f0000000-0000-0000-0000-00000000000f' };
       Order.findOne.mockResolvedValueOnce(null);
 
       await orderController.getOrder(req, res);
@@ -405,16 +443,16 @@ describe('Order Controller', () => {
     });
 
     it('should return order details if found and owned', async () => {
-      req.params = { id: 'o-1' };
-      Order.findOne.mockResolvedValueOnce({ id: 'o-1', userId: 'user-1' });
+      req.params = { id: 'b0000000-0000-0000-0000-000000000001' };
+      Order.findOne.mockResolvedValueOnce({ id: 'b0000000-0000-0000-0000-000000000001', userId: 'user-1' });
 
       await orderController.getOrder(req, res);
-      
+
       expect(Order.findOne).toHaveBeenCalledWith(expect.objectContaining({
-        where: { id: 'o-1', userId: 'user-1' }
+        where: { id: 'b0000000-0000-0000-0000-000000000001', userId: 'user-1' }
       }));
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        order: expect.objectContaining({ id: 'o-1' })
+        order: expect.objectContaining({ id: 'b0000000-0000-0000-0000-000000000001' })
       }));
     });
   });

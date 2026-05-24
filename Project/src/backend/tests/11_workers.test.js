@@ -289,11 +289,11 @@ describe('Background Workers Logic', () => {
       const { emailQueue } = require('../src/config/queue');
 
       mockConcert.findAll.mockResolvedValueOnce([
-        { id: 'c-1', title: 'Concert A', eventDate: new Date(), venue: 'Venue A' }
+        { id: 'c0000000-0000-0000-0000-000000000001', title: 'Concert A', eventDate: new Date(), venue: 'Venue A' }
       ]);
 
       mockTicket.findAll.mockResolvedValueOnce([
-        { id: 't-1', qrCode: 'QR123', User: { id: 'u-1', email: 'test@example.com', fullName: 'John Doe' } }
+        { id: 't-1', qrCode: 'QR123', User: { id: 'a0000000-0000-0000-0000-000000000001', email: 'test@example.com', fullName: 'John Doe' } }
       ]);
 
       mockNotification.findOne.mockResolvedValueOnce(null); // No existing notification
@@ -304,7 +304,7 @@ describe('Background Workers Logic', () => {
       expect(result.success).toBe(true);
       expect(result.processedConcertsCount).toBe(1);
       expect(mockNotification.create).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: 'u-1', type: 'CONCERT_REMINDER', status: 'PENDING' })
+        expect.objectContaining({ userId: 'a0000000-0000-0000-0000-000000000001', type: 'CONCERT_REMINDER', status: 'PENDING' })
       );
       expect(emailQueue.add).toHaveBeenCalledWith(
         'send-ticket-email',

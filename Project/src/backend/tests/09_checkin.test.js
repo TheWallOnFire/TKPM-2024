@@ -183,6 +183,27 @@ describe('Checkin Controller', () => {
       }));
     });
 
+    it('should handle guest missing, guest already checked in, and missing fields in records', async () => {
+      req.body = { 
+        records: [
+          { guestId: 'missing-guest', checkedAt: '2026-10-10T10:00:00Z' },
+          { guestId: 'checked-in-guest', checkedAt: '2026-10-10T10:00:00Z' },
+          { checkedAt: '2026-10-10T10:00:00Z' } // no guestId, no qrCode
+        ] 
+      };
+      const { GuestList } = require('../src/models');
+      GuestList.findByPk.mockImplementation(async (id) => {
+        if (id === 'missing-guest') return null;
+        if (id === 'checked-in-guest') return { status: 'CHECKED_IN' };
+      });
+
+      await checkinController.syncOfflineCheckins(req, res);
+      
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        summary: expect.objectContaining({ errors: 2, alreadyCheckedIn: 1 })
+      }));
+    });
+
     it('should return 400 if records is missing or empty', async () => {
       req.body = {};
       await checkinController.syncOfflineCheckins(req, res);
@@ -232,10 +253,10 @@ describe('Checkin Controller', () => {
     });
 
     it('should return checkin stats for a concert', async () => {
-      req.params = { concertId: 'c-1' };
+      req.params = { concertId: 'c0000000-0000-0000-0000-000000000001' };
       const { Concert, Ticket, GuestList } = require('../src/models');
 
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c-1', title: 'Test Concert' });
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', title: 'Test Concert' });
 
       // Mock ticket counts
       Ticket.count
