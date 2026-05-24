@@ -1,0 +1,85 @@
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { LayoutDashboard, Music, Users, FileText, LogOut, Ticket, ChevronLeft } from 'lucide-react';
+
+const navItems = [
+  { path: '/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
+  { path: '/admin/concerts', icon: Music, label: 'Concerts' },
+  { path: '/admin/guests', icon: Users, label: 'Guest List' },
+  { path: '/admin/artist-bio', icon: FileText, label: 'Artist Bio' },
+];
+
+export default function AdminLayout() {
+  const { user, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const isActive = (item) => {
+    if (item.exact) return location.pathname === item.path;
+    return location.pathname.startsWith(item.path);
+  };
+
+  return (
+    <div className="flex min-h-screen bg-[#050505] text-on-surface font-inter">
+      {/* Sidebar */}
+      <aside className="w-[260px] bg-[#121214] border-r border-[#2C2C31] flex flex-col flex-shrink-0 sticky top-0 h-screen">
+        <div className="h-[72px] flex items-center justify-between px-6 border-b border-[#2C2C31]">
+          <Link to="/" className="flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors group">
+            <ChevronLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
+            <Ticket size={20} className="text-primary-container" />
+            <span className="font-sora font-extrabold text-lg text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">TicketBox</span>
+          </Link>
+          <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-[10px] font-bold uppercase tracking-wider">Admin</span>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto py-6 px-4 flex flex-col gap-2">
+          {navItems.map(item => {
+            const active = isActive(item);
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-300 ${
+                  active 
+                    ? 'bg-primary-container/20 text-primary shadow-[inset_4px_0_0_var(--color-primary)]' 
+                    : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                }`}
+              >
+                <item.icon size={20} className={active ? 'text-primary' : 'text-outline-variant'} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-[#2C2C31]">
+          <div className="flex items-center justify-between bg-surface-container-low p-3 rounded-xl border border-[#2C2C31]">
+            <div className="flex items-center gap-3 overflow-hidden">
+              <div className="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-sm flex-shrink-0">
+                {user?.name?.charAt(0)}
+              </div>
+              <div className="overflow-hidden">
+                <div className="text-sm font-semibold text-on-surface truncate">{user?.name}</div>
+                <div className="text-xs text-outline-variant">Organizer</div>
+              </div>
+            </div>
+            <button 
+              className="p-2 text-outline-variant hover:text-error hover:bg-error-container/20 rounded-lg transition-colors"
+              onClick={() => { logout(); navigate('/'); }}
+              title="Đăng xuất"
+            >
+              <LogOut size={18} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 p-8">
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  );
+}

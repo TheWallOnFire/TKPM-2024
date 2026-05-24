@@ -1,0 +1,172 @@
+import { useState, useRef, useEffect } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { Ticket, Menu, X, LogOut, User, LayoutDashboard } from 'lucide-react';
+
+export default function Navbar() {
+  const { isAuthenticated, user, role, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
+  const handleLogout = () => {
+    logout();
+    setDropdownOpen(false);
+    navigate('/');
+  };
+
+  const isActive = (path) => location.pathname === path;
+
+  const getRoleBadgeClass = () => {
+    if (role === 'ORGANIZER') return 'bg-tertiary-container/20 text-tertiary';
+    if (role === 'CHECKER') return 'bg-secondary-container/20 text-secondary';
+    return 'bg-primary-container/20 text-primary';
+  };
+
+  const getRoleLabel = () => {
+    if (role === 'ORGANIZER') return 'Admin';
+    if (role === 'CHECKER') return 'Checker';
+    return 'Khán giả';
+  };
+
+  return (
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-[#131316]/80 backdrop-blur-[20px] border-b border-[#2C2C31] h-[72px]" id="main-navbar">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-[64px] h-full flex items-center justify-between">
+        
+        {/* Logo */}
+        <Link to="/" className="flex items-center gap-2 group">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-white shadow-[0_0_15px_rgba(157,0,255,0.3)] group-hover:shadow-[0_0_20px_rgba(157,0,255,0.5)] transition-shadow">
+            <Ticket size={18} />
+          </div>
+          <span className="font-sora text-xl font-extrabold tracking-tight text-on-surface">TicketBox</span>
+        </Link>
+
+        {/* Desktop Links */}
+        <div className="hidden md:flex items-center gap-8">
+          <Link to="/" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/') ? 'text-primary' : 'text-on-surface-variant'}`}>
+            Trang chủ
+          </Link>
+          {isAuthenticated && (
+            <Link to="/my-tickets" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/my-tickets') ? 'text-primary' : 'text-on-surface-variant'}`}>
+              Vé của tôi
+            </Link>
+          )}
+          {role === 'ORGANIZER' && (
+            <Link to="/admin" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/admin') ? 'text-primary' : 'text-on-surface-variant'}`}>
+              Quản trị
+            </Link>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center gap-4">
+          {isAuthenticated ? (
+            <div className="relative" ref={dropdownRef}>
+              <button
+                className="flex items-center gap-2 sm:gap-3 p-1 pr-3 sm:pr-4 rounded-full bg-[#1A1A1E] border border-[#2C2C31] hover:bg-surface-container-highest transition-colors"
+                onClick={() => setDropdownOpen(!dropdownOpen)}
+              >
+                <div className="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-sm">
+                  {user.name?.charAt(0)?.toUpperCase()}
+                </div>
+                <span className="hidden sm:block font-inter text-sm font-semibold text-on-surface max-w-[100px] truncate">{user.name}</span>
+                <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${getRoleBadgeClass()}`}>
+                  {getRoleLabel()}
+                </span>
+              </button>
+
+              {dropdownOpen && (
+                <div className="absolute right-0 mt-2 w-56 bg-[#1A1A1E] border border-[#2C2C31] rounded-xl shadow-xl overflow-hidden py-2 animate-in fade-in slide-in-from-top-2">
+                  <div className="px-4 py-2 opacity-70 flex items-center gap-2">
+                    <User size={14} className="text-outline-variant" />
+                    <span className="text-xs text-on-surface-variant truncate">{user.email}</span>
+                  </div>
+                  <div className="h-px bg-[#2C2C31] my-2" />
+                  
+                  {role === 'ORGANIZER' && (
+                    <button
+                      className="w-full px-4 py-2.5 text-sm font-medium text-on-surface flex items-center gap-3 hover:bg-surface-container-highest transition-colors"
+                      onClick={() => { navigate('/admin'); setDropdownOpen(false); }}
+                    >
+                      <LayoutDashboard size={16} className="text-tertiary" />
+                      Dashboard Admin
+                    </button>
+                  )}
+                  
+                  <button
+                    className="w-full px-4 py-2.5 text-sm font-medium text-on-surface flex items-center gap-3 hover:bg-surface-container-highest transition-colors"
+                    onClick={() => { navigate('/my-tickets'); setDropdownOpen(false); }}
+                  >
+                    <Ticket size={16} className="text-secondary" />
+                    Vé của tôi
+                  </button>
+                  
+                  <div className="h-px bg-[#2C2C31] my-2" />
+                  
+                  <button
+                    className="w-full px-4 py-2.5 text-sm font-medium text-error flex items-center gap-3 hover:bg-error-container/10 transition-colors"
+                    onClick={handleLogout}
+                  >
+                    <LogOut size={16} />
+                    Đăng xuất
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="hidden sm:flex items-center gap-3">
+              <Link to="/login" className="px-4 py-2 text-sm font-semibold text-on-surface hover:text-primary transition-colors">
+                Đăng nhập
+              </Link>
+              <Link to="/register" className="px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-primary-container to-secondary-container rounded-lg hover:shadow-[0_4px_15px_rgba(157,0,255,0.3)] transition-all">
+                Đăng ký
+              </Link>
+            </div>
+          )}
+
+          <button
+            className="md:hidden text-on-surface p-1"
+            onClick={() => setMobileOpen(!mobileOpen)}
+          >
+            {mobileOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Menu */}
+      <div className={`md:hidden absolute top-[72px] left-0 w-full bg-[#131316] border-b border-[#2C2C31] transition-all duration-300 origin-top overflow-hidden ${mobileOpen ? 'max-h-[400px] opacity-100' : 'max-h-0 opacity-0'}`}>
+        <div className="flex flex-col p-4 gap-2">
+          <Link to="/" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">Trang chủ</Link>
+          {isAuthenticated && (
+            <Link to="/my-tickets" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">Vé của tôi</Link>
+          )}
+          {role === 'ORGANIZER' && (
+            <Link to="/admin" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">Quản trị</Link>
+          )}
+          {!isAuthenticated && (
+            <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-[#2C2C31]">
+              <Link to="/login" className="px-4 py-3 text-sm font-semibold text-center text-on-surface rounded-lg border border-[#2C2C31]">Đăng nhập</Link>
+              <Link to="/register" className="px-4 py-3 text-sm font-semibold text-center text-white bg-primary-container rounded-lg">Đăng ký</Link>
+            </div>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+}
