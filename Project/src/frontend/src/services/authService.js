@@ -11,12 +11,12 @@ function createMockToken(user) {
     role: user.role,
     exp: Date.now() + 24 * 60 * 60 * 1000,
   };
-  return btoa(JSON.stringify(payload));
+  return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
 }
 
 export function parseToken(token) {
   try {
-    return JSON.parse(atob(token));
+    return JSON.parse(decodeURIComponent(escape(atob(token))));
   } catch {
     return null;
   }
