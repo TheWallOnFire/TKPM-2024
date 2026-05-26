@@ -60,25 +60,54 @@ describe('Admin Controller', () => {
         }
       }));
     });
+
+    it('should return 500 on database error', async () => {
+      Order.sum.mockRejectedValueOnce(new Error('DB error'));
+      await adminController.getDashboard(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('listUsers', () => {
     it('should list users with pagination', async () => {
-      User.findAndCountAll.mockResolvedValueOnce({ count: 10, rows: [{ id: 'd0000000-0000-0000-0000-000000000001' }] });
-      
+      User.findAndCountAll.mockResolvedValueOnce({ count: 10, rows: [{ id: 'a0000000-0000-0000-0000-000000000001' }] });
+
       await adminController.listUsers(req, res);
-      
+
       expect(User.findAndCountAll).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        users: [{ id: 'd0000000-0000-0000-0000-000000000001' }],
+        users: [{ id: 'a0000000-0000-0000-0000-000000000001' }],
         pagination: expect.any(Object)
       }));
+    });
+
+    it('should list users with role filter', async () => {
+      req.query = { page: 1, limit: 10, role: 'AUDIENCE' };
+      User.findAndCountAll.mockResolvedValueOnce({ count: 5, rows: [{ id: 'a0000000-0000-0000-0000-000000000002' }] });
+
+      await adminController.listUsers(req, res);
+
+      expect(User.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({
+        where: { role: 'AUDIENCE' }
+      }));
+    });
+
+    it('should return 500 on database error', async () => {
+      User.findAndCountAll.mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.listUsers(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
     });
   });
 
   describe('getConcertRevenue', () => {
+    it('should return 400 if ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await adminController.getConcertRevenue(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
     it('should return 404 if concert not found', async () => {
-      req.params = { id: '00000000-0000-0000-0000-000000000000' };
+      req.params = { id: 'f0000000-0000-0000-0000-00000000000f' };
       Concert.findByPk.mockResolvedValueOnce(null);
       await adminController.getConcertRevenue(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
@@ -86,7 +115,7 @@ describe('Admin Controller', () => {
 
     it('should calculate revenue breakdown correctly', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      
+
       const mockConcert = {
         id: 'c0000000-0000-0000-0000-000000000001',
         title: 'Test Concert',
@@ -95,15 +124,15 @@ describe('Admin Controller', () => {
           { id: 'tt-2', name: 'GA', price: 500 }
         ]
       };
-      
+
       Concert.findByPk.mockResolvedValueOnce(mockConcert);
-      
+
       const { OrderItem } = require('../src/models');
       OrderItem.findAll.mockResolvedValueOnce([
         { ticketTypeId: 'c1000000-0000-0000-0000-000000000001', totalSold: 10, revenue: 10000 },
         { ticketTypeId: 'tt-2', totalSold: 50, revenue: 25000 }
       ]);
-      
+
       Order.count.mockResolvedValueOnce(30);
 
       await adminController.getConcertRevenue(req, res);
@@ -119,19 +148,33 @@ describe('Admin Controller', () => {
         })
       }));
     });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.getConcertRevenue(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('updateUserRole', () => {
     it('should return 400 for invalid role', async () => {
-      req.params = { id: 'd0000000-0000-0000-0000-000000000001' };
+      req.params = { id: 'a0000000-0000-0000-0000-000000000001' };
       req.body = { role: 'INVALID_ROLE' };
       await adminController.updateUserRole(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: 'Role không hợp lệ.' }));
     });
 
+    it('should return 400 if user ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      req.body = { role: 'CHECKER' };
+      await adminController.updateUserRole(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
     it('should return 404 if user not found', async () => {
-      req.params = { id: '00000000-0000-0000-0000-000000000000' };
+      req.params = { id: 'f0000000-0000-0000-0000-00000000000f' };
       req.body = { role: 'CHECKER' };
       User.findByPk = jest.fn().mockResolvedValueOnce(null);
       await adminController.updateUserRole(req, res);
@@ -139,53 +182,92 @@ describe('Admin Controller', () => {
     });
 
     it('should update user role successfully', async () => {
-      req.params = { id: 'd0000000-0000-0000-0000-000000000001' };
+      req.params = { id: 'a0000000-0000-0000-0000-000000000001' };
       req.body = { role: 'CHECKER' };
-      const mockUser = { id: 'd0000000-0000-0000-0000-000000000001', email: 'test@test.com', role: 'AUDIENCE', save: jest.fn() };
+      const mockUser = { id: 'a0000000-0000-0000-0000-000000000001', email: 'test@test.com', role: 'AUDIENCE', save: jest.fn() };
       User.findByPk = jest.fn().mockResolvedValueOnce(mockUser);
-      
+
       await adminController.updateUserRole(req, res);
-      
+
       expect(mockUser.role).toBe('CHECKER');
       expect(mockUser.save).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         message: 'Cập nhật phân quyền thành công.'
       }));
     });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'd0000000-0000-0000-0000-000000000001' };
+      req.body = { role: 'CHECKER' };
+      User.findByPk = jest.fn().mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.updateUserRole(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('listOrders', () => {
     it('should list all orders with pagination', async () => {
       req.query = { page: 1, limit: 10 };
-      Order.findAndCountAll = jest.fn().mockResolvedValueOnce({ count: 1, rows: [{ id: 'e0000000-0000-0000-0000-000000000001' }] });
-      
+      Order.findAndCountAll = jest.fn().mockResolvedValueOnce({ count: 1, rows: [{ id: 'b0000000-0000-0000-0000-000000000001' }] });
+
       await adminController.listOrders(req, res);
-      
+
       expect(Order.findAndCountAll).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        orders: [{ id: 'e0000000-0000-0000-0000-000000000001' }],
+        orders: [{ id: 'b0000000-0000-0000-0000-000000000001' }],
         pagination: expect.any(Object)
       }));
+    });
+
+    it('should list orders with filters', async () => {
+      req.query = { page: 1, limit: 10, status: 'PAID', concertId: 'c0000000-0000-0000-0000-000000000001' };
+      Order.findAndCountAll = jest.fn().mockResolvedValueOnce({ count: 1, rows: [{ id: 'b0000000-0000-0000-0000-000000000002' }] });
+
+      await adminController.listOrders(req, res);
+
+      expect(Order.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({
+        where: { status: 'PAID', concertId: 'c0000000-0000-0000-0000-000000000001' }
+      }));
+    });
+
+    it('should return 500 on database error', async () => {
+      req.query = { page: 1, limit: 10 };
+      Order.findAndCountAll = jest.fn().mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.listOrders(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
     });
   });
 
   describe('getOrderDetails', () => {
+    it('should return 400 if order ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await adminController.getOrderDetails(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
     it('should return 404 if order not found', async () => {
-      req.params = { id: '00000000-0000-0000-0000-000000000000' };
+      req.params = { id: 'f0000000-0000-0000-0000-00000000000f' };
       Order.findByPk = jest.fn().mockResolvedValueOnce(null);
       await adminController.getOrderDetails(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
     });
 
     it('should return order details successfully', async () => {
-      req.params = { id: 'e0000000-0000-0000-0000-000000000001' };
-      const mockOrder = { id: 'e0000000-0000-0000-0000-000000000001', totalAmount: 1000 };
+      req.params = { id: 'b0000000-0000-0000-0000-000000000001' };
+      const mockOrder = { id: 'b0000000-0000-0000-0000-000000000001', totalAmount: 1000 };
       Order.findByPk = jest.fn().mockResolvedValueOnce(mockOrder);
-      
+
       await adminController.getOrderDetails(req, res);
-      
+
       expect(Order.findByPk).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith({ order: mockOrder });
+    });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'e0000000-0000-0000-0000-000000000001' };
+      Order.findByPk = jest.fn().mockRejectedValueOnce(new Error('DB Error'));
+      await adminController.getOrderDetails(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
     });
   });
 });

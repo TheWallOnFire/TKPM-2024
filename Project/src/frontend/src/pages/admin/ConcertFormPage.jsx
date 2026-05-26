@@ -1,15 +1,17 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import concertService from '../../services/concertService';
 import Button from '../../components/Button/Button';
 import Input from '../../components/Input/Input';
 import { TICKET_TYPES } from '../../utils/constants';
 import { Plus, Trash2, Save, ArrowLeft, Info, Users, Ticket as TicketIcon } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 const emptyTicket = { type:'GA', name:'', price:'', totalQuantity:'', maxPerUser:4 };
 
 export default function ConcertFormPage() {
   const navigate = useNavigate();
+  const { id } = useParams();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     title:'', subtitle:'', description:'', date:'', saleStartDate:'',
@@ -17,6 +19,16 @@ export default function ConcertFormPage() {
     organizer:'', artists: [{ name:'', bio:'' }],
     ticketTypes: [{ ...emptyTicket }],
   });
+
+  useEffect(() => {
+    if (id) {
+      setLoading(true);
+      concertService.getById(id).then(data => {
+        if (data) setForm(data);
+      }).catch(err => toast.error('Không thể tải dữ liệu'))
+      .finally(() => setLoading(false));
+    }
+  }, [id]);
 
   const set = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }));
 
@@ -34,6 +46,15 @@ export default function ConcertFormPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Custom Validations
+    if (new Date(form.saleStartDate) >= new Date(form.date)) {
+      return toast.error('Ngày mở bán phải diễn ra trước ngày sự kiện');
+    }
+    if (form.ticketTypes.length === 0) {
+      return toast.error('Phải có ít nhất 1 loại vé');
+    }
+
     setLoading(true);
     try {
       const data = { ...form, totalCapacity: Number(form.totalCapacity),
@@ -42,9 +63,21 @@ export default function ConcertFormPage() {
           maxPerUser: Number(t.maxPerUser), color: TICKET_TYPES[t.type]?.color || '#8b5cf6',
         })),
       };
-      await concertService.create(data);
+      
+      if (id) {
+        await concertService.update(id, data);
+        toast.success('Cập nhật thành công');
+      } else {
+        await concertService.create(data);
+        toast.success('Tạo concert thành công');
+      }
       navigate('/admin/concerts');
-    } catch (err) { console.error(err); } finally { setLoading(false); }
+    } catch (err) { 
+      toast.error(err.message || 'Có lỗi xảy ra');
+      console.error(err); 
+    } finally { 
+      setLoading(false); 
+    }
   };
 
   return (

@@ -173,7 +173,7 @@ describe('Background Workers Logic', () => {
     test('should fall back to local bio generation if GEMINI_API_KEY is not defined', async () => {
       const handler = workerHandlers['ai-bio-queue'];
       fs.existsSync.mockReturnValue(true);
-      
+
       const { Concert: mockConcert } = require('../src/models');
       mockConcert.findByPk.mockResolvedValue({
         id: 'c123',
@@ -196,6 +196,29 @@ describe('Background Workers Logic', () => {
         expect.objectContaining({ artistBio: expect.stringContaining('Super Concert 2024') }),
         expect.any(Object)
       );
+    });
+
+    test('should handle pdf-parse failure gracefully', async () => {
+      const handler = workerHandlers['ai-bio-queue'];
+      fs.existsSync.mockReturnValue(true);
+
+      const { Concert: mockConcert } = require('../src/models');
+      mockConcert.findByPk.mockResolvedValue({
+        id: 'c123',
+        title: 'Super Concert 2024',
+        artistName: 'Artist Name',
+        venue: 'Stadium'
+      });
+
+      const pdfParse = require('pdf-parse');
+      pdfParse.mockRejectedValueOnce(new Error('PDF Parse Error'));
+
+      await expect(
+        handler({
+          id: 'job-err',
+          data: { filePath: 'artist.pdf', concertId: 'c123' }
+        })
+      ).rejects.toThrow('PDF Parse Error');
     });
   });
 
@@ -270,7 +293,7 @@ describe('Background Workers Logic', () => {
       ]);
 
       mockTicket.findAll.mockResolvedValueOnce([
-        { id: 'f0000000-0000-0000-0000-000000000001', qrCode: 'QR123', User: { id: 'd0000000-0000-0000-0000-000000000001', email: 'test@example.com', fullName: 'John Doe' } }
+        { id: 't-1', qrCode: 'QR123', User: { id: 'a0000000-0000-0000-0000-000000000001', email: 'test@example.com', fullName: 'John Doe' } }
       ]);
 
       mockNotification.findOne.mockResolvedValueOnce(null); // No existing notification
@@ -281,7 +304,7 @@ describe('Background Workers Logic', () => {
       expect(result.success).toBe(true);
       expect(result.processedConcertsCount).toBe(1);
       expect(mockNotification.create).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: 'd0000000-0000-0000-0000-000000000001', type: 'CONCERT_REMINDER', status: 'PENDING' })
+        expect.objectContaining({ userId: 'a0000000-0000-0000-0000-000000000001', type: 'CONCERT_REMINDER', status: 'PENDING' })
       );
       expect(emailQueue.add).toHaveBeenCalledWith(
         'send-ticket-email',
@@ -304,6 +327,22 @@ describe('Background Workers Logic', () => {
         { status: 'SENT', sentAt: expect.any(Date) },
         { where: { id: 'a0000000-0000-0000-0000-000000000001' } }
       );
+    });
+
+    test('should handle email sending error and mark FAILED', async () => {
+      const handler = workerHandlers['email-queue'];
+      const { Notification: mockNotification } = require('../src/models');
+
+      // Mock update to throw error
+      mockNotification.update.mockRejectedValueOnce(new Error('SMTP Error'));
+
+      await expect(
+        handler({
+          id: 'job-mail-err',
+          name: 'send-ticket-email',
+          data: { email: 'test@example.com', subject: 'Subject', content: 'Body', notificationId: 'a0000000-0000-0000-0000-000000000001' }
+        })
+      ).rejects.toThrow('SMTP Error');
     });
   });
 });

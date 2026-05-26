@@ -135,6 +135,39 @@ describe('Payment Controller Webhook Processor', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 
+  test('should not emit socket event if io is undefined', async () => {
+    req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
+    const order = await Order.findByPk('order-111');
+    order.status = 'PENDING';
+    req.app.get.mockReturnValueOnce(undefined);
+    
+    await paymentController.handleWebhook(req, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  });
+
+  test('should skip ticket update emission if TicketType not found', async () => {
+    req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
+    const order = await Order.findByPk('order-111');
+    order.status = 'PENDING';
+    const { TicketType } = require('../src/models');
+    // For items: loop runs twice
+    TicketType.findByPk.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    
+    await paymentController.handleWebhook(req, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  });
+
+  test('should return 200 and message if order is already processed', async () => {
+    req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
+    const order = await Order.findByPk('order-111');
+    order.status = 'PAID'; // Not pending
+    
+    await paymentController.handleWebhook(req, res);
+    
+    expect(mockTransaction.rollback).toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Order was already processed' }));
+  });
+
   test('should process FAILED status, revert order status, and restore DB & Redis stock', async () => {
     req.body = { orderId: 'order-111', status: 'FAILED' };
 
@@ -178,6 +211,67 @@ describe('Payment Controller Webhook Processor', () => {
     
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('not found') }));
+  });
+
+  test('should return 500 and rollback on database error', async () => {
+    req.body = { orderId: 'order-111', status: 'PAID' };
+    Order.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+
+    await paymentController.handleWebhook(req, res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(mockTransaction.rollback).toHaveBeenCalled();
+  });
+
+  test('should not rollback transaction if it is already finished on error', async () => {
+    req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
+    const order = await Order.findByPk('order-111');
+    order.status = 'PENDING';
+    
+    // Trigger an error after transaction commit by mocking res.json to throw
+    res.json.mockImplementationOnce(() => {
+      mockTransaction.finished = 'commit';
+      throw new Error('Post-commit error');
+    });
+    
+    await paymentController.handleWebhook(req, res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    // Since it was mocked to be "commit", rollback shouldn't be called in the catch block for this error
+    expect(mockTransaction.rollback).not.toHaveBeenCalled();
+  });
+});
+
+describe('Payment Controller - renderMockGateway', () => {
+  let req, res;
+  
+  beforeEach(() => {
+    req = { query: {} };
+    res = {
+      status: jest.fn().mockReturnThis(),
+      send: jest.fn()
+    };
+  });
+
+  test('should return 400 if token is missing', async () => {
+    await paymentController.renderMockGateway(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.send).toHaveBeenCalledWith('Missing token parameter');
+  });
+
+  test('should return 400 if token payload is invalid', async () => {
+    req.query.token = 'invalid-base64-string';
+    await paymentController.renderMockGateway(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.send).toHaveBeenCalledWith('Invalid token payload');
+  });
+
+  test('should render HTML with orderId and totalAmount', async () => {
+    const payload = JSON.stringify({ orderId: 'mock-order-123', totalAmount: 500000 });
+    req.query.token = Buffer.from(payload).toString('base64');
+    
+    await paymentController.renderMockGateway(req, res);
+    
+    expect(res.send).toHaveBeenCalledWith(expect.stringContaining('mock-order-123'));
+    expect(res.send).toHaveBeenCalledWith(expect.stringContaining('500.000'));
   });
 });
 

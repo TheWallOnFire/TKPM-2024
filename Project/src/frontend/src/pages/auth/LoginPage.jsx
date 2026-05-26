@@ -17,11 +17,15 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!form.email.trim()) return setError('Vui lòng nhập email');
+    if (form.password.length < 6) return setError('Mật khẩu tối thiểu 6 ký tự');
+    
     setError('');
     setLoading(true);
     try {
       const user = await login(form.email, form.password);
       if (user.role === 'ORGANIZER') navigate('/admin');
+      else if (user.role === 'CHECKER') navigate('/checkin');
       else navigate(from);
     } catch (err) {
       setError(err.message);
@@ -67,13 +71,13 @@ export default function LoginPage() {
       <div className="bg-[#1A1A1E] rounded-xl p-4 border border-[#2C2C31]">
         <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-3 text-center">Tài khoản demo:</p>
         <div className="flex flex-col gap-2">
-          <button className="w-full py-2 text-sm font-medium text-on-surface bg-[#121214] border border-[#2C2C31] rounded-lg hover:border-primary transition-colors text-left px-4" onClick={() => setForm({ email: 'an@example.com', password: '123456' })}>
+          <button type="button" className="w-full py-2 text-sm font-medium text-on-surface bg-[#121214] border border-[#2C2C31] rounded-lg hover:border-primary transition-colors text-left px-4" onClick={() => setForm({ email: 'an@example.com', password: '123456' })}>
             👤 Khán giả
           </button>
-          <button className="w-full py-2 text-sm font-medium text-on-surface bg-[#121214] border border-[#2C2C31] rounded-lg hover:border-tertiary transition-colors text-left px-4" onClick={() => setForm({ email: 'admin@ticketbox.vn', admin: 'admin123' })}>
+          <button type="button" className="w-full py-2 text-sm font-medium text-on-surface bg-[#121214] border border-[#2C2C31] rounded-lg hover:border-tertiary transition-colors text-left px-4" onClick={() => setForm({ email: 'admin@ticketbox.vn', password: 'admin123' })}>
             ⚙️ Admin
           </button>
-          <button className="w-full py-2 text-sm font-medium text-on-surface bg-[#121214] border border-[#2C2C31] rounded-lg hover:border-secondary transition-colors text-left px-4" onClick={() => setForm({ email: 'checker@ticketbox.vn', password: 'checker123' })}>
+          <button type="button" className="w-full py-2 text-sm font-medium text-on-surface bg-[#121214] border border-[#2C2C31] rounded-lg hover:border-secondary transition-colors text-left px-4" onClick={() => setForm({ email: 'checker@ticketbox.vn', password: 'checker123' })}>
             📱 Checker
           </button>
         </div>

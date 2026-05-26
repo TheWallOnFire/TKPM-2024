@@ -23,6 +23,7 @@ jest.mock('../src/config/redis', () => ({
   deleteCache: jest.fn(),
   deleteCachePattern: jest.fn(),
   redis: {
+    get: jest.fn(),
     set: jest.fn(),
     exists: jest.fn()
   }
@@ -50,7 +51,7 @@ describe('Concert Controller', () => {
       getCache.mockResolvedValueOnce({ concerts: [], _cached: true });
 
       await concertController.listConcerts(req, res);
-      
+
       expect(getCache).toHaveBeenCalled();
       expect(Concert.findAndCountAll).not.toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ _cached: true }));
@@ -66,6 +67,26 @@ describe('Concert Controller', () => {
       expect(setCache).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         concerts: [{ id: 'c0000000-0000-0000-0000-000000000001' }]
+      }));
+    });
+
+    it('should return 500 on database error', async () => {
+      getCache.mockResolvedValueOnce(null);
+      Concert.findAndCountAll.mockRejectedValueOnce(new Error('DB Error'));
+      await concertController.listConcerts(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
+
+    it('should apply search filter if search query is provided', async () => {
+      req.query = { search: 'Rock' };
+      getCache.mockResolvedValueOnce(null);
+      Concert.findAndCountAll.mockResolvedValueOnce({ count: 1, rows: [{ id: 'c0000000-0000-0000-0000-000000000001' }] });
+
+      await concertController.listConcerts(req, res);
+      expect(Concert.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({
+          status: 'PUBLISHED'
+        })
       }));
     });
   });
@@ -85,7 +106,7 @@ describe('Concert Controller', () => {
         saleStartDate: '2026-09-01',
         ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50 }]
       };
-      
+
       Concert.create.mockResolvedValueOnce({ id: 'new-c0000000-0000-0000-0000-000000000001' });
       Concert.findByPk.mockResolvedValueOnce({ id: 'new-c0000000-0000-0000-0000-000000000001', ticketTypes: [] });
 
@@ -105,14 +126,14 @@ describe('Concert Controller', () => {
         status: 'PUBLISHED',
         ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50 }]
       };
-      
+
       const mockConcert = { id: 'c0000000-0000-0000-0000-000000000003', status: 'PUBLISHED' };
       Concert.create.mockResolvedValueOnce(mockConcert);
       Concert.findByPk.mockResolvedValueOnce(mockConcert);
       TicketType.findAll.mockResolvedValueOnce([
         { id: 'c1000000-0000-0000-0000-000000000001', remainingQuantity: 50 }
       ]);
-      
+
       const { redis } = require('../src/config/redis');
 
       await concertController.createConcert(req, res);
@@ -121,11 +142,32 @@ describe('Concert Controller', () => {
       expect(redis.set).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000003:ticket:c1000000-0000-0000-0000-000000000001:stock', 50);
       expect(res.status).toHaveBeenCalledWith(201);
     });
+
+    it('should return 500 and rollback transaction on database error', async () => {
+      req.body = {
+        title: 'New Concert',
+        venue: 'Stadium',
+        eventDate: '2026-10-10',
+        saleStartDate: '2026-09-01',
+        ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50 }]
+      };
+
+      Concert.create.mockRejectedValueOnce(new Error('DB Create Error'));
+      await concertController.createConcert(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('updateConcert', () => {
+    it('should return 400 if ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await concertController.updateConcert(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
     it('should return 404 if concert not found', async () => {
-      req.params = { id: 'missing' };
+      req.params = { id: '00000000-0000-0000-0000-000000000000' };
       Concert.findByPk.mockResolvedValueOnce(null);
       await concertController.updateConcert(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
@@ -141,7 +183,7 @@ describe('Concert Controller', () => {
         save: jest.fn()
       };
       Concert.findByPk.mockResolvedValueOnce(mockConcert).mockResolvedValueOnce(mockConcert);
-      
+
       TicketType.findAll.mockResolvedValueOnce([
         { id: 'c1000000-0000-0000-0000-000000000001', remainingQuantity: 100 }
       ]);
@@ -152,10 +194,89 @@ describe('Concert Controller', () => {
 
       expect(mockConcert.status).toBe('PUBLISHED');
       expect(mockConcert.save).toHaveBeenCalled();
-      expect(redis.exists).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000001:ticket:c1000000-0000-0000-0000-000000000001:stock');
-      expect(redis.set).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000001:ticket:c1000000-0000-0000-0000-000000000001:stock', 100);
+      expect(redis.exists).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000001:ticket:tt-1:stock');
+      expect(redis.set).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000001:ticket:tt-1:stock', 100);
       expect(deleteCachePattern).toHaveBeenCalledWith('concerts:list:*');
       expect(res.json).toHaveBeenCalled();
+    });
+
+    it('should update existing and create new ticket types', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      req.body = {
+        ticketTypes: [
+          { id: 't0000000-0000-0000-0000-000000000001', name: 'VIP', price: 200 }, // existing
+          { name: 'GA', price: 100 } // new
+        ]
+      };
+
+      const mockConcert = {
+        id: 'c0000000-0000-0000-0000-000000000001',
+        status: 'DRAFT',
+        save: jest.fn()
+      };
+      Concert.findByPk.mockResolvedValueOnce(mockConcert).mockResolvedValueOnce(mockConcert);
+      TicketType.update = jest.fn().mockResolvedValue([1]);
+      TicketType.create.mockResolvedValue({ id: 't0000000-0000-0000-0000-000000000002' });
+
+      await concertController.updateConcert(req, res);
+
+      expect(TicketType.update).toHaveBeenCalled();
+      expect(TicketType.create).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalled();
+    });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+      await concertController.updateConcert(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
+  });
+
+  describe('getConcert', () => {
+    it('should return 400 if ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await concertController.getConcert(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('should return cached data if available', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      getCache.mockResolvedValueOnce({ concert: { id: 'c0000000-0000-0000-0000-000000000001' }, _cached: true });
+
+      await concertController.getConcert(req, res);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ _cached: true }));
+      expect(Concert.findByPk).not.toHaveBeenCalled();
+    });
+
+    it('should return 404 if concert not found', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      getCache.mockResolvedValueOnce(null);
+      Concert.findByPk.mockResolvedValueOnce(null);
+
+      await concertController.getConcert(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should return concert and cache it', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      getCache.mockResolvedValueOnce(null);
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
+
+      await concertController.getConcert(req, res);
+      expect(setCache).toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        concert: expect.objectContaining({ id: 'c0000000-0000-0000-0000-000000000001' })
+      }));
+    });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      getCache.mockResolvedValueOnce(null);
+      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+
+      await concertController.getConcert(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
     });
   });
 
@@ -181,6 +302,24 @@ describe('Concert Controller', () => {
       expect(res.status).toHaveBeenCalledWith(202);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'job-123' }));
     });
+
+    it('should return 404 if concert not found', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      req.file = { path: '/tmp/artist.pdf' };
+      Concert.findByPk.mockResolvedValueOnce(null);
+
+      await concertController.uploadPdf(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should return 500 on error', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      req.file = { path: '/tmp/artist.pdf' };
+      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+
+      await concertController.uploadPdf(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('importGuests', () => {
@@ -201,6 +340,31 @@ describe('Concert Controller', () => {
       }));
       expect(res.status).toHaveBeenCalledWith(202);
     });
+
+    it('should return 400 if missing file', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      req.file = null;
+      await concertController.importGuests(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('should return 404 if concert not found', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      req.file = { path: '/tmp/guests.csv' };
+      Concert.findByPk.mockResolvedValueOnce(null);
+
+      await concertController.importGuests(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should return 500 on error', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      req.file = { path: '/tmp/guests.csv' };
+      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+
+      await concertController.importGuests(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   describe('deleteConcert', () => {
@@ -219,6 +383,26 @@ describe('Concert Controller', () => {
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
         message: expect.stringContaining('thành công')
       }));
+    });
+
+    it('should return 400 if ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await concertController.deleteConcert(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('should return 404 if concert not found', async () => {
+      req.params = { id: '00000000-0000-0000-0000-000000000000' };
+      Concert.findByPk.mockResolvedValueOnce(null);
+      await concertController.deleteConcert(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+      await concertController.deleteConcert(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
     });
   });
 
@@ -241,6 +425,81 @@ describe('Concert Controller', () => {
         guests: [{ id: 'b0000000-0000-0000-0000-000000000001' }],
         pagination: expect.any(Object)
       }));
+    });
+
+    it('should return 404 if concert not found', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      Concert.findByPk.mockResolvedValueOnce(null);
+      await concertController.getGuests(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+      await concertController.getGuests(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
+  });
+
+  describe('getTicketTypes', () => {
+    it('should return 400 if ID is invalid', async () => {
+      req.params = { id: 'invalid-id' };
+      await concertController.getTicketTypes(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('should return cached data if available', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      getCache.mockResolvedValueOnce({ ticketTypes: [], _cached: true });
+
+      await concertController.getTicketTypes(req, res);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ _cached: true }));
+    });
+
+    it('should return 404 if concert not found when there are no ticket types', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      getCache.mockResolvedValueOnce(null);
+      TicketType.findAll.mockResolvedValueOnce([]);
+      Concert.findByPk.mockResolvedValueOnce(null);
+
+      await concertController.getTicketTypes(req, res);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    it('should return empty list if concert exists but no ticket types', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      getCache.mockResolvedValueOnce(null);
+      TicketType.findAll.mockResolvedValueOnce([]);
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
+
+      await concertController.getTicketTypes(req, res);
+      expect(res.json).toHaveBeenCalledWith({ ticketTypes: [] });
+    });
+
+    it('should return ticket types with updated redis stock', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      getCache.mockResolvedValueOnce(null);
+      const mockTicketType = { id: 't1', remainingQuantity: 10, toJSON: () => ({ id: 't1', remainingQuantity: 10 }) };
+      TicketType.findAll.mockResolvedValueOnce([mockTicketType]);
+
+      const { redis } = require('../src/config/redis');
+      redis.get.mockResolvedValueOnce('5'); // 5 in redis vs 10 in db
+
+      await concertController.getTicketTypes(req, res);
+      expect(res.json).toHaveBeenCalledWith({
+        ticketTypes: [expect.objectContaining({ id: 't1', remainingQuantity: 5 })]
+      });
+      expect(setCache).toHaveBeenCalled();
+    });
+
+    it('should return 500 on database error', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      getCache.mockResolvedValueOnce(null);
+      TicketType.findAll.mockRejectedValueOnce(new Error('DB Error'));
+
+      await concertController.getTicketTypes(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
     });
   });
 });
