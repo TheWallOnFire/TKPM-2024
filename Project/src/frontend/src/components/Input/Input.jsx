@@ -9,13 +9,13 @@ export default function Input({
   const combinedClass = `${baseInputClass} ${heightClass} ${className}`;
 
   const renderInput = () => {
-    if (textarea) return <textarea className={combinedClass} id={id} {...props} />;
+    if (textarea) return <textarea className={combinedClass} id={id} required={required} {...props} />;
     if (select) return (
-      <select className={combinedClass} id={id} {...props}>
+      <select className={combinedClass} id={id} required={required} {...props}>
         {options?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     );
-    return <input type={type} className={combinedClass} id={id} {...props} />;
+    return <input type={type} className={combinedClass} id={id} required={required} {...props} />;
   };
 
   return (

@@ -6,6 +6,7 @@ import MainLayout from './layouts/MainLayout';
 import AuthLayout from './layouts/AuthLayout';
 import AdminLayout from './layouts/AdminLayout';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
+import RootErrorBoundary from './components/RootErrorBoundary/RootErrorBoundary';
 
 import HomePage from './pages/public/HomePage';
 import ConcertDetailPage from './pages/public/ConcertDetailPage';
@@ -19,12 +20,21 @@ import ConcertListPage from './pages/admin/ConcertListPage';
 import ConcertFormPage from './pages/admin/ConcertFormPage';
 import GuestListPage from './pages/admin/GuestListPage';
 import ArtistBioPage from './pages/admin/ArtistBioPage';
+import CheckinPage from './pages/checker/CheckinPage';
 import ForbiddenPage from './pages/ForbiddenPage';
 
 function AdminGuard() {
   return (
     <ProtectedRoute allowedRoles={['ORGANIZER']}>
       <AdminLayout />
+    </ProtectedRoute>
+  );
+}
+
+function CheckerGuard({ children }) {
+  return (
+    <ProtectedRoute allowedRoles={['CHECKER', 'ORGANIZER']}>
+      {children}
     </ProtectedRoute>
   );
 }
@@ -41,6 +51,7 @@ const router = createBrowserRouter([
   {
     path: '/',
     element: <MainLayout />,
+    errorElement: <RootErrorBoundary />,
     children: [
       { index: true, element: <HomePage /> },
       { path: 'concerts/:id', element: <ConcertDetailPage /> },
@@ -53,11 +64,16 @@ const router = createBrowserRouter([
         path: 'my-tickets',
         element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
       },
+      {
+        path: 'checkin',
+        element: <CheckerGuard><CheckinPage /></CheckerGuard>,
+      },
       { path: '403', element: <ForbiddenPage /> },
     ],
   },
   {
     element: <AuthLayout />,
+    errorElement: <RootErrorBoundary />,
     children: [
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
@@ -66,6 +82,7 @@ const router = createBrowserRouter([
   {
     path: '/admin',
     element: <AdminGuard />,
+    errorElement: <RootErrorBoundary />,
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'concerts', element: <ConcertListPage /> },
