@@ -52,7 +52,7 @@ services:
 
   backend-test:
     build:
-      context: ./src/backend
+      context: ./backend
       dockerfile: Dockerfile
       args:
         PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
@@ -78,7 +78,7 @@ services:
 
   worker-test:
     build:
-      context: ./src/backend
+      context: ./backend
       dockerfile: Dockerfile
       args:
         PROJECT_ENV: ${PROJECT_ENV:-DEVELOPMENT}
