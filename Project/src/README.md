@@ -64,7 +64,7 @@ Project/
 1. **Clone repository và di chuyển vào thư mục dự án:**
    ```bash
    git clone <repo-url>
-   cd Project
+   cd Project/src
    ```
 
 2. **Cấu hình môi trường (nếu cần):**
@@ -129,24 +129,24 @@ ESLint được cấu hình riêng biệt cho từng thành phần trong `src/` 
 Để chạy kiểm tra lỗi cú pháp và chất lượng code:
 - **Backend**:
   ```bash
-  cd src/backend
+  cd backend
   npm run lint
   ```
   Để chạy Unit Tests, bạn cần khởi động riêng file `docker-compose.test.yml` để tạo môi trường database test, sau đó chạy test:
   ```bash
-  # Chạy ở gốc dự án
+  # Chạy ở thư mục src
   docker compose -f docker-compose.test.yml up -d
-  cd src/backend
+  cd backend
   npm run test # Chạy bộ Unit Tests cho toàn bộ API & Workers
   ```
 - **Frontend**:
   ```bash
-  cd src/frontend
+  cd frontend
   npm run lint
   ```
 - **PWA Soát vé**:
   ```bash
-  cd src/pwa
+  cd pwa
   npm run lint
   ```
 
