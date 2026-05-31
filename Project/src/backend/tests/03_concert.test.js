@@ -3,6 +3,10 @@ const concertController = require('../src/modules/concert/concert.controller');
 const { Concert, TicketType } = require('../src/models');
 const { getCache, setCache } = require('../src/config/redis');
 
+jest.mock('../src/services/concert.service', () => ({
+  cancelConcert: jest.fn()
+}));
+
 jest.mock('../src/models', () => ({
   Concert: {
     findAndCountAll: jest.fn(),
@@ -368,20 +372,22 @@ describe('Concert Controller', () => {
   });
 
   describe('deleteConcert', () => {
-    it('should soft delete concert and invalidate cache', async () => {
+    it('should successfully call concertService.cancelConcert', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      const mockConcert = { id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', save: jest.fn() };
-      Concert.findByPk.mockResolvedValueOnce(mockConcert);
-      const { deleteCache, deleteCachePattern } = require('../src/config/redis');
+      req.app = { get: jest.fn().mockReturnValue({}) }; // mock io
+      
+      const concertService = require('../src/services/concert.service');
+      concertService.cancelConcert.mockResolvedValueOnce({
+        totalRefundedOrders: 5,
+        totalRefundedTickets: 10
+      });
 
       await concertController.deleteConcert(req, res);
 
-      expect(mockConcert.status).toBe('CANCELLED');
-      expect(mockConcert.save).toHaveBeenCalled();
-      expect(deleteCache).toHaveBeenCalledWith('concerts:detail:c0000000-0000-0000-0000-000000000001');
-      expect(deleteCachePattern).toHaveBeenCalledWith('concerts:list:*');
+      expect(concertService.cancelConcert).toHaveBeenCalledWith('c0000000-0000-0000-0000-000000000001', expect.anything());
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        message: expect.stringContaining('thành công')
+        message: expect.stringContaining('thành công'),
+        summary: expect.objectContaining({ totalRefundedOrders: 5 })
       }));
     });
 
@@ -392,15 +398,34 @@ describe('Concert Controller', () => {
     });
 
     it('should return 404 if concert not found', async () => {
-      req.params = { id: '00000000-0000-0000-0000-000000000000' };
-      Concert.findByPk.mockResolvedValueOnce(null);
+      req.params = { id: 'c0000000-0000-0000-0000-000000000000' };
+      req.app = { get: jest.fn() };
+      
+      const concertService = require('../src/services/concert.service');
+      concertService.cancelConcert.mockRejectedValueOnce(new Error('Concert không tồn tại.'));
+      
       await concertController.deleteConcert(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
     });
 
-    it('should return 500 on database error', async () => {
+    it('should return 400 if concert already cancelled', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000000' };
+      req.app = { get: jest.fn() };
+      
+      const concertService = require('../src/services/concert.service');
+      concertService.cancelConcert.mockRejectedValueOnce(new Error('Concert đã được hủy trước đó.'));
+      
+      await concertController.deleteConcert(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+
+    it('should return 500 on other errors', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+      req.app = { get: jest.fn() };
+      
+      const concertService = require('../src/services/concert.service');
+      concertService.cancelConcert.mockRejectedValueOnce(new Error('DB Error'));
+      
       await concertController.deleteConcert(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
     });

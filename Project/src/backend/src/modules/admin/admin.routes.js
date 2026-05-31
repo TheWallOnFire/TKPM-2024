@@ -41,6 +41,27 @@ router.get('/concerts/:id/revenue', authenticateToken, authorize('ADMIN', 'ORGAN
 
 /**
  * @openapi
+ * /api/admin/revenue-timeline:
+ *   get:
+ *     summary: Thống kê doanh thu theo ngày (ADMIN, ORGANIZER)
+ *     tags: [Admin - System]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: days
+ *         schema:
+ *           type: integer
+ *           default: 30
+ *         description: Số ngày cần lấy thống kê (mặc định 30)
+ *     responses:
+ *       200:
+ *         description: Doanh thu theo ngày, vé bán theo ngày, top concerts
+ */
+router.get('/revenue-timeline', authenticateToken, authorize('ADMIN', 'ORGANIZER'), adminController.getRevenueTimeline);
+
+/**
+ * @openapi
  * /api/admin/users:
  *   get:
  *     summary: Danh sách users (ADMIN only)
