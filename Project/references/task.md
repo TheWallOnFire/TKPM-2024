@@ -17,12 +17,19 @@
 - [x] Dùng 1 font duy nhất đẹp và bắt mắt
 - [x] Bổ xung mock data cho 10 concert với đủ thể loại, tham khảo Cticket   
 - [x] Bổ xung mock data cho 10 khách mời, cùng với tính năng tải dữ liệu khách mời: từ file dữ liệu JSON đưa lên server dữ liệu 
-- Thêm vai trò Guest cho người dùng ko có tài khoản, cho phép mua vé mà không cần đăng nhập. Hạn chế quyền truy cập tính năng như người dùng bình thường. Yêu cầu tên, số điện thoại, mail để nhận mã qr của vé.
-- Thêm giỏ hàng, cho phép người dùng thêm vé vào giỏ hàng và thanh toán sau.
-- Sửa Navigation bar: Home, Concerts, Artist, History, Account. Chỉnh dropdown của Language (đa dạng các ngôn ng) và User icon, user icon có thêm giỏ hàng, và có hiện số lượng vé chưa thanh toán.
-- Thêm ảnh đại diện, tên, Email, số điện thoại, Link Facebook/X (tùy chọn), giới thiệu bản thân cho User account và cập nhật thông tin tại trang profile
-- Trong trang My Ticket, hiện các vé và các thông tin như trạng thái(chờ thanh toán, đã thanh toán, đã hủy), ngày mua, hạn sử dụng, mã qr (nếu chưa hết hạn).
-- Sửa phần ngôn ngữ cho tất cả các trang
+- [x] Thêm vai trò Guest cho người dùng ko có tài khoản, cho phép mua vé mà không cần đăng nhập. Hạn chế quyền truy cập tính năng như người dùng bình thường. Yêu cầu tên, số điện thoại, mail để nhận mã qr của vé.
+- [x] Thêm giỏ hàng, cho phép người dùng thêm vé vào giỏ hàng và thanh toán sau.
+- [x] Sửa Navigation bar: Home, Concerts, Artist, History, Account. Chỉnh dropdown của Language (đa dạng các ngôn ng) và User icon, user icon có thêm giỏ hàng, và có hiện số lượng vé chưa thanh toán.
+- [x] Thêm ảnh đại diện, tên, Email, số điện thoại, Link Facebook/X (tùy chọn), giới thiệu bản thân cho User account và cập nhật thông tin tại trang profile
+- [x] Trong trang My Ticket, hiện các vé và các thông tin như trạng thái(chờ thanh toán, đã thanh toán, đã hủy), ngày mua, hạn sử dụng, mã qr (nếu chưa hết hạn).
+- [x] Sửa phần ngôn ngữ cho tất cả các trang
+- [x] Thêm phần setting cho tôi, đưa phần language vào trong đó dưới dạng dropdown, thêm chỉnh theme(light, dark) cho giao diện,...
+- [x] Sửa lỗi các trang: my-ticket, artist, cart,..
+- [x] Sửa lỗi ngôn ngữ trong trang web: các phần như header, footer, một số trang web chưa được localize
+
+- Fix tính năng đặt vé
+- Add mock data cho 10 khách mời, đồng thời kết nối data khách mời với mock data concert tương ứng 
+
 ## Hard
 - [ ] Add register/login validation via email or SMS message via phone
 - [ ] Connect with payment API like Momo API

@@ -7,7 +7,7 @@ function generateIdempotencyKey() {
 }
 
 const orderService = {
-  async createOrder({ concertId, ticketTypeId, quantity, paymentMethod }) {
+  async createOrder({ concertId, ticketTypeId, quantity, paymentMethod, guestName, guestEmail, guestPhone }) {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 1000));
       const concert = mockConcerts.find(c => c.id === concertId);
@@ -39,7 +39,15 @@ const orderService = {
       mockOrders.push(order);
       return { order, paymentUrl: `/payment-result?orderId=${order.id}&status=success` };
     }
-    return api.post('/orders', { concertId, ticketTypeId, quantity, paymentMethod, idempotencyKey: generateIdempotencyKey() });
+    return api.post('/orders', { 
+      concertId, 
+      items: [{ ticketTypeId, quantity }], 
+      paymentMethod, 
+      guestName, 
+      guestEmail, 
+      guestPhone, 
+      idempotencyKey: generateIdempotencyKey() 
+    });
   },
 
   async getMyOrders() {

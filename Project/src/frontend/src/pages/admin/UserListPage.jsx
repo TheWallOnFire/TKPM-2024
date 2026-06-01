@@ -54,14 +54,14 @@ export default function UserListPage() {
         <select
           value={filterRole}
           onChange={e => { setFilterRole(e.target.value); setPage(1); }}
-          className="bg-[#1A1A1E] text-on-surface border border-[#2C2C31] rounded-xl px-4 py-2 focus:outline-none focus:border-primary transition-colors cursor-pointer"
+          className="bg-surface-container text-on-surface border border-outline-variant rounded-xl px-4 py-2 focus:outline-none focus:border-primary transition-colors cursor-pointer"
         >
           <option value="">Tất cả quyền</option>
           {roles.map(r => <option key={r} value={r}>{r}</option>)}
         </select>
       </div>
 
-      <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl overflow-hidden shadow-lg">
+      <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
@@ -98,17 +98,17 @@ export default function UserListPage() {
                     </td>
                     <td className="py-4 px-6">
                       <span className={`inline-flex px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest border ${
-                        u.role === 'ADMIN' ? 'bg-error/10 text-error border-error/20' :
+                        u.role === 'ADMIN' ? 'bg-error-container text-on-error-container text-error border-error/20' :
                         u.role === 'ORGANIZER' ? 'bg-tertiary/10 text-tertiary border-tertiary/20' :
                         u.role === 'CHECKER' ? 'bg-secondary/10 text-secondary border-secondary/20' :
-                        'bg-surface-container-highest text-on-surface border-[#2C2C31]'
+                        'bg-surface-container-highest text-on-surface border-outline-variant'
                       }`}>
                         {u.role}
                       </span>
                     </td>
                     <td className="py-4 px-6 text-right">
                       <select
-                        className="bg-[#1A1A1E] text-xs font-semibold text-on-surface border border-[#2C2C31] rounded-lg px-2 py-1.5 focus:outline-none focus:border-primary transition-colors cursor-pointer"
+                        className="bg-surface-container text-xs font-semibold text-on-surface border border-outline-variant rounded-lg px-2 py-1.5 focus:outline-none focus:border-primary transition-colors cursor-pointer"
                         value={u.role}
                         onChange={e => handleRoleChange(u.id, e.target.value)}
                       >
@@ -123,7 +123,7 @@ export default function UserListPage() {
         </div>
         
         {totalPages > 1 && (
-          <div className="px-6 py-4 border-t border-[#2C2C31] flex justify-center gap-2">
+          <div className="px-6 py-4 border-t border-outline-variant flex justify-center gap-2">
             {Array.from({ length: totalPages }).map((_, i) => (
               <button
                 key={i}

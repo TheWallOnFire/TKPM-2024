@@ -190,8 +190,20 @@ const Order = sequelize.define('Order', {
   },
   userId: {
     type: DataTypes.UUID,
-    allowNull: false,
+    allowNull: true,
     field: 'user_id'
+  },
+  guestName: {
+    type: DataTypes.STRING(255),
+    field: 'guest_name'
+  },
+  guestEmail: {
+    type: DataTypes.STRING(255),
+    field: 'guest_email'
+  },
+  guestPhone: {
+    type: DataTypes.STRING(50),
+    field: 'guest_phone'
   },
   concertId: {
     type: DataTypes.UUID,
@@ -282,7 +294,7 @@ const Ticket = sequelize.define('Ticket', {
   },
   userId: {
     type: DataTypes.UUID,
-    allowNull: false,
+    allowNull: true,
     field: 'user_id'
   },
   qrCode: {

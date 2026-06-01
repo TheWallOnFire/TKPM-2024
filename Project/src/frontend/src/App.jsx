@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { LanguageProvider } from './contexts/LanguageContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 import { CartProvider } from './contexts/CartContext';
 import { Toaster } from 'react-hot-toast';
 
@@ -16,6 +17,10 @@ import CheckoutPage from './pages/public/CheckoutPage';
 import PaymentResultPage from './pages/public/PaymentResultPage';
 import MyTicketsPage from './pages/public/MyTicketsPage';
 import ProfilePage from './pages/public/ProfilePage';
+import SettingsPage from './pages/public/SettingsPage';
+import CartPage from './pages/public/CartPage';
+import ArtistsPage from './pages/public/ArtistsPage';
+import ConcertsPage from './pages/public/ConcertsPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import DashboardPage from './pages/admin/DashboardPage';
@@ -58,10 +63,13 @@ const router = createBrowserRouter([
     errorElement: <RootErrorBoundary />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'concerts', element: <ConcertsPage /> },
       { path: 'concerts/:id', element: <ConcertDetailPage /> },
+      { path: 'artists', element: <ArtistsPage /> },
+      { path: 'cart', element: <CartPage /> },
       {
         path: 'checkout',
-        element: <AudienceGuard><CheckoutPage /></AudienceGuard>,
+        element: <CheckoutPage />,
       },
       { path: 'payment-result', element: <PaymentResultPage /> },
       {
@@ -71,6 +79,10 @@ const router = createBrowserRouter([
       {
         path: 'profile',
         element: <AudienceGuard><ProfilePage /></AudienceGuard>,
+      },
+      {
+        path: 'settings',
+        element: <SettingsPage />,
       },
       {
         path: 'checkin',
@@ -105,24 +117,25 @@ const router = createBrowserRouter([
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <AuthProvider>
-        <CartProvider>
-          <RouterProvider router={router} />
-          <Toaster
-
-          position="top-right"
-          toastOptions={{
-            style: {
-              background: '#1A1A1E',
-              color: '#e2e2e5',
-              border: '1px solid rgba(157, 0, 255, 0.2)',
-              borderRadius: '12px',
-            },
-          }}
-        />
-        </CartProvider>
-      </AuthProvider>
-    </LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <CartProvider>
+            <RouterProvider router={router} />
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                style: {
+                  background: 'var(--color-surface)',
+                  color: 'var(--color-on-surface)',
+                  border: '1px solid rgba(157, 0, 255, 0.2)',
+                  borderRadius: '12px',
+                },
+              }}
+            />
+          </CartProvider>
+        </AuthProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }

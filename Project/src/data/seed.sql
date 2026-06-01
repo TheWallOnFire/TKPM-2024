@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS users (
   phone VARCHAR(50),
   address TEXT,
   role VARCHAR(50) DEFAULT 'AUDIENCE',
+  avatar TEXT,
+  facebook_link VARCHAR(255),
+  x_link VARCHAR(255),
+  bio TEXT,
   created_at TIMESTAMP DEFAULT NOW(),
   "updatedAt" TIMESTAMP DEFAULT NOW()
 );
@@ -154,21 +158,21 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
 TRUNCATE TABLE check_in_sync, notifications, guest_list, tickets, order_items, orders, ticket_types, concerts, users RESTART IDENTITY CASCADE;
 
 -- 1. Users (Admin, Checker, Organizers, Audiences)
--- Password for all is '123456Aa' which translates to '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy'
+-- Password for all is '123456Aa' (bcrypt hash generated via bcrypt.hash('123456Aa', 10))
 INSERT INTO users (id, email, password_hash, full_name, phone, role)
 VALUES 
-  ('a0000000-0000-0000-0000-000000000001', 'admin@ticketbox.vn', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Admin TicketBox', '0901234567', 'ADMIN'),
-  ('c0000000-0000-0000-0000-000000000001', 'checker@ticketbox.vn', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Nhân viên soát vé', '0909876543', 'CHECKER'),
+  ('a0000000-0000-0000-0000-000000000001', 'admin@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Admin TicketBox', '0901234567', 'ADMIN'),
+  ('c0000000-0000-0000-0000-000000000001', 'checker@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Nhân viên soát vé', '0909876543', 'CHECKER'),
   
   -- Organizers
-  ('11111111-0000-0000-0000-000000000001', 'dongtay@ticketbox.vn', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Đông Tây Entertainment', '0988111222', 'ORGANIZER'),
-  ('11111111-0000-0000-0000-000000000002', 'yeah1@ticketbox.vn', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Yeah1 Group', '0988222333', 'ORGANIZER'),
-  ('11111111-0000-0000-0000-000000000003', 'vieon@ticketbox.vn', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'VieON Channel', '0988333444', 'ORGANIZER'),
+  ('11111111-0000-0000-0000-000000000001', 'dongtay@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Đông Tây Entertainment', '0988111222', 'ORGANIZER'),
+  ('11111111-0000-0000-0000-000000000002', 'yeah1@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Yeah1 Group', '0988222333', 'ORGANIZER'),
+  ('11111111-0000-0000-0000-000000000003', 'vieon@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'VieON Channel', '0988333444', 'ORGANIZER'),
   
   -- Audiences
-  ('b0000000-0000-0000-0000-000000000001', 'user@ticketbox.vn', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Nguyễn Văn A', '0912345678', 'AUDIENCE'),
-  ('b0000000-0000-0000-0000-000000000002', 'mai@ticketbox.vn', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Trần Thị Mai', '0912345679', 'AUDIENCE'),
-  ('b0000000-0000-0000-0000-000000000003', 'long@ticketbox.vn', '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Nguyễn Hải Long', '0912345670', 'AUDIENCE')
+  ('b0000000-0000-0000-0000-000000000001', 'user@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Nguyễn Văn A', '0912345678', 'AUDIENCE'),
+  ('b0000000-0000-0000-0000-000000000002', 'mai@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Trần Thị Mai', '0912345679', 'AUDIENCE'),
+  ('b0000000-0000-0000-0000-000000000003', 'long@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Nguyễn Hải Long', '0912345670', 'AUDIENCE')
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. Concerts

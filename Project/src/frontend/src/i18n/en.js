@@ -1,6 +1,11 @@
 const en = {
   // Navbar
   'nav.home': 'Home',
+  'nav.concerts': 'Concerts',
+  'nav.artists': 'Artists',
+  'nav.history': 'History',
+  'nav.account': 'Account',
+  'nav.settings': 'Settings',
   'nav.myTickets': 'My Tickets',
   'nav.admin': 'Admin',
   'nav.profile': 'Profile',
@@ -166,10 +171,21 @@ const en = {
   'concert.guestList': 'Guest List',
 
   // Footer
+  'footer.desc': 'The #1 concert ticket platform in Vietnam. Easy booking, secure payment, fast check-in.',
+  'footer.products': 'Products',
+  'footer.home': 'Home',
+  'footer.activeConcerts': 'Active Concerts',
+  'footer.myTickets': 'My Tickets',
+  'footer.support': 'Support',
+  'footer.helpCenter': 'Help Center',
+  'footer.refundPolicy': 'Refund Policy',
   'footer.about': 'About Us',
   'footer.contact': 'Contact',
   'footer.terms': 'Terms of Service',
   'footer.privacy': 'Privacy Policy',
+  'footer.project': 'Course Project — Software Design.',
+  'footer.madeWith': 'Made with',
+  'footer.inVietnam': 'in Vietnam',
   'footer.copyright': '© 2025 TicketBox. All rights reserved.',
 
   // Common
@@ -177,6 +193,15 @@ const en = {
   'common.error': 'An error occurred',
   'common.noData': 'No data available',
   'common.language': 'Language',
+  'common.preferences': 'Manage your app preferences',
+  
+  // Settings
+  'settings.languageDesc': 'Choose your preferred language',
+  'settings.theme': 'Theme',
+  'settings.themeDesc': 'Customize your interface appearance',
+  'settings.light': 'Light',
+  'settings.dark': 'Dark',
+  'settings.system': 'System Default',
 };
 
 export default en;

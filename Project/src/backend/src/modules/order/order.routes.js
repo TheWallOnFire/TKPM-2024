@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const orderController = require('./order.controller');
-const { authenticateToken } = require('../../middleware/auth.middleware');
+const { authenticateToken, optionalAuthenticateToken } = require('../../middleware/auth.middleware');
 
 /**
  * @openapi
@@ -42,7 +42,7 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
  *       400:
  *         description: Lỗi validation hoặc hết vé
  */
-router.post('/', authenticateToken, orderController.createOrder);
+router.post('/', optionalAuthenticateToken, orderController.createOrder);
 
 /**
  * @openapi

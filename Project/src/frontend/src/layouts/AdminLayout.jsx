@@ -23,16 +23,16 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#050505] text-on-surface font-inter">
+    <div className="flex min-h-screen bg-background text-on-surface font-inter">
       {/* Sidebar */}
-      <aside className="w-[260px] bg-[#121214] border-r border-[#2C2C31] flex flex-col flex-shrink-0 sticky top-0 h-screen">
-        <div className="h-[72px] flex items-center justify-between px-6 border-b border-[#2C2C31]">
+      <aside className="w-[260px] bg-surface border-r border-outline-variant flex flex-col flex-shrink-0 sticky top-0 h-screen">
+        <div className="h-[72px] flex items-center justify-between px-6 border-b border-outline-variant">
           <Link to="/" className="flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors group">
             <ChevronLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
             <Ticket size={20} className="text-primary-container" />
             <span className="font-sora font-extrabold text-lg text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">TicketBox</span>
           </Link>
-          <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-[10px] font-bold uppercase tracking-wider">Admin</span>
+          <span className="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container border-primary text-primary border border-primary/20 text-[10px] font-bold uppercase tracking-wider">Admin</span>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-6 px-4 flex flex-col gap-2">
@@ -55,10 +55,10 @@ export default function AdminLayout() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#2C2C31]">
-          <div className="flex items-center justify-between bg-surface-container-low p-3 rounded-xl border border-[#2C2C31]">
+        <div className="p-4 border-t border-outline-variant">
+          <div className="flex items-center justify-between bg-surface-container-low p-3 rounded-xl border border-outline-variant">
             <div className="flex items-center gap-3 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-sm flex-shrink-0">
+              <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container border-primary text-primary flex items-center justify-center font-bold text-sm flex-shrink-0">
                 {user?.name?.charAt(0)}
               </div>
               <div className="overflow-hidden">
@@ -67,7 +67,7 @@ export default function AdminLayout() {
               </div>
             </div>
             <button 
-              className="p-2 text-outline-variant hover:text-error hover:bg-error-container/20 rounded-lg transition-colors"
+              className="p-2 text-outline-variant hover:text-error hover:bg-error-container text-on-error-container rounded-lg transition-colors"
               onClick={() => { logout(); navigate('/'); }}
               title="Đăng xuất"
             >

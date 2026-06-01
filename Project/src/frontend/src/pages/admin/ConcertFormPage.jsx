@@ -93,8 +93,8 @@ export default function ConcertFormPage() {
 
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Basic Info */}
-        <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl overflow-hidden shadow-lg">
-          <div className="bg-[#1A1A1E] px-6 py-4 border-b border-[#2C2C31] flex items-center gap-2">
+        <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
+          <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center gap-2">
             <Info size={18} className="text-primary" />
             <h4 className="font-sora font-bold text-on-surface text-lg">Thông tin cơ bản</h4>
           </div>
@@ -114,8 +114,8 @@ export default function ConcertFormPage() {
         </div>
 
         {/* Artists */}
-        <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl overflow-hidden shadow-lg">
-          <div className="bg-[#1A1A1E] px-6 py-4 border-b border-[#2C2C31] flex items-center justify-between">
+        <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
+          <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Users size={18} className="text-secondary" />
               <h4 className="font-sora font-bold text-on-surface text-lg">Nghệ sĩ biểu diễn</h4>
@@ -126,11 +126,11 @@ export default function ConcertFormPage() {
           </div>
           <div className="p-6 space-y-4">
             {form.artists.map((a, i) => (
-              <div key={i} className="flex flex-col md:flex-row items-start md:items-end gap-4 p-4 bg-surface-container rounded-xl border border-[#2C2C31]">
+              <div key={i} className="flex flex-col md:flex-row items-start md:items-end gap-4 p-4 bg-surface-container rounded-xl border border-outline-variant">
                 <div className="flex-1 w-full"><Input label="Tên nghệ sĩ" value={a.name} onChange={setArtist(i, 'name')} placeholder="HIEUTHUHAI" /></div>
                 <div className="flex-[2] w-full"><Input label="Giới thiệu (Bio)" value={a.bio} onChange={setArtist(i, 'bio')} placeholder="Ca sĩ, rapper..." /></div>
                 {form.artists.length > 1 && (
-                  <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container/20 text-error hover:bg-error-container/40 transition-colors border border-error/30" onClick={() => removeArtist(i)} title="Xóa nghệ sĩ">
+                  <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container text-on-error-container text-error hover:bg-error-container/40 transition-colors border border-error" onClick={() => removeArtist(i)} title="Xóa nghệ sĩ">
                     <Trash2 size={18} />
                   </button>
                 )}
@@ -140,8 +140,8 @@ export default function ConcertFormPage() {
         </div>
 
         {/* Tickets */}
-        <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl overflow-hidden shadow-lg">
-          <div className="bg-[#1A1A1E] px-6 py-4 border-b border-[#2C2C31] flex items-center justify-between">
+        <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
+          <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center justify-between">
             <div className="flex items-center gap-2">
               <TicketIcon size={18} className="text-tertiary" />
               <h4 className="font-sora font-bold text-on-surface text-lg">Cấu hình vé</h4>
@@ -152,7 +152,7 @@ export default function ConcertFormPage() {
           </div>
           <div className="p-6 space-y-4">
             {form.ticketTypes.map((t, i) => (
-              <div key={i} className="flex flex-wrap md:flex-nowrap items-end gap-4 p-4 bg-surface-container rounded-xl border border-[#2C2C31]">
+              <div key={i} className="flex flex-wrap md:flex-nowrap items-end gap-4 p-4 bg-surface-container rounded-xl border border-outline-variant">
                 <div className="w-full md:w-32">
                   <Input label="Zone" select value={t.type} onChange={setTicket(i, 'type')}
                     options={Object.keys(TICKET_TYPES).map(k => ({ value:k, label:TICKET_TYPES[k].label }))} />
@@ -170,7 +170,7 @@ export default function ConcertFormPage() {
                   <Input label="Max/user" type="number" value={t.maxPerUser} onChange={setTicket(i, 'maxPerUser')} placeholder="2" />
                 </div>
                 {form.ticketTypes.length > 1 && (
-                  <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container/20 text-error hover:bg-error-container/40 transition-colors border border-error/30" onClick={() => removeTicket(i)} title="Xóa vé">
+                  <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container text-on-error-container text-error hover:bg-error-container/40 transition-colors border border-error" onClick={() => removeTicket(i)} title="Xóa vé">
                     <Trash2 size={18} />
                   </button>
                 )}
@@ -179,7 +179,7 @@ export default function ConcertFormPage() {
           </div>
         </div>
 
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-4 pt-4 border-t border-[#2C2C31]">
+        <div className="flex flex-col-reverse sm:flex-row justify-end gap-4 pt-4 border-t border-outline-variant">
           <Button type="button" variant="ghost" onClick={() => navigate('/admin/concerts')} size="lg" className="w-full sm:w-auto">Hủy bỏ</Button>
           <Button type="submit" loading={loading} size="lg" className="shadow-lg w-full sm:w-auto"><Save size={18} className="mr-2" /> Lưu & Xuất bản</Button>
         </div>

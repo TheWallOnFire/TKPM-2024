@@ -53,8 +53,12 @@ const LUA_SCRIPT_RESERVE_TICKET = `
  * BullMQ delay để tự hủy đơn hết hạn.
  */
 exports.createOrder = async (req, res) => {
-  const { concertId, items, idempotencyKey } = req.body;
-  const userId = req.user.id;
+  const { concertId, items, idempotencyKey, guestName, guestEmail, guestPhone } = req.body;
+  const userId = req.user ? req.user.id : null;
+
+  if (!userId && (!guestName || !guestEmail || !guestPhone)) {
+    return res.status(400).json({ error: 'Khách vãng lai cần cung cấp họ tên, email và số điện thoại.' });
+  }
 
   if (!concertId || !items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Thiếu thông tin: concertId và items (mảng [{ticketTypeId, quantity}]).' });
@@ -116,16 +120,19 @@ exports.createOrder = async (req, res) => {
       }
 
       const stockKey = `concert:${concertId}:ticket:${ticketTypeId}:stock`;
-      const userLimitKey = `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
+      const userLimitKey = userId 
+        ? `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`
+        : `guest:${guestEmail}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
 
       // Initialize userLimitKey if not exists to ensure atomic check
       const limitExists = await redis.exists(userLimitKey);
       if (!limitExists) {
+        const whereClause = userId ? { userId } : { guestEmail };
         const existingCount = await OrderItem.sum('quantity', {
           include: [{
             model: Order,
             where: {
-              userId,
+              ...whereClause,
               concertId,
               status: ['PAID', 'PENDING']
             },
@@ -182,6 +189,9 @@ exports.createOrder = async (req, res) => {
     // Create Order
     const order = await Order.create({
       userId,
+      guestName: userId ? null : guestName,
+      guestEmail: userId ? null : guestEmail,
+      guestPhone: userId ? null : guestPhone,
       concertId,
       totalAmount,
       status: 'PENDING',

@@ -35,7 +35,7 @@ export default function OrderListPage() {
     switch(status) {
       case 'COMPLETED': return <span className="bg-success/10 text-success border border-success/20 px-2 py-1 rounded text-xs font-bold">{t('admin.status.completed')}</span>;
       case 'PENDING': return <span className="bg-warning/10 text-warning border border-warning/20 px-2 py-1 rounded text-xs font-bold">{t('admin.status.pending')}</span>;
-      case 'FAILED': return <span className="bg-error/10 text-error border border-error/20 px-2 py-1 rounded text-xs font-bold">{t('admin.status.failed')}</span>;
+      case 'FAILED': return <span className="bg-error-container text-on-error-container text-error border border-error/20 px-2 py-1 rounded text-xs font-bold">{t('admin.status.failed')}</span>;
       default: return <span className="bg-surface-container text-on-surface px-2 py-1 rounded text-xs font-bold">{status}</span>;
     }
   };
@@ -53,7 +53,7 @@ export default function OrderListPage() {
           <select
             value={filterStatus}
             onChange={e => { setFilterStatus(e.target.value); setPage(1); }}
-            className="bg-[#1A1A1E] text-on-surface border border-[#2C2C31] rounded-xl px-4 py-2 focus:outline-none focus:border-secondary transition-colors cursor-pointer text-sm font-semibold"
+            className="bg-surface-container text-on-surface border border-outline-variant rounded-xl px-4 py-2 focus:outline-none focus:border-secondary transition-colors cursor-pointer text-sm font-semibold"
           >
             <option value="">Tất cả trạng thái</option>
             <option value="COMPLETED">Đã thanh toán (COMPLETED)</option>
@@ -64,7 +64,7 @@ export default function OrderListPage() {
         </div>
       </div>
 
-      <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl overflow-hidden shadow-lg">
+      <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
@@ -86,7 +86,7 @@ export default function OrderListPage() {
                 orders.map(o => (
                   <tr key={o.id} className="hover:bg-surface-container/30 transition-colors">
                     <td className="py-4 px-6">
-                      <div className="font-mono text-xs text-on-surface bg-[#1A1A1E] border border-[#2C2C31] px-2 py-1 rounded inline-block">
+                      <div className="font-mono text-xs text-on-surface bg-surface-container border border-outline-variant px-2 py-1 rounded inline-block">
                         {o.id.substring(0, 8)}...
                       </div>
                     </td>
@@ -114,7 +114,7 @@ export default function OrderListPage() {
         </div>
         
         {totalPages > 1 && (
-          <div className="px-6 py-4 border-t border-[#2C2C31] flex justify-center gap-2">
+          <div className="px-6 py-4 border-t border-outline-variant flex justify-center gap-2">
             {Array.from({ length: totalPages }).map((_, i) => (
               <button
                 key={i}

@@ -35,7 +35,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="bg-[#121214]/80 backdrop-blur-[20px] border border-white/10 rounded-[24px] p-8 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
+    <div className="bg-surface/80 backdrop-blur-[20px] border border-outline-variant rounded-[24px] p-8 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
       <div className="text-center mb-8">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-white mb-4 shadow-[0_0_20px_rgba(157,0,255,0.3)]">
           <Ticket size={28} />
@@ -45,7 +45,7 @@ export default function LoginPage() {
       </div>
 
       {error && (
-        <div className="mb-6 p-3 bg-error-container/20 border border-error/50 rounded-lg text-error text-sm text-center">
+        <div className="mb-6 p-3 bg-error-container text-on-error-container border border-error rounded-lg text-error text-sm text-center">
           {error}
         </div>
       )}

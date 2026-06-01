@@ -50,13 +50,13 @@ export default function GuestListPage() {
         <p className="text-on-surface-variant mt-1">Import danh sách khách mời từ file CSV nhãn hàng tài trợ</p>
       </div>
 
-      <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl p-6 shadow-lg">
-        <h4 className="font-sora font-bold text-lg mb-6 border-b border-[#2C2C31] pb-2 text-on-surface">Upload File CSV</h4>
+      <div className="bg-surface border border-outline-variant rounded-2xl p-6 shadow-lg">
+        <h4 className="font-sora font-bold text-lg mb-6 border-b border-outline-variant pb-2 text-on-surface">Upload File CSV</h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-6">
           <div>
             <label className="block text-sm font-bold text-on-surface mb-2 uppercase tracking-wider">Chọn Concert</label>
             <select 
-              className="w-full bg-[#1A1A1E] text-on-surface border border-[#2C2C31] rounded-xl px-4 py-3 focus:outline-none focus:border-primary transition-colors cursor-pointer appearance-none" 
+              className="w-full bg-surface-container text-on-surface border border-outline-variant rounded-xl px-4 py-3 focus:outline-none focus:border-primary transition-colors cursor-pointer appearance-none" 
               value={selectedConcert} 
               onChange={e => setSelectedConcert(e.target.value)}
             >
@@ -68,7 +68,7 @@ export default function GuestListPage() {
             <label className="block text-sm font-bold text-on-surface mb-2 uppercase tracking-wider">Tệp CSV</label>
             <div 
               className={`border-2 border-dashed rounded-xl h-[52px] flex items-center px-4 cursor-pointer transition-colors group
-                ${file ? 'border-primary bg-primary/5 text-primary' : 'border-[#2C2C31] bg-[#1A1A1E] text-on-surface-variant hover:border-outline-variant hover:bg-surface-container'}`} 
+                ${file ? 'border-primary bg-primary/5 text-primary' : 'border-outline-variant bg-surface-container text-on-surface-variant hover:border-outline-variant hover:bg-surface-container'}`} 
               onClick={() => document.getElementById('csv-file').click()}
             >
               <FileText size={20} className="mr-3 group-hover:scale-110 transition-transform" />
@@ -83,7 +83,7 @@ export default function GuestListPage() {
         </Button>
 
         {result && (
-          <div className="mt-6 p-4 rounded-xl bg-surface-container border border-[#2C2C31]">
+          <div className="mt-6 p-4 rounded-xl bg-surface-container border border-outline-variant">
             <h5 className="font-bold text-sm mb-3 text-on-surface uppercase tracking-wider">Kết quả Import</h5>
             <div className="flex gap-6 mb-4">
               <div className="flex items-center gap-2 font-medium bg-success/10 text-success px-3 py-1.5 rounded-lg border border-success/20">
@@ -106,8 +106,8 @@ export default function GuestListPage() {
       </div>
 
       {guests.length > 0 && (
-        <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl overflow-hidden shadow-lg">
-          <div className="bg-[#1A1A1E] px-6 py-4 border-b border-[#2C2C31] flex justify-between items-center">
+        <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
+          <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex justify-between items-center">
             <h4 className="font-sora font-bold text-lg text-on-surface flex items-center gap-2">
               <Users size={20} className="text-primary"/> Danh sách khách mời ({guests.length})
             </h4>
@@ -131,7 +131,7 @@ export default function GuestListPage() {
                     <td className="py-3 px-6 text-sm text-on-surface-variant">{g.email}</td>
                     <td className="py-3 px-6 text-sm text-on-surface-variant">{g.phone}</td>
                     <td className="py-3 px-6 text-sm">
-                      <span className="bg-surface-container-highest px-2 py-1 rounded text-on-surface border border-[#2C2C31]">{g.sponsor}</span>
+                      <span className="bg-surface-container-highest px-2 py-1 rounded text-on-surface border border-outline-variant">{g.sponsor}</span>
                     </td>
                     <td className="py-3 px-6 text-center">
                       <span className={`inline-flex px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest border ${g.status === 'CONFIRMED' ? 'bg-success/10 text-success border-success/20' : 'bg-warning/10 text-warning border-warning/20'}`}>

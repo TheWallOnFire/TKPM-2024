@@ -34,6 +34,30 @@ async function authenticateToken(req, res, next) {
 }
 
 /**
+ * Middleware: Optionally verify JWT token.
+ * Attaches payload to req.user if valid token exists, otherwise proceeds without req.user.
+ */
+async function optionalAuthenticateToken(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (!token) {
+    return next();
+  }
+
+  try {
+    const isBlacklisted = await redis.exists(`blacklist:token:${token}`);
+    if (isBlacklisted) return next();
+
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;
+    next();
+  } catch (err) {
+    next();
+  }
+}
+
+/**
  * Middleware factory: Authorize by roles.
  * Usage: authorize('ADMIN', 'CHECKER')
  */
@@ -51,4 +75,4 @@ function authorize(...roles) {
   };
 }
 
-module.exports = { authenticateToken, authorize };
+module.exports = { authenticateToken, optionalAuthenticateToken, authorize };

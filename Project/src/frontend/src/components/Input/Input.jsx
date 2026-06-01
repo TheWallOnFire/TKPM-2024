@@ -2,7 +2,7 @@ export default function Input({
   label, type = 'text', error, icon: Icon, required, className = '',
   id, textarea, select, options, ...props
 }) {
-  const baseInputClass = `w-full bg-[#1A1A1E] text-on-surface placeholder:text-outline-variant rounded-t-[8px] rounded-b-none border-b-2 border-[#2C2C31] focus:outline-none focus:border-tertiary focus:bg-surface-container-highest transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${error ? 'border-error text-error' : ''} ${Icon ? 'pl-11 pr-4' : 'px-4'}`;
+  const baseInputClass = `w-full bg-surface-container text-on-surface placeholder:text-outline-variant rounded-t-[8px] rounded-b-none border-b-2 border-outline-variant focus:outline-none focus:border-tertiary focus:bg-surface-container-highest transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed ${error ? 'border-error text-error' : ''} ${Icon ? 'pl-11 pr-4' : 'px-4'}`;
   
   const heightClass = textarea ? 'min-h-[120px] py-3' : 'h-12';
 

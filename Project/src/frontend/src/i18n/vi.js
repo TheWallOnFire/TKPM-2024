@@ -1,6 +1,11 @@
 const vi = {
   // Navbar
   'nav.home': 'Trang chủ',
+  'nav.concerts': 'Concert',
+  'nav.artists': 'Nghệ sĩ',
+  'nav.history': 'Lịch sử',
+  'nav.account': 'Tài khoản',
+  'nav.settings': 'Cài đặt',
   'nav.myTickets': 'Vé của tôi',
   'nav.admin': 'Quản trị',
   'nav.profile': 'Hồ sơ cá nhân',
@@ -166,10 +171,21 @@ const vi = {
   'concert.guestList': 'Danh sách khách mời',
 
   // Footer
+  'footer.desc': 'Nền tảng bán vé concert số 1 Việt Nam. Mua vé dễ dàng, thanh toán an toàn, check-in nhanh chóng.',
+  'footer.products': 'Sản phẩm',
+  'footer.home': 'Trang chủ',
+  'footer.activeConcerts': 'Concert đang bán',
+  'footer.myTickets': 'Vé của tôi',
+  'footer.support': 'Hỗ trợ',
+  'footer.helpCenter': 'Trung tâm trợ giúp',
+  'footer.refundPolicy': 'Chính sách hoàn vé',
   'footer.about': 'Về chúng tôi',
   'footer.contact': 'Liên hệ',
   'footer.terms': 'Điều khoản dịch vụ',
   'footer.privacy': 'Chính sách bảo mật',
+  'footer.project': 'Đồ án môn học — Thiết kế phần mềm.',
+  'footer.madeWith': 'Made with',
+  'footer.inVietnam': 'in Vietnam',
   'footer.copyright': '© 2025 TicketBox. Bảo lưu mọi quyền.',
 
   // Common
@@ -177,6 +193,15 @@ const vi = {
   'common.error': 'Đã xảy ra lỗi',
   'common.noData': 'Không có dữ liệu',
   'common.language': 'Ngôn ngữ',
+  'common.preferences': 'Quản lý tùy chọn ứng dụng của bạn',
+  
+  // Settings
+  'settings.languageDesc': 'Chọn ngôn ngữ ưu tiên của bạn',
+  'settings.theme': 'Giao diện',
+  'settings.themeDesc': 'Tùy chỉnh giao diện hiển thị',
+  'settings.light': 'Sáng',
+  'settings.dark': 'Tối',
+  'settings.system': 'Mặc định hệ thống',
 };
 
 export default vi;

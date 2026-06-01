@@ -32,14 +32,14 @@ export default function PaymentResultPage() {
   const isSuccess = data.status === 'success';
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#050505]">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-background">
       {isSuccess && <Confetti />}
-      <div className="relative w-full max-w-md bg-[#121214]/90 backdrop-blur-xl border border-[#2C2C31] rounded-[24px] p-8 md:p-10 text-center shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-md bg-surface/90 backdrop-blur-xl border border-outline-variant rounded-[24px] p-8 md:p-10 text-center shadow-2xl overflow-hidden">
         
         {/* Glow behind card */}
         <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-[200px] h-[200px] rounded-full blur-[80px] pointer-events-none -z-10 opacity-30 ${isSuccess ? 'bg-success' : 'bg-error'}`} />
 
-        <div className={`w-24 h-24 mx-auto rounded-full flex items-center justify-center mb-6 shadow-xl ${isSuccess ? 'bg-success/20 text-success border-4 border-success/30' : 'bg-error/20 text-error border-4 border-error/30'}`}>
+        <div className={`w-24 h-24 mx-auto rounded-full flex items-center justify-center mb-6 shadow-xl ${isSuccess ? 'bg-success/20 text-success border-4 border-success/30' : 'bg-error-container text-on-error-container text-error border-4 border-error'}`}>
           {isSuccess ? <CheckCircle size={56} /> : <XCircle size={56} />}
         </div>
         
@@ -54,7 +54,7 @@ export default function PaymentResultPage() {
         </p>
         
         {isSuccess && data.totalAmount && (
-          <div className="bg-[#1A1A1E] border border-[#2C2C31] rounded-xl p-4 mb-8">
+          <div className="bg-surface-container border border-outline-variant rounded-xl p-4 mb-8">
             <span className="text-xs font-semibold text-outline-variant uppercase tracking-wider block mb-1">Tổng thanh toán</span>
             <span className="font-sora text-2xl font-bold text-primary-fixed-dim">{formatCurrency(data.totalAmount)}</span>
           </div>

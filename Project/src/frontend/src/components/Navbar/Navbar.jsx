@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useCart } from '../../contexts/CartContext';
-import { Ticket, Menu, X, LogOut, User, LayoutDashboard, Globe, ShoppingCart } from 'lucide-react';
+import { Ticket, Menu, X, LogOut, User, LayoutDashboard, Globe, ShoppingCart, Settings } from 'lucide-react';
 
 export default function Navbar() {
   const { isAuthenticated, user, role, logout } = useAuth();
@@ -38,8 +38,8 @@ export default function Navbar() {
   const isActive = (path) => location.pathname === path;
 
   const getRoleBadgeClass = () => {
-    if (role === 'ORGANIZER') return 'bg-tertiary-container/20 text-tertiary';
-    if (role === 'CHECKER') return 'bg-secondary-container/20 text-secondary';
+    if (role === 'ORGANIZER') return 'bg-tertiary-container text-on-tertiary-container text-tertiary';
+    if (role === 'CHECKER') return 'bg-secondary-container text-on-secondary-container text-secondary';
     return 'bg-primary-container/20 text-primary';
   };
 
@@ -50,7 +50,7 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-[#131316]/80 backdrop-blur-[20px] border-b border-[#2C2C31] h-[72px]" id="main-navbar">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-surface/80 backdrop-blur-[20px] border-b border-outline-variant h-[72px]" id="main-navbar">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-[64px] h-full flex items-center justify-between">
         
         {/* Logo */}
@@ -64,22 +64,22 @@ export default function Navbar() {
         {/* Desktop Links */}
         <div className="hidden md:flex items-center gap-8">
           <Link to="/" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/') ? 'text-primary' : 'text-on-surface-variant'}`}>
-            Home
+            {t('nav.home')}
           </Link>
           <Link to="/concerts" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/concerts') ? 'text-primary' : 'text-on-surface-variant'}`}>
-            Concerts
+            {t('nav.concerts')}
           </Link>
           <Link to="/artists" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/artists') ? 'text-primary' : 'text-on-surface-variant'}`}>
-            Artist
+            {t('nav.artists')}
           </Link>
           {isAuthenticated && (
             <Link to="/my-tickets" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/my-tickets') ? 'text-primary' : 'text-on-surface-variant'}`}>
-              History
+              {t('nav.history')}
             </Link>
           )}
           {isAuthenticated && (
             <Link to="/profile" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/profile') ? 'text-primary' : 'text-on-surface-variant'}`}>
-              Account
+              {t('nav.account')}
             </Link>
           )}
         </div>
@@ -89,17 +89,17 @@ export default function Navbar() {
           {/* Language Toggle */}
           <button
             onClick={toggleLocale}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A1A1E] border border-[#2C2C31] hover:bg-surface-container-highest hover:border-outline-variant transition-all text-on-surface-variant hover:text-on-surface"
-            title={t('common.language')}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container border border-outline-variant hover:bg-surface-container-highest transition-colors text-on-surface-variant hover:text-on-surface text-sm font-semibold"
+            title={locale === 'en' ? 'Chuyển sang Tiếng Việt' : 'Switch to English'}
           >
             <Globe size={16} />
-            <span className="text-xs font-bold uppercase tracking-wider">{locale === 'en' ? 'EN' : 'VI'}</span>
+            <span className="uppercase">{locale}</span>
           </button>
 
           {/* Cart Icon */}
           <Link
             to="/cart"
-            className="relative flex items-center justify-center p-2 rounded-lg bg-[#1A1A1E] border border-[#2C2C31] hover:bg-surface-container-highest transition-colors text-on-surface-variant hover:text-on-surface"
+            className="relative flex items-center justify-center p-2 rounded-lg bg-surface-container border border-outline-variant hover:bg-surface-container-highest transition-colors text-on-surface-variant hover:text-on-surface"
           >
             <ShoppingCart size={20} />
             {cartCount > 0 && (
@@ -112,10 +112,10 @@ export default function Navbar() {
           {isAuthenticated ? (
             <div className="relative" ref={dropdownRef}>
               <button
-                className="flex items-center gap-2 sm:gap-3 p-1 pr-3 sm:pr-4 rounded-full bg-[#1A1A1E] border border-[#2C2C31] hover:bg-surface-container-highest transition-colors"
+                className="flex items-center gap-2 sm:gap-3 p-1 pr-3 sm:pr-4 rounded-full bg-surface-container border border-outline-variant hover:bg-surface-container-highest transition-colors"
                 onClick={() => setDropdownOpen(!dropdownOpen)}
               >
-                <div className="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-sm">
+                <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container border-primary text-primary flex items-center justify-center font-bold text-sm">
                   {user.name?.charAt(0)?.toUpperCase()}
                 </div>
                 <span className="hidden sm:block font-inter text-sm font-semibold text-on-surface max-w-[100px] truncate">{user.name}</span>
@@ -125,7 +125,7 @@ export default function Navbar() {
               </button>
 
               {dropdownOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-[#1A1A1E] border border-[#2C2C31] rounded-xl shadow-xl overflow-hidden py-2 animate-in fade-in slide-in-from-top-2">
+                <div className="absolute right-0 mt-2 w-56 bg-surface-container border border-outline-variant rounded-xl shadow-xl overflow-hidden py-2 animate-in fade-in slide-in-from-top-2">
                   <div className="px-4 py-2 opacity-70 flex items-center gap-2">
                     <User size={14} className="text-outline-variant" />
                     <span className="text-xs text-on-surface-variant truncate">{user.email}</span>
@@ -157,8 +157,16 @@ export default function Navbar() {
                     <Ticket size={16} className="text-secondary" />
                     {t('nav.myTickets')}
                   </button>
+
+                  <button
+                    className="w-full px-4 py-2.5 text-sm font-medium text-on-surface flex items-center gap-3 hover:bg-surface-container-highest transition-colors"
+                    onClick={() => { navigate('/settings'); setDropdownOpen(false); }}
+                  >
+                    <Settings size={16} className="text-tertiary" />
+                    {t('nav.settings') || 'Settings'}
+                  </button>
                   
-                  <div className="h-px bg-[#2C2C31] my-2" />
+                  <div className="h-px bg-outline-variant my-2" />
                   
                   <button
                     className="w-full px-4 py-2.5 text-sm font-medium text-error flex items-center gap-3 hover:bg-error-container/10 transition-colors"
@@ -191,7 +199,7 @@ export default function Navbar() {
       </div>
 
       {/* Mobile Menu */}
-      <div className={`md:hidden absolute top-[72px] left-0 w-full bg-[#131316] border-b border-[#2C2C31] transition-all duration-300 origin-top overflow-hidden ${mobileOpen ? 'max-h-[400px] opacity-100' : 'max-h-0 opacity-0'}`}>
+      <div className={`md:hidden absolute top-[72px] left-0 w-full bg-surface border-b border-outline-variant transition-all duration-300 origin-top overflow-hidden ${mobileOpen ? 'max-h-[400px] opacity-100' : 'max-h-0 opacity-0'}`}>
         <div className="flex flex-col p-4 gap-2">
           <Link to="/" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.home')}</Link>
           {isAuthenticated && (
@@ -201,8 +209,8 @@ export default function Navbar() {
             <Link to="/admin" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.admin')}</Link>
           )}
           {!isAuthenticated && (
-            <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-[#2C2C31]">
-              <Link to="/login" className="px-4 py-3 text-sm font-semibold text-center text-on-surface rounded-lg border border-[#2C2C31]">{t('nav.login')}</Link>
+            <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-outline-variant">
+              <Link to="/login" className="px-4 py-3 text-sm font-semibold text-center text-on-surface rounded-lg border border-outline-variant">{t('nav.login')}</Link>
               <Link to="/register" className="px-4 py-3 text-sm font-semibold text-center text-white bg-primary-container rounded-lg">{t('nav.register')}</Link>
             </div>
           )}
