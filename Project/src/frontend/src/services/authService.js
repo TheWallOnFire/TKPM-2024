@@ -69,6 +69,22 @@ const authService = {
     }
     return api.get('/auth/me').then(res => res.user);
   },
+
+  async updateProfile(data) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 500));
+      return { message: 'Cập nhật thành công', user: data };
+    }
+    return api.put('/auth/me', data);
+  },
+
+  async changePassword(data) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 500));
+      return { message: 'Đổi mật khẩu thành công' };
+    }
+    return api.put('/auth/change-password', data);
+  },
 };
 
 export default authService;

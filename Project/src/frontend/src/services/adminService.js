@@ -8,7 +8,7 @@ const adminService = {
       await new Promise(r => setTimeout(r, 600));
       return mockStats;
     }
-    return api.get('/admin/stats');
+    return api.get('/admin/dashboard');
   },
 
   async uploadArtistPdf(concertId, file) {
@@ -42,7 +42,22 @@ const adminService = {
     }
     const formData = new FormData();
     formData.append('csv', file);
-    return api.upload(`/admin/concerts/${concertId}/guest-list`, formData);
+    return api.upload(`/concerts/${concertId}/import-guests`, formData);
+  },
+
+  async uploadGuestListJson(concertId, jsonData) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 1000));
+      return {
+        success: true,
+        successCount: jsonData.length - 1,
+        duplicateCount: 0,
+        errorCount: 1,
+        errors: [`Row 1: Thiếu trường bắt buộc`],
+        batchId: `BATCH-JSON-${Date.now()}`
+      };
+    }
+    return api.post(`/concerts/${concertId}/import-guests-json`, jsonData);
   },
 
   async getGuestList(concertId) {
@@ -80,6 +95,41 @@ const adminService = {
     }
     return api.get(`/admin/concerts/${concertId}/stats`);
   },
+
+  async getUsers(page = 1, limit = 20, role = '') {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 400));
+      return {
+        users: [{ id: '1', email: 'test@ticketbox.vn', fullName: 'Test User', role: 'AUDIENCE', createdAt: new Date().toISOString() }],
+        pagination: { total: 1, page, limit, totalPages: 1 }
+      };
+    }
+    const params = new URLSearchParams({ page, limit });
+    if (role) params.append('role', role);
+    return api.get(`/admin/users?${params.toString()}`);
+  },
+
+  async updateUserRole(userId, role) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 400));
+      return { message: 'Success' };
+    }
+    return api.put(`/admin/users/${userId}/role`, { role });
+  },
+
+  async getOrders(page = 1, limit = 20, status = '', concertId = '') {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 400));
+      return {
+        orders: [],
+        pagination: { total: 0, page, limit, totalPages: 0 }
+      };
+    }
+    const params = new URLSearchParams({ page, limit });
+    if (status) params.append('status', status);
+    if (concertId) params.append('concertId', concertId);
+    return api.get(`/admin/orders?${params.toString()}`);
+  }
 };
 
 export default adminService;

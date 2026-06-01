@@ -75,6 +75,73 @@ exports.importGuests = async (req, res) => {
   }
 };
 
+// POST /api/concerts/:id/import-guests-json
+exports.importGuestsJson = async (req, res) => {
+  const concertId = req.params.id;
+  const guests = req.body;
+
+  if (!Array.isArray(guests)) {
+    return res.status(400).json({ error: 'Payload must be an array of guests.' });
+  }
+
+  try {
+    const concert = await Concert.findByPk(concertId);
+    if (!concert) {
+      return res.status(404).json({ error: `Concert with ID ${concertId} not found` });
+    }
+
+    const batchId = `BATCH-JSON-${Date.now()}`;
+    let successCount = 0;
+    let duplicateCount = 0;
+    const errors = [];
+
+    for (const [index, guest] of guests.entries()) {
+      if (!guest.guestName || !guest.guestEmail) {
+        errors.push(`Row ${index + 1}: Thiếu tên hoặc email`);
+        continue;
+      }
+
+      // Check duplicate by email & concertId
+      const existing = await GuestList.findOne({
+        where: { concertId, guestEmail: guest.guestEmail }
+      });
+
+      if (existing) {
+        duplicateCount++;
+        continue;
+      }
+
+      try {
+        await GuestList.create({
+          concertId,
+          guestName: guest.guestName,
+          guestEmail: guest.guestEmail,
+          guestPhone: guest.guestPhone || null,
+          sponsorName: guest.sponsorName || null,
+          zone: guest.zone || null,
+          status: 'PENDING',
+          batchId
+        });
+        successCount++;
+      } catch (err) {
+        errors.push(`Row ${index + 1}: ${err.message}`);
+      }
+    }
+
+    return res.json({
+      message: 'Import JSON hoàn tất.',
+      batchId,
+      successCount,
+      duplicateCount,
+      errorCount: errors.length,
+      errors
+    });
+  } catch (err) {
+    console.error('[Concert Controller] Error importing guests from JSON:', err);
+    return res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
 /**
  * GET /api/concerts
  * Public — Danh sách concerts đã PUBLISHED, có phân trang, cache Redis 60s

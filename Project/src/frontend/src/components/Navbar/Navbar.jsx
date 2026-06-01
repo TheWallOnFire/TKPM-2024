@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { Ticket, Menu, X, LogOut, User, LayoutDashboard } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { Ticket, Menu, X, LogOut, User, LayoutDashboard, Globe } from 'lucide-react';
 
 export default function Navbar() {
   const { isAuthenticated, user, role, logout } = useAuth();
+  const { t, locale, toggleLocale } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -40,9 +42,9 @@ export default function Navbar() {
   };
 
   const getRoleLabel = () => {
-    if (role === 'ORGANIZER') return 'Admin';
-    if (role === 'CHECKER') return 'Checker';
-    return 'Khán giả';
+    if (role === 'ORGANIZER') return t('profile.role.organizer');
+    if (role === 'CHECKER') return t('profile.role.checker');
+    return t('profile.role.audience');
   };
 
   return (
@@ -60,22 +62,32 @@ export default function Navbar() {
         {/* Desktop Links */}
         <div className="hidden md:flex items-center gap-8">
           <Link to="/" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/') ? 'text-primary' : 'text-on-surface-variant'}`}>
-            Trang chủ
+            {t('nav.home')}
           </Link>
           {isAuthenticated && (
             <Link to="/my-tickets" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/my-tickets') ? 'text-primary' : 'text-on-surface-variant'}`}>
-              Vé của tôi
+              {t('nav.myTickets')}
             </Link>
           )}
           {role === 'ORGANIZER' && (
             <Link to="/admin" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/admin') ? 'text-primary' : 'text-on-surface-variant'}`}>
-              Quản trị
+              {t('nav.admin')}
             </Link>
           )}
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
+          {/* Language Toggle */}
+          <button
+            onClick={toggleLocale}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A1A1E] border border-[#2C2C31] hover:bg-surface-container-highest hover:border-outline-variant transition-all text-on-surface-variant hover:text-on-surface"
+            title={t('common.language')}
+          >
+            <Globe size={16} />
+            <span className="text-xs font-bold uppercase tracking-wider">{locale === 'en' ? 'EN' : 'VI'}</span>
+          </button>
+
           {isAuthenticated ? (
             <div className="relative" ref={dropdownRef}>
               <button
@@ -105,16 +117,24 @@ export default function Navbar() {
                       onClick={() => { navigate('/admin'); setDropdownOpen(false); }}
                     >
                       <LayoutDashboard size={16} className="text-tertiary" />
-                      Dashboard Admin
+                      {t('nav.dashboard')}
                     </button>
                   )}
                   
                   <button
                     className="w-full px-4 py-2.5 text-sm font-medium text-on-surface flex items-center gap-3 hover:bg-surface-container-highest transition-colors"
+                    onClick={() => { navigate('/profile'); setDropdownOpen(false); }}
+                  >
+                    <User size={16} className="text-primary" />
+                    {t('nav.profile')}
+                  </button>
+
+                  <button
+                    className="w-full px-4 py-2.5 text-sm font-medium text-on-surface flex items-center gap-3 hover:bg-surface-container-highest transition-colors"
                     onClick={() => { navigate('/my-tickets'); setDropdownOpen(false); }}
                   >
                     <Ticket size={16} className="text-secondary" />
-                    Vé của tôi
+                    {t('nav.myTickets')}
                   </button>
                   
                   <div className="h-px bg-[#2C2C31] my-2" />
@@ -124,7 +144,7 @@ export default function Navbar() {
                     onClick={handleLogout}
                   >
                     <LogOut size={16} />
-                    Đăng xuất
+                    {t('nav.logout')}
                   </button>
                 </div>
               )}
@@ -132,10 +152,10 @@ export default function Navbar() {
           ) : (
             <div className="hidden sm:flex items-center gap-3">
               <Link to="/login" className="px-4 py-2 text-sm font-semibold text-on-surface hover:text-primary transition-colors">
-                Đăng nhập
+                {t('nav.login')}
               </Link>
               <Link to="/register" className="px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-primary-container to-secondary-container rounded-lg hover:shadow-[0_4px_15px_rgba(157,0,255,0.3)] transition-all">
-                Đăng ký
+                {t('nav.register')}
               </Link>
             </div>
           )}
@@ -152,17 +172,17 @@ export default function Navbar() {
       {/* Mobile Menu */}
       <div className={`md:hidden absolute top-[72px] left-0 w-full bg-[#131316] border-b border-[#2C2C31] transition-all duration-300 origin-top overflow-hidden ${mobileOpen ? 'max-h-[400px] opacity-100' : 'max-h-0 opacity-0'}`}>
         <div className="flex flex-col p-4 gap-2">
-          <Link to="/" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">Trang chủ</Link>
+          <Link to="/" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.home')}</Link>
           {isAuthenticated && (
-            <Link to="/my-tickets" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">Vé của tôi</Link>
+            <Link to="/my-tickets" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.myTickets')}</Link>
           )}
           {role === 'ORGANIZER' && (
-            <Link to="/admin" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">Quản trị</Link>
+            <Link to="/admin" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.admin')}</Link>
           )}
           {!isAuthenticated && (
             <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-[#2C2C31]">
-              <Link to="/login" className="px-4 py-3 text-sm font-semibold text-center text-on-surface rounded-lg border border-[#2C2C31]">Đăng nhập</Link>
-              <Link to="/register" className="px-4 py-3 text-sm font-semibold text-center text-white bg-primary-container rounded-lg">Đăng ký</Link>
+              <Link to="/login" className="px-4 py-3 text-sm font-semibold text-center text-on-surface rounded-lg border border-[#2C2C31]">{t('nav.login')}</Link>
+              <Link to="/register" className="px-4 py-3 text-sm font-semibold text-center text-white bg-primary-container rounded-lg">{t('nav.register')}</Link>
             </div>
           )}
         </div>

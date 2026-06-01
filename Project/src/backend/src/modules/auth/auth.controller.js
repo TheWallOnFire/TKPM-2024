@@ -138,7 +138,7 @@ exports.getMe = async (req, res) => {
  * Protected — Cập nhật thông tin user hiện tại
  */
 exports.updateMe = async (req, res) => {
-  const { fullName, phone } = req.body;
+  const { fullName, phone, address } = req.body;
 
   try {
     const user = await User.findByPk(req.user.id);
@@ -148,6 +148,7 @@ exports.updateMe = async (req, res) => {
 
     if (fullName) user.fullName = fullName.trim();
     if (phone !== undefined) user.phone = phone ? phone.trim() : null;
+    if (address !== undefined) user.address = address ? address.trim() : null;
 
     await user.save();
 

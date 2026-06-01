@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import concertService from '../../services/concertService';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
-import { CardSkeleton } from '../../components/LoadingSpinner/LoadingSpinner';
 import { Search, MapPin, Calendar, Ticket, TrendingUp, Sparkles, ChevronRight } from 'lucide-react';
 
 export default function HomePage() {
@@ -11,6 +11,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('ALL');
+  const { t } = useLanguage();
 
   useEffect(() => {
     loadConcerts();
@@ -39,10 +40,10 @@ export default function HomePage() {
 
   const getStatusBadge = (status) => {
     const map = {
-      ON_SALE: { label: '🔥 Đang bán', cls: 'bg-secondary-container/20 text-secondary' },
-      PUBLISHED: { label: '📅 Sắp mở bán', cls: 'bg-tertiary-container/20 text-tertiary' },
-      SOLD_OUT: { label: 'Sold Out', cls: 'bg-error-container/20 text-error' },
-      COMPLETED: { label: 'Đã diễn ra', cls: 'bg-surface-variant/50 text-on-surface-variant' },
+      ON_SALE: { label: t('home.status.onSale'), cls: 'bg-secondary-container/20 text-secondary' },
+      PUBLISHED: { label: t('home.status.published'), cls: 'bg-tertiary-container/20 text-tertiary' },
+      SOLD_OUT: { label: t('home.status.soldOut'), cls: 'bg-error-container/20 text-error' },
+      COMPLETED: { label: t('home.status.completed'), cls: 'bg-surface-variant/50 text-on-surface-variant' },
     };
     return map[status] || { label: status, cls: 'bg-primary-container/20 text-primary' };
   };
@@ -50,11 +51,6 @@ export default function HomePage() {
   const getMinPrice = (ticketTypes) => {
     if (!ticketTypes?.length) return 0;
     return Math.min(...ticketTypes.map(t => t.price));
-  };
-
-  const getTotalRemaining = (ticketTypes) => {
-    if (!ticketTypes?.length) return 0;
-    return ticketTypes.reduce((sum, t) => sum + t.remainingQuantity, 0);
   };
 
   return (
@@ -70,15 +66,15 @@ export default function HomePage() {
           
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#121214] border border-[#2C2C31] text-primary-fixed-dim text-sm font-semibold uppercase tracking-wider mb-8 shadow-[0_4px_24px_rgba(157,0,255,0.15)] backdrop-blur-md">
             <Sparkles size={16} className="text-secondary" />
-            <span>Nền tảng bán vé #1 Việt Nam</span>
+            <span>{t('home.badge')}</span>
           </div>
           
           <h1 className="font-sora text-4xl sm:text-5xl lg:text-[64px] font-extrabold leading-[1.1] tracking-[-0.02em] mb-6">
-            Khám phá <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-[#dfb7ff] to-secondary drop-shadow-sm">Concert</span> đỉnh cao
+            {t('home.title.1')}<span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-[#dfb7ff] to-secondary drop-shadow-sm">{t('home.title.highlight')}</span>{t('home.title.2')}
           </h1>
           
           <p className="text-on-surface-variant text-lg sm:text-xl max-w-2xl mx-auto mb-10 leading-relaxed">
-            Mua vé dễ dàng, thanh toán an toàn, check-in nhanh chóng cho những đêm nhạc không thể quên.
+            {t('home.subtitle')}
           </p>
 
           {/* Search Box */}
@@ -88,7 +84,7 @@ export default function HomePage() {
             </div>
             <input
               type="text" 
-              placeholder="Tìm concert, nghệ sĩ, địa điểm..."
+              placeholder={t('home.search')}
               value={search} 
               onChange={e => setSearch(e.target.value)}
               className="w-full h-14 pl-12 pr-4 bg-[#1A1A1E] text-on-surface placeholder:text-outline-variant rounded-xl border-b-2 border-transparent focus:outline-none focus:border-tertiary focus:bg-surface-container-highest transition-all duration-300 shadow-lg text-lg"
@@ -96,9 +92,9 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-wrap justify-center gap-6 sm:gap-10 text-on-surface-variant font-medium">
-            <div className="flex items-center gap-2 bg-surface-container-low px-4 py-2 rounded-lg border border-[#2C2C31] backdrop-blur-sm"><TrendingUp size={18} className="text-primary"/><span>80K+ người dùng</span></div>
-            <div className="flex items-center gap-2 bg-surface-container-low px-4 py-2 rounded-lg border border-[#2C2C31] backdrop-blur-sm"><Ticket size={18} className="text-secondary"/><span>50K+ vé đã bán</span></div>
-            <div className="flex items-center gap-2 bg-surface-container-low px-4 py-2 rounded-lg border border-[#2C2C31] backdrop-blur-sm"><MapPin size={18} className="text-tertiary"/><span>20+ thành phố</span></div>
+            <div className="flex items-center gap-2 bg-surface-container-low px-4 py-2 rounded-lg border border-[#2C2C31] backdrop-blur-sm"><TrendingUp size={18} className="text-primary"/><span>{t('home.stat.users')}</span></div>
+            <div className="flex items-center gap-2 bg-surface-container-low px-4 py-2 rounded-lg border border-[#2C2C31] backdrop-blur-sm"><Ticket size={18} className="text-secondary"/><span>{t('home.stat.tickets')}</span></div>
+            <div className="flex items-center gap-2 bg-surface-container-low px-4 py-2 rounded-lg border border-[#2C2C31] backdrop-blur-sm"><MapPin size={18} className="text-tertiary"/><span>{t('home.stat.cities')}</span></div>
           </div>
         </div>
       </section>
@@ -110,14 +106,14 @@ export default function HomePage() {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
             <div className="flex items-center gap-3">
               <div className="w-1.5 h-8 bg-gradient-to-b from-primary to-secondary rounded-full"></div>
-              <h2 className="font-sora text-3xl md:text-[40px] font-bold leading-[1.2]">Concert sắp diễn ra</h2>
+              <h2 className="font-sora text-3xl md:text-[40px] font-bold leading-[1.2]">{t('home.section.upcoming')}</h2>
             </div>
             
             <div className="flex gap-2 overflow-x-auto pb-2 w-full md:w-auto hide-scrollbar">
               {[
-                { key: 'ALL', label: 'Tất cả' },
-                { key: 'ON_SALE', label: 'Đang bán' },
-                { key: 'PUBLISHED', label: 'Sắp mở bán' },
+                { key: 'ALL', label: t('home.filter.all') },
+                { key: 'ON_SALE', label: t('home.filter.onSale') },
+                { key: 'PUBLISHED', label: t('home.filter.upcoming') },
               ].map(f => (
                 <button 
                   key={f.key}
@@ -150,11 +146,11 @@ export default function HomePage() {
             ) : filtered.length === 0 ? (
               <div className="col-span-full py-20 flex flex-col items-center justify-center text-on-surface-variant bg-[#121214] border border-[#2C2C31] rounded-[16px] border-dashed">
                 <Ticket size={64} className="mb-4 text-outline-variant opacity-50" />
-                <h3 className="font-sora text-xl font-semibold mb-2 text-on-surface">Không tìm thấy concert</h3>
-                <p>Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm</p>
+                <h3 className="font-sora text-xl font-semibold mb-2 text-on-surface">{t('home.empty.title')}</h3>
+                <p>{t('home.empty.subtitle')}</p>
               </div>
             ) : (
-              filtered.map((concert, i) => {
+              filtered.map((concert) => {
                 const badge = getStatusBadge(concert.status);
                 return (
                   <Link 
@@ -165,7 +161,6 @@ export default function HomePage() {
                     <div className="relative aspect-[4/3] bg-surface-container-high flex items-center justify-center overflow-hidden">
                       <div className="absolute inset-0 bg-gradient-to-t from-[#121214] to-transparent opacity-80 z-10" />
                       
-                      {/* Image Placeholder */}
                       {concert.coverImage || concert.bannerUrl ? (
                          <img src={concert.coverImage || concert.bannerUrl} alt={concert.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0" />
                       ) : (
@@ -200,7 +195,7 @@ export default function HomePage() {
                       
                       <div className="mt-auto pt-4 border-t border-[#2C2C31] flex justify-between items-end">
                         <div>
-                          <p className="text-xs text-outline-variant mb-1 font-medium uppercase tracking-wider">Giá từ</p>
+                          <p className="text-xs text-outline-variant mb-1 font-medium uppercase tracking-wider">{t('home.price.from')}</p>
                           <p className="font-sora font-bold text-lg text-primary-fixed-dim">
                             {formatCurrency(getMinPrice(concert.ticketTypes))}
                           </p>

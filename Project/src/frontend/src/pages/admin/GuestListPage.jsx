@@ -26,11 +26,21 @@ export default function GuestListPage() {
     if (!file || !selectedConcert) return;
     setUploading(true);
     try {
-      const r = await adminService.uploadGuestListCsv(selectedConcert, file);
+      let r;
+      if (file.name.endsWith('.json')) {
+        const text = await file.text();
+        const json = JSON.parse(text);
+        r = await adminService.uploadGuestListJson(selectedConcert, json);
+      } else {
+        r = await adminService.uploadGuestListCsv(selectedConcert, file);
+      }
       setResult(r);
       setFile(null);
       if (selectedConcert) adminService.getGuestList(selectedConcert).then(setGuests);
-    } catch (err) { console.error(err); } finally { setUploading(false); }
+    } catch (err) { 
+      console.error(err);
+      setResult({ errors: [{ row: 'System', message: err.message || 'Lỗi khi parse file JSON' }] });
+    } finally { setUploading(false); }
   };
 
   return (
@@ -62,8 +72,8 @@ export default function GuestListPage() {
               onClick={() => document.getElementById('csv-file').click()}
             >
               <FileText size={20} className="mr-3 group-hover:scale-110 transition-transform" />
-              <span className="truncate font-medium flex-1">{file ? file.name : 'Nhấn để chọn file (.csv)'}</span>
-              <input id="csv-file" type="file" accept=".csv" className="hidden" onChange={e => setFile(e.target.files[0])} />
+              <span className="truncate font-medium flex-1">{file ? file.name : 'Nhấn để chọn file (.csv, .json)'}</span>
+              <input id="csv-file" type="file" accept=".csv,.json" className="hidden" onChange={e => setFile(e.target.files[0])} />
             </div>
           </div>
         </div>

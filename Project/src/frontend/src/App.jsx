@@ -1,5 +1,6 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
+import { LanguageProvider } from './contexts/LanguageContext';
 import { Toaster } from 'react-hot-toast';
 
 import MainLayout from './layouts/MainLayout';
@@ -13,6 +14,7 @@ import ConcertDetailPage from './pages/public/ConcertDetailPage';
 import CheckoutPage from './pages/public/CheckoutPage';
 import PaymentResultPage from './pages/public/PaymentResultPage';
 import MyTicketsPage from './pages/public/MyTicketsPage';
+import ProfilePage from './pages/public/ProfilePage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import DashboardPage from './pages/admin/DashboardPage';
@@ -20,6 +22,8 @@ import ConcertListPage from './pages/admin/ConcertListPage';
 import ConcertFormPage from './pages/admin/ConcertFormPage';
 import GuestListPage from './pages/admin/GuestListPage';
 import ArtistBioPage from './pages/admin/ArtistBioPage';
+import UserListPage from './pages/admin/UserListPage';
+import OrderListPage from './pages/admin/OrderListPage';
 import CheckinPage from './pages/checker/CheckinPage';
 import ForbiddenPage from './pages/ForbiddenPage';
 
@@ -65,6 +69,10 @@ const router = createBrowserRouter([
         element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
       },
       {
+        path: 'profile',
+        element: <AudienceGuard><ProfilePage /></AudienceGuard>,
+      },
+      {
         path: 'checkin',
         element: <CheckerGuard><CheckinPage /></CheckerGuard>,
       },
@@ -90,25 +98,29 @@ const router = createBrowserRouter([
       { path: 'concerts/:id/edit', element: <ConcertFormPage /> },
       { path: 'guests', element: <GuestListPage /> },
       { path: 'artist-bio', element: <ArtistBioPage /> },
+      { path: 'users', element: <UserListPage /> },
+      { path: 'orders', element: <OrderListPage /> },
     ],
   },
 ]);
 
 export default function App() {
   return (
-    <AuthProvider>
-      <RouterProvider router={router} />
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          style: {
-            background: '#1A1A1E',
-            color: '#e2e2e5',
-            border: '1px solid rgba(157, 0, 255, 0.2)',
-            borderRadius: '12px',
-          },
-        }}
-      />
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <RouterProvider router={router} />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            style: {
+              background: '#1A1A1E',
+              color: '#e2e2e5',
+              border: '1px solid rgba(157, 0, 255, 0.2)',
+              borderRadius: '12px',
+            },
+          }}
+        />
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

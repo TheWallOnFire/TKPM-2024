@@ -26,6 +26,9 @@ const User = sequelize.define('User', {
   phone: {
     type: DataTypes.STRING(50)
   },
+  address: {
+    type: DataTypes.TEXT
+  },
   role: {
     type: DataTypes.STRING(50),
     defaultValue: 'AUDIENCE'

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { TrendingUp, Ticket, Music, Calendar, ArrowUpRight, ArrowDownRight, DollarSign } from 'lucide-react';
@@ -9,6 +10,7 @@ import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Toolti
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 export default function DashboardPage() {
+  const { t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -16,8 +18,8 @@ export default function DashboardPage() {
     adminService.getStats().then(setStats).catch(console.error).finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="min-h-[50vh] flex items-center justify-center"><LoadingSpinner text="Đang tải dashboard..." /></div>;
-  if (!stats) return <div className="text-center text-error p-8">Không thể tải dữ liệu</div>;
+  if (loading) return <div className="min-h-[50vh] flex items-center justify-center"><LoadingSpinner text={t('common.loading')} /></div>;
+  if (!stats) return <div className="text-center text-error p-8">{t('common.noData')}</div>;
 
   const chartData = {
     labels: stats.revenueByMonth.map(r => r.month),
@@ -71,9 +73,9 @@ export default function DashboardPage() {
   ];
 
   const statusMap = { 
-    COMPLETED: { label: 'Hoàn thành', class: 'bg-success/10 text-success border border-success/20' }, 
-    PENDING: { label: 'Chờ xử lý', class: 'bg-warning/10 text-warning border border-warning/20' }, 
-    FAILED: { label: 'Thất bại', class: 'bg-error/10 text-error border border-error/20' } 
+    COMPLETED: { label: t('admin.status.completed'), class: 'bg-success/10 text-success border border-success/20' }, 
+    PENDING: { label: t('admin.status.pending'), class: 'bg-warning/10 text-warning border border-warning/20' }, 
+    FAILED: { label: t('admin.status.failed'), class: 'bg-error/10 text-error border border-error/20' } 
   };
 
   return (

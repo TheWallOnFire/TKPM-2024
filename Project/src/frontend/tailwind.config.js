@@ -55,8 +55,9 @@ export default {
         'on-background': '#e4e1e6',
       },
       fontFamily: {
-        sora: ['Sora', 'sans-serif'],
-        inter: ['Inter', 'sans-serif'],
+        sans: ['"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+        sora: ['"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+        inter: ['"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         sm: '0.25rem',

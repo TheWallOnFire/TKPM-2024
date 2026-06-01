@@ -1,18 +1,22 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { LayoutDashboard, Music, Users, FileText, LogOut, Ticket, ChevronLeft } from 'lucide-react';
-
-const navItems = [
-  { path: '/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true },
-  { path: '/admin/concerts', icon: Music, label: 'Concerts' },
-  { path: '/admin/guests', icon: Users, label: 'Guest List' },
-  { path: '/admin/artist-bio', icon: FileText, label: 'Artist Bio' },
-];
+import { useLanguage } from '../contexts/LanguageContext';
+import { LayoutDashboard, Music, Users, FileText, LogOut, Ticket, ChevronLeft, ShoppingBag } from 'lucide-react';
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const navItems = [
+    { path: '/admin', icon: LayoutDashboard, label: t('admin.dashboard'), exact: true },
+    { path: '/admin/concerts', icon: Music, label: t('admin.concerts') },
+    { path: '/admin/guests', icon: Users, label: t('admin.guests') },
+    { path: '/admin/artist-bio', icon: FileText, label: t('admin.artistBio') },
+    { path: '/admin/users', icon: Users, label: t('admin.users') },
+    { path: '/admin/orders', icon: ShoppingBag, label: t('admin.orders') },
+  ];
 
   const isActive = (item) => {
     if (item.exact) return location.pathname === item.path;

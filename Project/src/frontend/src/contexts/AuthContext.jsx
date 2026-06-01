@@ -60,6 +60,10 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const updateUser = useCallback((updatedFields) => {
+    setUser(prev => prev ? { ...prev, ...updatedFields } : prev);
+  }, []);
+
   const value = {
     user,
     token,
@@ -69,6 +73,7 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
+    updateUser,
   };
 
   return (
