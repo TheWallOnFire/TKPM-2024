@@ -11,7 +11,9 @@ export default function ProfilePage() {
   const { t } = useLanguage();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ fullName: '', phone: '', address: '' });
+  const [form, setForm] = useState({ 
+    fullName: '', phone: '', address: '', avatar: '', bio: '', facebookLink: '', xLink: '' 
+  });
 
   // Password change state
   const [showPasswordForm, setShowPasswordForm] = useState(false);
@@ -35,13 +37,17 @@ export default function ProfilePage() {
       fullName: user.fullName || user.name || '',
       phone: user.phone || '',
       address: user.address || '',
+      avatar: user.avatar || '',
+      bio: user.bio || '',
+      facebookLink: user.facebookLink || '',
+      xLink: user.xLink || ''
     });
     setEditing(true);
   };
 
   const cancelEditing = () => {
     setEditing(false);
-    setForm({ fullName: '', phone: '', address: '' });
+    setForm({ fullName: '', phone: '', address: '', avatar: '', bio: '', facebookLink: '', xLink: '' });
   };
 
   const handleSave = async () => {
@@ -53,6 +59,10 @@ export default function ProfilePage() {
         fullName: form.fullName,
         phone: form.phone,
         address: form.address,
+        avatar: form.avatar,
+        bio: form.bio,
+        facebookLink: form.facebookLink,
+        xLink: form.xLink
       });
       setEditing(false);
       toast.success(t('profile.success'));
@@ -116,11 +126,15 @@ export default function ProfilePage() {
           <div className="lg:col-span-1">
             <div className="bg-[#121214] border border-[#2C2C31] rounded-3xl p-8 flex flex-col items-center text-center shadow-xl">
               <div className="w-32 h-32 rounded-full bg-gradient-to-br from-primary-container to-secondary-container p-1 mb-6 shadow-[0_0_20px_rgba(157,0,255,0.3)]">
-                <div className="w-full h-full bg-[#1A1A1E] rounded-full flex items-center justify-center border-2 border-[#121214]">
-                  <span className="font-sora text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">
-                    {displayName.charAt(0)?.toUpperCase() || user.email?.charAt(0)?.toUpperCase()}
-                  </span>
-                </div>
+                {user.avatar ? (
+                  <img src={user.avatar} alt="Avatar" className="w-full h-full rounded-full object-cover" />
+                ) : (
+                  <div className="w-full h-full bg-[#1A1A1E] rounded-full flex items-center justify-center border-2 border-[#121214]">
+                    <span className="font-sora text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">
+                      {displayName.charAt(0)?.toUpperCase() || user.email?.charAt(0)?.toUpperCase()}
+                    </span>
+                  </div>
+                )}
               </div>
               <h3 className="font-sora text-2xl font-bold text-on-surface mb-2">{displayName}</h3>
               <div className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest border mb-6 ${getRoleBadgeClass()}`}>
@@ -234,6 +248,86 @@ export default function ProfilePage() {
                       {user.address || t('profile.noAddress')}
                     </div>
                   )}
+                </div>
+
+                {/* Avatar URL (Edit Only) */}
+                {editing && (
+                  <div>
+                    <label className="text-xs font-bold text-outline-variant uppercase tracking-widest flex items-center gap-2 mb-2">
+                      <User size={14} /> {t('profile.avatar')}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.avatar}
+                      onChange={e => setForm({ ...form, avatar: e.target.value })}
+                      placeholder="https://example.com/avatar.jpg"
+                      className="w-full bg-[#050505] border border-primary/40 rounded-xl px-4 py-3 text-on-surface font-medium focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all placeholder:text-outline-variant"
+                    />
+                  </div>
+                )}
+
+                {/* Bio */}
+                <div>
+                  <label className="text-xs font-bold text-outline-variant uppercase tracking-widest flex items-center gap-2 mb-2">
+                    <User size={14} /> {t('profile.bio')}
+                  </label>
+                  {editing ? (
+                    <textarea
+                      value={form.bio}
+                      onChange={e => setForm({ ...form, bio: e.target.value })}
+                      placeholder={t('profile.bioPlaceholder')}
+                      rows="3"
+                      className="w-full bg-[#050505] border border-primary/40 rounded-xl px-4 py-3 text-on-surface font-medium focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all placeholder:text-outline-variant"
+                    />
+                  ) : (
+                    <div className="w-full bg-[#050505] border border-[#2C2C31] rounded-xl px-4 py-3 text-on-surface font-medium whitespace-pre-wrap">
+                      {user.bio || t('profile.noBio')}
+                    </div>
+                  )}
+                </div>
+
+                {/* Social Links */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div>
+                    <label className="text-xs font-bold text-outline-variant uppercase tracking-widest flex items-center gap-2 mb-2">
+                      {t('profile.facebookLink')}
+                    </label>
+                    {editing ? (
+                      <input
+                        type="text"
+                        value={form.facebookLink}
+                        onChange={e => setForm({ ...form, facebookLink: e.target.value })}
+                        placeholder="https://facebook.com/..."
+                        className="w-full bg-[#050505] border border-primary/40 rounded-xl px-4 py-3 text-on-surface font-medium focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all placeholder:text-outline-variant"
+                      />
+                    ) : (
+                      <div className="w-full bg-[#050505] border border-[#2C2C31] rounded-xl px-4 py-3 text-on-surface font-medium truncate">
+                        {user.facebookLink ? (
+                          <a href={user.facebookLink} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{user.facebookLink}</a>
+                        ) : t('profile.notUpdated')}
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-outline-variant uppercase tracking-widest flex items-center gap-2 mb-2">
+                      {t('profile.xLink')}
+                    </label>
+                    {editing ? (
+                      <input
+                        type="text"
+                        value={form.xLink}
+                        onChange={e => setForm({ ...form, xLink: e.target.value })}
+                        placeholder="https://x.com/..."
+                        className="w-full bg-[#050505] border border-primary/40 rounded-xl px-4 py-3 text-on-surface font-medium focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all placeholder:text-outline-variant"
+                      />
+                    ) : (
+                      <div className="w-full bg-[#050505] border border-[#2C2C31] rounded-xl px-4 py-3 text-on-surface font-medium truncate">
+                        {user.xLink ? (
+                          <a href={user.xLink} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{user.xLink}</a>
+                        ) : t('profile.notUpdated')}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

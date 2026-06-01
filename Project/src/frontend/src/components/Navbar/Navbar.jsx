@@ -2,11 +2,13 @@ import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { Ticket, Menu, X, LogOut, User, LayoutDashboard, Globe } from 'lucide-react';
+import { useCart } from '../../contexts/CartContext';
+import { Ticket, Menu, X, LogOut, User, LayoutDashboard, Globe, ShoppingCart } from 'lucide-react';
 
 export default function Navbar() {
   const { isAuthenticated, user, role, logout } = useAuth();
   const { t, locale, toggleLocale } = useLanguage();
+  const { cartCount } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -62,16 +64,22 @@ export default function Navbar() {
         {/* Desktop Links */}
         <div className="hidden md:flex items-center gap-8">
           <Link to="/" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/') ? 'text-primary' : 'text-on-surface-variant'}`}>
-            {t('nav.home')}
+            Home
+          </Link>
+          <Link to="/concerts" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/concerts') ? 'text-primary' : 'text-on-surface-variant'}`}>
+            Concerts
+          </Link>
+          <Link to="/artists" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/artists') ? 'text-primary' : 'text-on-surface-variant'}`}>
+            Artist
           </Link>
           {isAuthenticated && (
             <Link to="/my-tickets" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/my-tickets') ? 'text-primary' : 'text-on-surface-variant'}`}>
-              {t('nav.myTickets')}
+              History
             </Link>
           )}
-          {role === 'ORGANIZER' && (
-            <Link to="/admin" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/admin') ? 'text-primary' : 'text-on-surface-variant'}`}>
-              {t('nav.admin')}
+          {isAuthenticated && (
+            <Link to="/profile" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/profile') ? 'text-primary' : 'text-on-surface-variant'}`}>
+              Account
             </Link>
           )}
         </div>
@@ -87,6 +95,19 @@ export default function Navbar() {
             <Globe size={16} />
             <span className="text-xs font-bold uppercase tracking-wider">{locale === 'en' ? 'EN' : 'VI'}</span>
           </button>
+
+          {/* Cart Icon */}
+          <Link
+            to="/cart"
+            className="relative flex items-center justify-center p-2 rounded-lg bg-[#1A1A1E] border border-[#2C2C31] hover:bg-surface-container-highest transition-colors text-on-surface-variant hover:text-on-surface"
+          >
+            <ShoppingCart size={20} />
+            {cartCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-error text-[10px] font-bold text-white">
+                {cartCount}
+              </span>
+            )}
+          </Link>
 
           {isAuthenticated ? (
             <div className="relative" ref={dropdownRef}>

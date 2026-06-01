@@ -11,20 +11,6 @@ const adminService = {
     return api.get('/admin/dashboard');
   },
 
-  async uploadArtistPdf(concertId, file) {
-    if (USE_MOCK) {
-      await new Promise(r => setTimeout(r, 2000));
-      // Simulate AI processing
-      return {
-        success: true,
-        generatedBio: `Đây là bản giới thiệu nghệ sĩ được tạo tự động bởi AI từ file "${file.name}". Nội dung đã được tối ưu hóa để hiển thị trên trang chi tiết concert, bao gồm thông tin về sự nghiệp, các giải thưởng nổi bật và phong cách âm nhạc đặc trưng của nghệ sĩ.`,
-      };
-    }
-    const formData = new FormData();
-    formData.append('pdf', file);
-    return api.upload(`/admin/concerts/${concertId}/artist-bio`, formData);
-  },
-
   async uploadGuestListCsv(concertId, file) {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 1500));

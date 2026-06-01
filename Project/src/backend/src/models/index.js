@@ -33,6 +33,20 @@ const User = sequelize.define('User', {
     type: DataTypes.STRING(50),
     defaultValue: 'AUDIENCE'
   },
+  avatar: {
+    type: DataTypes.STRING(255)
+  },
+  facebookLink: {
+    type: DataTypes.STRING(255),
+    field: 'facebook_link'
+  },
+  xLink: {
+    type: DataTypes.STRING(255),
+    field: 'x_link'
+  },
+  bio: {
+    type: DataTypes.TEXT
+  },
   createdAt: {
     type: DataTypes.DATE,
     defaultValue: DataTypes.NOW,

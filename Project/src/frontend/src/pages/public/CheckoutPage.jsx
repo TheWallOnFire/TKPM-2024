@@ -31,9 +31,6 @@ export default function CheckoutPage() {
   const mins = Math.floor(timeLeft / 60);
   const secs = timeLeft % 60;
 
-  const [showMomo, setShowMomo] = useState(false);
-  const [createdOrder, setCreatedOrder] = useState(null);
-
   const handlePayment = async () => {
     setLoading(true);
     try {
@@ -44,32 +41,12 @@ export default function CheckoutPage() {
         paymentMethod,
       });
 
-      if (paymentMethod === 'MOMO') {
-        setCreatedOrder(result.order);
-        setShowMomo(true);
-        setLoading(false);
-        return;
-      }
-
       await orderService.confirmPayment(result.order.id);
       navigate('/payment-result', { state: { status: 'success', orderId: result.order.id, ...order } });
     } catch (err) {
       navigate('/payment-result', { state: { status: 'failed', message: err.message, ...order } });
     } finally {
-      if (paymentMethod !== 'MOMO') setLoading(false);
-    }
-  };
-
-  const confirmMomoPayment = async () => {
-    setLoading(true);
-    try {
-      await orderService.confirmPayment(createdOrder.id);
-      navigate('/payment-result', { state: { status: 'success', orderId: createdOrder.id, ...order } });
-    } catch (err) {
-      navigate('/payment-result', { state: { status: 'failed', message: err.message, ...order } });
-    } finally {
       setLoading(false);
-      setShowMomo(false);
     }
   };
 
@@ -133,7 +110,6 @@ export default function CheckoutPage() {
               <div className="flex flex-col gap-4 mb-8 flex-1">
                 {[
                   { key: 'VNPAY', label: 'VNPAY', desc: 'Thẻ ATM nội địa / Visa / Master', icon: '💳', color: 'bg-primary/10 border-primary/30 text-primary' },
-                  { key: 'MOMO', label: 'Ví MoMo', desc: 'Thanh toán qua ứng dụng MoMo', icon: '📱', color: 'bg-[#a50064]/20 border-[#a50064]/50 text-[#ffade1]' },
                 ].map(m => (
                   <button key={m.key}
                     className={`flex items-center p-4 rounded-xl border-2 text-left transition-all duration-300
@@ -168,48 +144,6 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      {showMomo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-300 px-4">
-          <div className="bg-white rounded-3xl p-8 max-w-sm w-full text-center relative overflow-hidden shadow-[0_20px_60px_rgba(165,0,100,0.4)] animate-in zoom-in-95 duration-300">
-            <div className="absolute top-0 left-0 right-0 h-2 bg-[#a50064]" />
-            <div className="w-16 h-16 bg-[#a50064] rounded-2xl mx-auto flex items-center justify-center mb-6 shadow-lg">
-              <span className="text-white font-sora font-bold text-xl">MoMo</span>
-            </div>
-            
-            <h3 className="text-[#a50064] font-sora font-bold text-xl mb-1">Thanh toán vé Concert</h3>
-            <p className="text-gray-500 text-sm mb-6">Quét mã QR bằng ứng dụng MoMo</p>
-            
-            <div className="bg-gray-100 p-4 rounded-2xl mb-6 inline-block mx-auto border-2 border-dashed border-gray-300">
-              {/* Fake QR Code */}
-              <div className="w-48 h-48 bg-white border border-gray-200 rounded-xl flex items-center justify-center">
-                <div className="w-40 h-40 bg-[url('https://upload.wikimedia.org/wikipedia/commons/d/d0/QR_code_for_mobile_English_Wikipedia.svg')] bg-contain bg-no-repeat bg-center opacity-80" />
-              </div>
-            </div>
-            
-            <div className="flex justify-between items-center bg-gray-50 p-4 rounded-xl mb-6">
-              <span className="text-gray-600 text-sm font-medium">Tổng tiền:</span>
-              <span className="text-[#a50064] font-sora font-bold text-xl">{formatCurrency(order.totalAmount)}</span>
-            </div>
-            
-            <div className="flex gap-3">
-              <button 
-                className="flex-1 py-3 px-4 bg-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-300 transition-colors"
-                onClick={() => { setShowMomo(false); setCreatedOrder(null); }}
-                disabled={loading}
-              >
-                Hủy
-              </button>
-              <button 
-                className="flex-1 py-3 px-4 bg-[#a50064] text-white font-bold rounded-xl hover:bg-[#80004d] transition-colors shadow-lg"
-                onClick={confirmMomoPayment}
-                disabled={loading}
-              >
-                {loading ? 'Đang xử lý...' : 'Mô phỏng Quét'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

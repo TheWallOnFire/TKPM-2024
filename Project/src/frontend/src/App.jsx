@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { LanguageProvider } from './contexts/LanguageContext';
+import { CartProvider } from './contexts/CartContext';
 import { Toaster } from 'react-hot-toast';
 
 import MainLayout from './layouts/MainLayout';
@@ -21,7 +22,6 @@ import DashboardPage from './pages/admin/DashboardPage';
 import ConcertListPage from './pages/admin/ConcertListPage';
 import ConcertFormPage from './pages/admin/ConcertFormPage';
 import GuestListPage from './pages/admin/GuestListPage';
-import ArtistBioPage from './pages/admin/ArtistBioPage';
 import UserListPage from './pages/admin/UserListPage';
 import OrderListPage from './pages/admin/OrderListPage';
 import CheckinPage from './pages/checker/CheckinPage';
@@ -97,7 +97,6 @@ const router = createBrowserRouter([
       { path: 'concerts/new', element: <ConcertFormPage /> },
       { path: 'concerts/:id/edit', element: <ConcertFormPage /> },
       { path: 'guests', element: <GuestListPage /> },
-      { path: 'artist-bio', element: <ArtistBioPage /> },
       { path: 'users', element: <UserListPage /> },
       { path: 'orders', element: <OrderListPage /> },
     ],
@@ -108,8 +107,10 @@ export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
-        <RouterProvider router={router} />
-        <Toaster
+        <CartProvider>
+          <RouterProvider router={router} />
+          <Toaster
+
           position="top-right"
           toastOptions={{
             style: {
@@ -120,6 +121,7 @@ export default function App() {
             },
           }}
         />
+        </CartProvider>
       </AuthProvider>
     </LanguageProvider>
   );
