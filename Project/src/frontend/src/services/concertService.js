@@ -34,7 +34,7 @@ const concertService = {
       if (!concert) throw new Error('Concert không tồn tại');
       return concert;
     }
-    return api.get(`/concerts/${id}`);
+    return api.get(`/concerts/${id}`).then(res => res.concert);
   },
 
   async create(data) {

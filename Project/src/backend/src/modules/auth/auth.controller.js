@@ -6,6 +6,11 @@ const { redis } = require('../../config/redis');
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_ticketbox_2024';
 const JWT_EXPIRES_IN = '7d';
 
+const isValidPassword = (pwd) => {
+  const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+  return regex.test(pwd);
+};
+
 /**
  * POST /api/auth/register
  * Public — Đăng ký tài khoản khán giả
@@ -17,8 +22,8 @@ exports.register = async (req, res) => {
     return res.status(400).json({ error: 'Thiếu thông tin bắt buộc: email, password, fullName.' });
   }
 
-  if (password.length < 6) {
-    return res.status(400).json({ error: 'Mật khẩu phải có ít nhất 6 ký tự.' });
+  if (!isValidPassword(password)) {
+    return res.status(400).json({ error: 'Mật khẩu phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.' });
   }
 
   try {
@@ -173,8 +178,8 @@ exports.changePassword = async (req, res) => {
     return res.status(400).json({ error: 'Thiếu currentPassword hoặc newPassword.' });
   }
 
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+  if (!isValidPassword(newPassword)) {
+    return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.' });
   }
 
   try {
@@ -276,8 +281,8 @@ exports.resetPassword = async (req, res) => {
     return res.status(400).json({ error: 'Thiếu token hoặc newPassword.' });
   }
 
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+  if (!isValidPassword(newPassword)) {
+    return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.' });
   }
 
   try {

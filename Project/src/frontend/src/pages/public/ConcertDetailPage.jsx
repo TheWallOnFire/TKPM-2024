@@ -85,7 +85,7 @@ export default function ConcertDetailPage() {
     if (!isAuthenticated) { navigate('/login', { state: { from: { pathname: `/concerts/${id}` } } }); return; }
     if (!selectedTicket) return;
     navigate('/checkout', { state: {
-      concertId: concert.id, concertTitle: concert.title, concertDate: concert.date,
+      concertId: concert.id, concertTitle: concert.title, concertDate: concert.eventDate || concert.date,
       venue: concert.venue, ticketTypeId: selectedTicket.id, ticketType: selectedTicket.type,
       ticketTypeName: selectedTicket.name, unitPrice: selectedTicket.price,
       quantity, totalAmount: selectedTicket.price * quantity, color: selectedTicket.color,
@@ -97,7 +97,11 @@ export default function ConcertDetailPage() {
       {/* Hero Banner */}
       <div className="relative pt-[72px]">
         <div className="absolute inset-0 h-[500px] overflow-hidden -z-10">
-          <div className="absolute inset-0 bg-[#121214] flex items-center justify-center opacity-30 text-9xl">🎵</div>
+          {concert.coverImage || concert.bannerUrl ? (
+             <img src={concert.coverImage || concert.bannerUrl} alt={concert.title} className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm" />
+          ) : (
+             <div className="absolute inset-0 bg-[#121214] flex items-center justify-center opacity-30 text-9xl">🎵</div>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/80 to-transparent" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-primary/20 rounded-full blur-[100px]" />
         </div>
@@ -110,8 +114,8 @@ export default function ConcertDetailPage() {
             <h1 className="font-sora text-4xl sm:text-5xl lg:text-6xl font-extrabold text-on-surface leading-tight mb-4 tracking-tight drop-shadow-lg">{concert.title}</h1>
             <p className="text-lg text-on-surface-variant mb-8 font-medium">{concert.subtitle}</p>
             <div className="flex flex-wrap gap-6 text-sm font-semibold text-outline-variant">
-              <span className="flex items-center gap-2 bg-[#121214]/50 backdrop-blur-md px-4 py-2 rounded-lg border border-[#2C2C31]"><Calendar size={18} className="text-primary"/>{formatDate(concert.date)}</span>
-              <span className="flex items-center gap-2 bg-[#121214]/50 backdrop-blur-md px-4 py-2 rounded-lg border border-[#2C2C31]"><Clock size={18} className="text-secondary"/>{formatTime(concert.date)}</span>
+              <span className="flex items-center gap-2 bg-[#121214]/50 backdrop-blur-md px-4 py-2 rounded-lg border border-[#2C2C31]"><Calendar size={18} className="text-primary"/>{formatDate(concert.eventDate || concert.date)}</span>
+              <span className="flex items-center gap-2 bg-[#121214]/50 backdrop-blur-md px-4 py-2 rounded-lg border border-[#2C2C31]"><Clock size={18} className="text-secondary"/>{formatTime(concert.eventDate || concert.date)}</span>
               <span className="flex items-center gap-2 bg-[#121214]/50 backdrop-blur-md px-4 py-2 rounded-lg border border-[#2C2C31]"><MapPin size={18} className="text-tertiary"/>{concert.venue}</span>
             </div>
           </div>
@@ -145,11 +149,11 @@ export default function ConcertDetailPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="bg-[#1A1A1E] p-4 rounded-xl border border-[#2C2C31] flex items-center gap-4">
                       <div className="w-12 h-12 rounded-full bg-primary-container/10 flex items-center justify-center text-primary"><Calendar size={24} /></div>
-                      <div><div className="text-xs text-outline-variant uppercase font-semibold">Ngày diễn</div><strong className="text-on-surface">{formatDate(concert.date)}</strong></div>
+                      <div><div className="text-xs text-outline-variant uppercase font-semibold">Ngày diễn</div><strong className="text-on-surface">{formatDate(concert.eventDate || concert.date)}</strong></div>
                     </div>
                     <div className="bg-[#1A1A1E] p-4 rounded-xl border border-[#2C2C31] flex items-center gap-4">
                       <div className="w-12 h-12 rounded-full bg-secondary-container/10 flex items-center justify-center text-secondary"><Clock size={24} /></div>
-                      <div><div className="text-xs text-outline-variant uppercase font-semibold">Giờ mở cửa</div><strong className="text-on-surface">{formatTime(concert.date)}</strong></div>
+                      <div><div className="text-xs text-outline-variant uppercase font-semibold">Giờ mở cửa</div><strong className="text-on-surface">{formatTime(concert.eventDate || concert.date)}</strong></div>
                     </div>
                     <div className="bg-[#1A1A1E] p-4 rounded-xl border border-[#2C2C31] flex items-center gap-4">
                       <div className="w-12 h-12 rounded-full bg-tertiary-container/10 flex items-center justify-center text-tertiary"><MapPin size={24} /></div>

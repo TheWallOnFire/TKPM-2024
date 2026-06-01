@@ -62,26 +62,7 @@ export default function LoginPage() {
         </div>
       </form>
 
-      <div className="flex items-center gap-4 my-6">
-        <div className="flex-1 h-px bg-[#2C2C31]"></div>
-        <span className="text-xs font-semibold text-outline-variant uppercase tracking-wider">hoặc</span>
-        <div className="flex-1 h-px bg-[#2C2C31]"></div>
-      </div>
 
-      <div className="bg-[#1A1A1E] rounded-xl p-4 border border-[#2C2C31]">
-        <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-3 text-center">Tài khoản demo:</p>
-        <div className="flex flex-col gap-2">
-          <button type="button" className="w-full py-2 text-sm font-medium text-on-surface bg-[#121214] border border-[#2C2C31] rounded-lg hover:border-primary transition-colors text-left px-4" onClick={() => setForm({ email: 'an@example.com', password: '123456' })}>
-            👤 Khán giả
-          </button>
-          <button type="button" className="w-full py-2 text-sm font-medium text-on-surface bg-[#121214] border border-[#2C2C31] rounded-lg hover:border-tertiary transition-colors text-left px-4" onClick={() => setForm({ email: 'admin@ticketbox.vn', password: 'admin123' })}>
-            ⚙️ Admin
-          </button>
-          <button type="button" className="w-full py-2 text-sm font-medium text-on-surface bg-[#121214] border border-[#2C2C31] rounded-lg hover:border-secondary transition-colors text-left px-4" onClick={() => setForm({ email: 'checker@ticketbox.vn', password: 'checker123' })}>
-            📱 Checker
-          </button>
-        </div>
-      </div>
 
       <p className="text-center text-sm text-on-surface-variant mt-6">
         Chưa có tài khoản? <Link to="/register" className="font-bold text-primary hover:text-primary-fixed-dim transition-colors">Đăng ký ngay</Link>

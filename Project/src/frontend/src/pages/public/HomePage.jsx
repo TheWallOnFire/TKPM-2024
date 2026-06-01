@@ -31,7 +31,8 @@ export default function HomePage() {
     if (filter !== 'ALL' && c.status !== filter) return false;
     if (search) {
       const q = search.toLowerCase();
-      return c.title.toLowerCase().includes(q) || c.city.toLowerCase().includes(q) || c.venue.toLowerCase().includes(q);
+      const address = c.address || '';
+      return c.title.toLowerCase().includes(q) || address.toLowerCase().includes(q) || c.venue.toLowerCase().includes(q);
     }
     return true;
   });
@@ -165,9 +166,13 @@ export default function HomePage() {
                       <div className="absolute inset-0 bg-gradient-to-t from-[#121214] to-transparent opacity-80 z-10" />
                       
                       {/* Image Placeholder */}
-                      <div className="text-6xl group-hover:scale-110 transition-transform duration-500 z-0">
-                        🎵
-                      </div>
+                      {concert.coverImage || concert.bannerUrl ? (
+                         <img src={concert.coverImage || concert.bannerUrl} alt={concert.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0" />
+                      ) : (
+                         <div className="text-6xl group-hover:scale-110 transition-transform duration-500 z-0">
+                           🎵
+                         </div>
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-tr from-primary/10 to-transparent z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
                       <div className="absolute top-4 left-4 z-20">
@@ -185,7 +190,7 @@ export default function HomePage() {
                       <div className="space-y-2 text-sm text-on-surface-variant font-medium mb-6">
                         <div className="flex items-center gap-2">
                           <Calendar size={16} className="text-tertiary opacity-70" />
-                          <span>{formatDate(concert.date)}</span>
+                          <span>{formatDate(concert.eventDate || concert.date)}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <MapPin size={16} className="text-secondary opacity-70" />

@@ -8,16 +8,21 @@ import { Mail, Lock, User, Phone, Ticket } from 'lucide-react';
 export default function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirmPassword: '', role: 'AUDIENCE' });
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', password: '', confirmPassword: '' });
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const isValidPassword = (pwd) => {
+    const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+    return regex.test(pwd);
+  };
+
   const validate = () => {
     const e = {};
-    if (!form.name.trim()) e.name = 'Vui lòng nhập họ tên';
+    if (!form.fullName.trim()) e.fullName = 'Vui lòng nhập họ tên';
     if (!form.email.trim()) e.email = 'Vui lòng nhập email';
-    if (form.password.length < 6) e.password = 'Mật khẩu tối thiểu 6 ký tự';
+    if (!isValidPassword(form.password)) e.password = 'Mật khẩu phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.';
     if (form.password !== form.confirmPassword) e.confirmPassword = 'Mật khẩu không khớp';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -57,8 +62,8 @@ export default function RegisterPage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Input label="Họ và tên" icon={User} required id="register-name"
-          placeholder="Nguyễn Văn A" value={form.name} error={errors.name} onChange={set('name')} />
+        <Input label="Họ và tên" icon={User} required id="register-fullName"
+          placeholder="Nguyễn Văn A" value={form.fullName} error={errors.fullName} onChange={set('fullName')} />
         <Input label="Email" type="email" icon={Mail} required id="register-email"
           placeholder="you@example.com" value={form.email} error={errors.email} onChange={set('email')} />
         <Input label="Số điện thoại" type="tel" icon={Phone} id="register-phone"
@@ -67,12 +72,6 @@ export default function RegisterPage() {
           placeholder="Tối thiểu 6 ký tự" value={form.password} error={errors.password} onChange={set('password')} />
         <Input label="Xác nhận mật khẩu" type="password" icon={Lock} required id="register-confirm"
           placeholder="Nhập lại mật khẩu" value={form.confirmPassword} error={errors.confirmPassword} onChange={set('confirmPassword')} />
-        <Input label="Vai trò" select id="register-role" value={form.role} onChange={set('role')}
-          options={[
-            { value: 'AUDIENCE', label: '👤 Khán giả' },
-            { value: 'ORGANIZER', label: '⚙️ Ban tổ chức' },
-            { value: 'CHECKER', label: '📱 Nhân sự soát vé' },
-          ]} />
         <div className="pt-4">
           <Button type="submit" fullWidth loading={loading} id="register-submit-btn">Đăng ký</Button>
         </div>

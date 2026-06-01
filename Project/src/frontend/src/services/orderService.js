@@ -47,7 +47,7 @@ const orderService = {
       await new Promise(r => setTimeout(r, 400));
       return mockOrders.filter(o => o.userId === 'user-001');
     }
-    return api.get('/orders/my');
+    return api.get('/orders').then(res => res.orders || []);
   },
 
   async getOrderById(id) {

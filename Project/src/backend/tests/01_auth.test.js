@@ -49,15 +49,15 @@ describe('Auth Controller', () => {
       expect(res.json).toHaveBeenCalledWith({ error: expect.any(String) });
     });
 
-    it('should return 400 if password is less than 6 characters', async () => {
+    it('should return 400 if password is less than 6 characters or weak', async () => {
       req.body = { email: 'test@test.com', password: 'short', fullName: 'Test' };
       await authController.register(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('ít nhất 6 ký tự') }));
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('Mật khẩu phải có ít nhất 8 ký tự') }));
     });
 
     it('should return 409 if email already exists', async () => {
-      req.body = { email: 'exist@test.com', password: 'password', fullName: 'Test' };
+      req.body = { email: 'exist@test.com', password: 'ValidPassword1!', fullName: 'Test' };
       User.findOne.mockResolvedValueOnce({ id: 'uuid-1' });
 
       await authController.register(req, res);
@@ -66,7 +66,7 @@ describe('Auth Controller', () => {
     });
 
     it('should create user and return token on success', async () => {
-      req.body = { email: 'new@test.com', password: 'password', fullName: 'Test' };
+      req.body = { email: 'new@test.com', password: 'ValidPassword1!', fullName: 'Test' };
       User.findOne.mockResolvedValueOnce(null);
       bcrypt.hash.mockResolvedValueOnce('hashed_password');
       User.create.mockResolvedValueOnce({ id: 'uuid-2', email: 'new@test.com', role: 'AUDIENCE' });
@@ -74,7 +74,7 @@ describe('Auth Controller', () => {
 
       await authController.register(req, res);
 
-      expect(bcrypt.hash).toHaveBeenCalledWith('password', 10);
+      expect(bcrypt.hash).toHaveBeenCalledWith('ValidPassword1!', 10);
       expect(User.create).toHaveBeenCalled();
       expect(jwt.sign).toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(201);
@@ -85,7 +85,7 @@ describe('Auth Controller', () => {
     });
 
     it('should return 500 on database error', async () => {
-      req.body = { email: 'err@test.com', password: 'password', fullName: 'Test' };
+      req.body = { email: 'err@test.com', password: 'ValidPassword1!', fullName: 'Test' };
       User.findOne.mockRejectedValueOnce(new Error('DB Error'));
 
       await authController.register(req, res);
@@ -240,17 +240,17 @@ describe('Auth Controller', () => {
       expect(res.status).toHaveBeenCalledWith(400);
     });
 
-    it('should return 400 if newPassword is less than 6 characters', async () => {
+    it('should return 400 if newPassword is weak', async () => {
       req.user = { id: 'a0000000-0000-0000-0000-000000000001' };
       req.body = { currentPassword: 'old', newPassword: 'short' };
       await authController.changePassword(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('ít nhất 6 ký tự') }));
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('Mật khẩu mới phải có ít nhất 8 ký tự') }));
     });
 
     it('should return 404 if user not found', async () => {
       req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
-      req.body = { currentPassword: 'old_password', newPassword: 'new_password123' };
+      req.body = { currentPassword: 'old_password', newPassword: 'NewPassword123!' };
       User.findByPk.mockResolvedValueOnce(null);
 
       await authController.changePassword(req, res);
@@ -259,7 +259,7 @@ describe('Auth Controller', () => {
 
     it('should return 401 if current password is wrong', async () => {
       req.user = { id: 'a0000000-0000-0000-0000-000000000001' };
-      req.body = { currentPassword: 'wrong', newPassword: 'new_password' };
+      req.body = { currentPassword: 'wrong', newPassword: 'NewPassword123!' };
       
       User.findByPk.mockResolvedValueOnce({ id: 'a0000000-0000-0000-0000-000000000001', passwordHash: 'hash' });
       bcrypt.compare.mockResolvedValueOnce(false);
@@ -270,7 +270,7 @@ describe('Auth Controller', () => {
 
     it('should update password successfully', async () => {
       req.user = { id: 'a0000000-0000-0000-0000-000000000001' };
-      req.body = { currentPassword: 'correct', newPassword: 'new_password' };
+      req.body = { currentPassword: 'correct', newPassword: 'NewPassword123!' };
       
       const mockUser = { id: 'a0000000-0000-0000-0000-000000000001', passwordHash: 'hash', save: jest.fn() };
       User.findByPk.mockResolvedValueOnce(mockUser);
@@ -279,7 +279,7 @@ describe('Auth Controller', () => {
 
       await authController.changePassword(req, res);
       
-      expect(bcrypt.hash).toHaveBeenCalledWith('new_password', 10);
+      expect(bcrypt.hash).toHaveBeenCalledWith('NewPassword123!', 10);
       expect(mockUser.passwordHash).toBe('new_hash');
       expect(mockUser.save).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
@@ -289,7 +289,7 @@ describe('Auth Controller', () => {
 
     it('should return 500 on database error', async () => {
       req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
-      req.body = { currentPassword: 'old', newPassword: 'new_password' };
+      req.body = { currentPassword: 'old', newPassword: 'NewPassword123!' };
       User.findByPk.mockRejectedValueOnce(new Error('DB Error'));
 
       await authController.changePassword(req, res);
@@ -389,15 +389,15 @@ describe('Auth Controller', () => {
       expect(res.json).toHaveBeenCalledWith({ error: 'Thiếu token hoặc newPassword.' });
     });
 
-    it('should return 400 if newPassword is too short', async () => {
+    it('should return 400 if newPassword is weak', async () => {
       req.body = { token: 'some_token', newPassword: 'short' };
       await authController.resetPassword(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+      expect(res.json).toHaveBeenCalledWith({ error: 'Mật khẩu mới phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.' });
     });
 
     it('should return 400 if token is invalid or expired', async () => {
-      req.body = { token: 'invalid_token', newPassword: 'new_password123' };
+      req.body = { token: 'invalid_token', newPassword: 'NewPassword123!' };
       jwt.verify.mockImplementationOnce(() => {
         const error = new Error('Expired');
         error.name = 'TokenExpiredError';
@@ -411,7 +411,7 @@ describe('Auth Controller', () => {
     });
 
     it('should update password if token is valid', async () => {
-      req.body = { token: 'valid_token', newPassword: 'new_password123' };
+      req.body = { token: 'valid_token', newPassword: 'NewPassword123!' };
       jwt.verify.mockReturnValueOnce({ id: 'a0000000-0000-0000-0000-000000000001', type: 'password_reset' });
       
       const mockUser = { id: 'a0000000-0000-0000-0000-000000000001', save: jest.fn() };
@@ -421,14 +421,14 @@ describe('Auth Controller', () => {
       await authController.resetPassword(req, res);
 
       expect(jwt.verify).toHaveBeenCalled();
-      expect(bcrypt.hash).toHaveBeenCalledWith('new_password123', 10);
+      expect(bcrypt.hash).toHaveBeenCalledWith('NewPassword123!', 10);
       expect(mockUser.passwordHash).toBe('new_hash');
       expect(mockUser.save).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith({ message: 'Mật khẩu đã được đặt lại thành công. Bạn có thể đăng nhập bằng mật khẩu mới.' });
     });
 
     it('should return 400 if token type is invalid', async () => {
-      req.body = { token: 'valid_token', newPassword: 'new_password123' };
+      req.body = { token: 'valid_token', newPassword: 'NewPassword123!' };
       jwt.verify.mockReturnValueOnce({ id: 'd0000000-0000-0000-0000-000000000001', type: 'access' }); // wrong type
 
       await authController.resetPassword(req, res);
@@ -436,7 +436,7 @@ describe('Auth Controller', () => {
     });
 
     it('should return 400 on jsonwebtoken verify error', async () => {
-      req.body = { token: 'invalid', newPassword: 'new_password123' };
+      req.body = { token: 'invalid', newPassword: 'NewPassword123!' };
       jwt.verify.mockImplementationOnce(() => {
         throw new Error('JsonWebTokenError');
       });
@@ -446,7 +446,7 @@ describe('Auth Controller', () => {
     });
 
     it('should return 404 if user not found', async () => {
-      req.body = { token: 'valid_token', newPassword: 'new_password123' };
+      req.body = { token: 'valid_token', newPassword: 'NewPassword123!' };
       jwt.verify.mockReturnValueOnce({ id: 'd0000000-0000-0000-0000-000000000001', type: 'password_reset' });
       User.findByPk.mockResolvedValueOnce(null);
 
@@ -455,7 +455,7 @@ describe('Auth Controller', () => {
     });
 
     it('should return 400 on database error', async () => {
-      req.body = { token: 'valid_token', newPassword: 'new_password123' };
+      req.body = { token: 'valid_token', newPassword: 'NewPassword123!' };
       jwt.verify.mockReturnValueOnce({ id: 'd0000000-0000-0000-0000-000000000001', type: 'password_reset' });
       User.findByPk.mockRejectedValueOnce(new Error('DB Error'));
 

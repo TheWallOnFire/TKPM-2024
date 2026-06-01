@@ -8,7 +8,7 @@ const ticketService = {
       await new Promise(r => setTimeout(r, 400));
       return mockTickets;
     }
-    return api.get('/tickets/my');
+    return api.get('/tickets').then(res => res.tickets || []);
   },
 
   async getTicketById(id) {

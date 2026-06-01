@@ -8,9 +8,10 @@
     "dev": "nodemon src/app.js",
     "worker": "node src/workers/index.js",
     "lint": "eslint \"src/**/*.js\"",
-    "test": "jest --runInBand",
-    "test:env:up": "docker-compose -f ../../docker-compose.yml --profile test up -d",
-    "test:env:down": "docker-compose -f ../../docker-compose.yml --profile test down -v",
+    "test": "jest --runInBand --detectOpenHandles > test_output.log 2>&1",
+    "test:local": "npm run test:env:up && (jest --runInBand > test_output.log 2>&1) & npm run test:env:down",
+    "test:env:up": "docker-compose -f ../docker-compose.yml --profile test up -d",
+    "test:env:down": "docker-compose -f ../docker-compose.yml --profile test down -v",
     "loadtest": "docker run --rm --network ticketbox_test_network -i grafana/k6 run - < tests/load/order.load.js"
   },
   "dependencies": {
