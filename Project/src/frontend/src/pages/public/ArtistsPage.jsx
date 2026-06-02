@@ -2,11 +2,13 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import concertService from '../../services/concertService';
 import { Users, Music, Search } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function ArtistsPage() {
   const [artists, setArtists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const { t, locale } = useLanguage();
 
   useEffect(() => {
     loadArtists();
@@ -63,9 +65,9 @@ export default function ArtistsPage() {
               <Users size={24} />
             </div>
             <div>
-              <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('artists.page.title')}</h2>
+              <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('artist.page.title')}</h2>
 <p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
-  {t('artists.page.subtitle')}
+  {t('artist.page.subtitle')}
 </p>
             </div>
           </div>
@@ -77,7 +79,7 @@ export default function ArtistsPage() {
           </div>
           <input
             type="text" 
-            placeholder={t('artists.search.placeholder')}
+            placeholder={t('artist.search.placeholder')}
             value={search} 
             onChange={e => setSearch(e.target.value)}
             className="w-full h-12 pl-12 pr-4 bg-surface text-on-surface placeholder:text-outline-variant rounded-full border border-outline-variant focus:outline-none focus:border-tertiary focus:bg-surface-container-high transition-all shadow-sm text-sm"
@@ -96,8 +98,8 @@ export default function ArtistsPage() {
           ) : filtered.length === 0 ? (
             <div className="col-span-full py-20 flex flex-col items-center justify-center text-on-surface-variant bg-surface border border-outline-variant rounded-[16px] border-dashed">
               <Users size={64} className="mb-4 text-outline-variant opacity-50" />
-              <h3 className="font-sora text-xl font-semibold mb-2 text-on-surface">{t('artists.empty.title')}</h3>
-              <p>{t('artists.empty.subtitle')}</p>
+              <h3 className="font-sora text-xl font-semibold mb-2 text-on-surface">{t('artist.empty.title')}</h3>
+              <p>{t('artist.empty.subtitle')}</p>
             </div>
           ) : (
             filtered.map((artist, idx) => (
@@ -114,7 +116,7 @@ export default function ArtistsPage() {
                 
                 <div className="mt-auto pt-4 border-t border-outline-variant text-left">
 <p className="text-xs text-outline-variant mb-2 font-medium uppercase tracking-wider flex items-center gap-1">
-  <Music size={14}/> {t('artists.concertsCount', { count: artist.concerts.length })}
+  <Music size={14}/> {t('artist.concertsCount', { count: artist.concerts.length })}
 </p>
                   <div className="space-y-1">
                     {artist.concerts.slice(0, 2).map(c => (

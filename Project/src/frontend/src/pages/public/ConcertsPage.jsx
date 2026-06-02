@@ -62,10 +62,10 @@ export default function ConcertsPage() {
               <Ticket size={24} />
             </div>
             <div>
-              <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('concerts.page.title')}</h2>
-<p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
-  {t('concerts.page.subtitle')}
-</p>
+              <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('concert.page.title')}</h2>
+              <p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
+                {t('concert.page.subtitle')}
+              </p>
             </div>
           </div>
         </div>
@@ -78,7 +78,7 @@ export default function ConcertsPage() {
             </div>
             <input
               type="text" 
-              placeholder={t('concerts.search.placeholder')}
+              placeholder={t('concert.search.placeholder')}
               value={search} 
               onChange={e => setSearch(e.target.value)}
               className="w-full h-12 pl-12 pr-4 bg-surface text-on-surface placeholder:text-outline-variant rounded-full border border-outline-variant focus:outline-none focus:border-primary focus:bg-surface-container-high transition-all shadow-sm text-sm"

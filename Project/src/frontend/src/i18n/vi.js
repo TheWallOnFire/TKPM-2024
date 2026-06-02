@@ -158,7 +158,11 @@ const vi = {
   'guest.export': 'Xuất Excel',
   'guest.uploadJson': 'Upload JSON',
 
-  // Concert Detail
+  // Concert 
+  'concert.page.title': 'Danh sách concert',
+  'concert.page.subtitle':'Tìm concert yêu thích của bạn!',
+  'concert.search.placeholder':'Tên concert',
+
   'concert.buyTicket': 'Mua vé',
   'concert.addCart': 'Thêm vào giỏ',
   'concert.ticketTypes': 'Các loại vé',
@@ -245,12 +249,14 @@ const vi = {
   'concerts.empty.title': 'Không tìm thấy concert',
   'concerts.empty.subtitle': 'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm',
   'concerts.price.from': 'Giá từ',
-  'artists.page.title': 'Nghệ sĩ',
-  'artists.page.subtitle': 'Các nghệ sĩ đang hợp tác cùng TicketBox',
-  'artists.search.placeholder': 'Tìm kiếm nghệ sĩ...',
-  'artists.empty.title': 'Không tìm thấy',
-  'artists.empty.subtitle': 'Chưa có thông tin nghệ sĩ nào.',
-  'artists.concertsCount': '{count} sự kiện',
+  
+  // Artists Page
+  'artist.page.title': 'Nghệ sĩ',
+  'artist.page.subtitle': 'Các nghệ sĩ hợp tác cùng TicketBox',
+  'artist.search.placeholder': 'Tìm kiếm nghệ sĩ...',
+  'artist.empty.title': 'Không tìm thấy nghệ sĩ',
+  'artist.empty.subtitle': 'Chưa có thông tin nghệ sĩ.',
+  'artist.concertsCount': '{count} sự kiện',
+  
 };
-
 export default vi;

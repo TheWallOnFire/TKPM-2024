@@ -158,7 +158,11 @@ const en = {
   'guest.export': 'Export Excel',
   'guest.uploadJson': 'Upload JSON',
 
-  // Concert Detail
+  // Concert
+  'concert.page.title': 'Concerts list',
+  'concert.page.subtitle':'Find your favorite concerts!',
+  'concert.search.placeholder':'Concert name',
+
   'concert.buyTicket': 'Buy Tickets',
   'concert.addCart': 'Add to Cart',
   'concert.ticketTypes': 'Ticket Types',
@@ -240,6 +244,14 @@ const en = {
   'settings.light': 'Light',
   'settings.dark': 'Dark',
   'settings.system': 'System Default',
+  
+  // Artists Page
+  'artist.page.title': 'Artists',
+  'artist.page.subtitle': 'Artists collaborating with TicketBox',
+  'artist.search.placeholder': 'Search artists...',
+  'artist.empty.title': 'No artists found',
+  'artist.empty.subtitle': 'No artist information available.',
+  'artist.concertsCount': '{count} events',
+  
 };
-
 export default en;
