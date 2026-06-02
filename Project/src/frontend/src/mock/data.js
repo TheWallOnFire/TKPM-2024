@@ -173,6 +173,9 @@ export const mockTickets = [
     qrData: 'TBOX-ATSH-001-CAT1-A12-2025',
     isCheckedIn: false,
     color: '#06b6d4',
+    status: 'PAID',
+    purchaseDate: '2025-07-02T10:30:00+07:00',
+    expiryDate: '2025-08-15T19:00:00+07:00',
   },
   {
     id: 'ticket-002',
@@ -188,6 +191,9 @@ export const mockTickets = [
     qrData: 'TBOX-ATSH-002-CAT1-A13-2025',
     isCheckedIn: false,
     color: '#06b6d4',
+    status: 'PENDING',
+    purchaseDate: '2025-07-02T10:30:00+07:00',
+    expiryDate: '2025-08-15T19:00:00+07:00',
   },
   {
     id: 'ticket-003',
@@ -203,6 +209,9 @@ export const mockTickets = [
     qrData: 'TBOX-CDDGRS-003-VIP-V3-2025',
     isCheckedIn: false,
     color: '#f59e0b',
+    status: 'PAID',
+    purchaseDate: '2025-09-02T14:15:00+07:00',
+    expiryDate: '2025-11-10T18:00:00+07:00',
   },
 ];
 

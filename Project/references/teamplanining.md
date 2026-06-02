@@ -29,11 +29,11 @@ graph TD
 ### 🧑‍💻 DEV 1: Backend & Database Lead (Core Backend)
 *   **Trọng tâm**: Cơ sở dữ liệu, Kiến trúc API, Đăng ký/Đăng nhập (Auth & RBAC), và Luồng bán vé cốt lõi chống tranh chấp (Redis Lock/Lua Script).
 *   **Nhiệm vụ cụ thể**:
-    1.  **Thiết lập ban đầu**: Migrate schema database PostgreSQL từ file `seed.sql`, cấu hình Sequelize ORM kết nối DB & Redis.
-    2.  **Module Auth**: Xây dựng API Đăng ký, Đăng nhập, phân quyền JWT Middleware (`AUDIENCE`, `ORGANIZER`, `CHECKER`) và Rate Limiting.
+    1.  **Thiết lập ban đầu**: Migrate schema database PostgreSQL từ file `seed.sql`, cấu hình Sequelize ORM kết nối DB & Redis. Khởi tạo tài khoản admin duy nhất.
+    2.  **Module Auth**: Xây dựng API Đăng ký, Đăng nhập, phân quyền JWT Middleware (`AUDIENCE`, `ORGANIZER`, `CHECKER`) và Rate Limiting. Tích hợp xác thực mật khẩu mạnh qua Regex (chữ hoa, chữ thường, số, độ dài >= 8). Đảm bảo chỉ đăng ký được tài khoản khán giả.
     3.  **Module Concert**: API CRUD Concerts, Loại vé, Sơ đồ ghế.
     4.  **Luồng Đặt vé**: Viết Redis Lua Script thực hiện trừ kho vé nguyên tử (Atomic Ticket Reservation) và kiểm tra giới hạn per-user dưới tải cao.
-    5.  **DevOps**: Viết và tối ưu hóa cấu hình Docker Compose cho toàn bộ hệ thống.
+    5.  **DevOps & Testing**: Viết và tối ưu hóa cấu hình Docker Compose. Sửa lỗi môi trường Unit Test, xuất log báo cáo kiểm thử và đảm bảo test suite Backend hoạt động chính xác.
 
 ---
 
@@ -51,8 +51,8 @@ graph TD
 ### 🧑‍💻 DEV 3: Frontend Web Lead (Main Web App)
 *   **Trọng tâm**: Phát triển giao diện React Web App cho Khán giả mua vé và Ban tổ chức (Dashboard Admin).
 *   **Nhiệm vụ cụ thể**:
-    1.  **Khung dự án**: Cấu hình Router, Route Guards (chặn trang admin nếu sai role), quản lý State đăng nhập toàn cục (`useAuth`).
-    2.  **Trang chủ & Chi tiết**: Thiết kế giao diện danh sách concert, trang chi tiết concert đọc thông tin từ Cache/DB.
+    1.  **Khung dự án**: Cấu hình Router, Route Guards (chặn trang admin nếu sai role), quản lý State đăng nhập toàn cục (`useAuth`). Vô hiệu hóa Mock Mode để kết nối trực tiếp với DB thực tế. Khắc phục lỗi mất phiên đăng nhập khi tải lại trang (`/auth/me`).
+    2.  **Trang chủ & Chi tiết**: Thiết kế giao diện danh sách concert, trang chi tiết concert đọc thông tin từ Cache/DB. Loại bỏ hoàn toàn các tài khoản đăng nhập demo.
     3.  **Sơ đồ ghế tương tác (SVG)**: Nhúng sơ đồ ghế SVG, viết logic click chọn phân khu (GA, VIP, SVIP...) để mua vé.
     4.  **Real-time Ticket Updates**: Kết nối Socket.IO client lắng nghe sự kiện từ backend để hiển thị số vé còn lại theo thời gian thực.
     5.  **Dashboard Admin**: Form tạo concert, upload PDF nghệ sĩ, upload CSV khách mời, và màn hình thống kê doanh thu.

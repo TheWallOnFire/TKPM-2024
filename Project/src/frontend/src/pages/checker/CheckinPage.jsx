@@ -47,9 +47,9 @@ export default function CheckinPage() {
 
   return (
     <div className="max-w-[800px] mx-auto p-4 sm:p-8 animate-in fade-in slide-in-from-bottom-4 duration-500 min-h-[80vh] flex flex-col justify-center">
-      <div className="bg-[#121214]/80 backdrop-blur-[20px] border border-[#2C2C31] rounded-3xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+      <div className="bg-surface/80 backdrop-blur-[20px] border border-outline-variant rounded-3xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
         <div className="absolute -top-40 -right-40 w-80 h-80 bg-secondary/10 rounded-full blur-[80px] pointer-events-none" />
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-primary/10 rounded-full blur-[80px] pointer-events-none" />
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-primary-container text-on-primary-container border-primary rounded-full blur-[80px] pointer-events-none" />
 
         <div className="text-center mb-8 relative z-10">
           <div className="w-16 h-16 mx-auto bg-gradient-to-br from-secondary-container to-secondary flex items-center justify-center rounded-2xl text-white mb-4 shadow-[0_0_20px_rgba(236,72,153,0.3)]">
@@ -82,7 +82,7 @@ export default function CheckinPage() {
         </form>
 
         {lastScanned && (
-          <div className="mt-10 pt-8 border-t border-[#2C2C31] max-w-[500px] mx-auto relative z-10">
+          <div className="mt-10 pt-8 border-t border-outline-variant max-w-[500px] mx-auto relative z-10">
             <div className={`p-6 rounded-2xl border ${
               lastScanned.status === 'SUCCESS' 
                 ? 'bg-success/5 border-success/20' 
@@ -90,7 +90,7 @@ export default function CheckinPage() {
             }`}>
               <div className="flex items-start gap-4">
                 <div className={`p-3 rounded-full ${
-                  lastScanned.status === 'SUCCESS' ? 'bg-success/20 text-success' : 'bg-error/20 text-error'
+                  lastScanned.status === 'SUCCESS' ? 'bg-success/20 text-success' : 'bg-error-container text-on-error-container text-error'
                 }`}>
                   {lastScanned.status === 'SUCCESS' ? <CheckCircle size={28} /> : <XCircle size={28} />}
                 </div>
@@ -105,7 +105,7 @@ export default function CheckinPage() {
                     <p>Thời gian: <span className="font-mono text-on-surface">{lastScanned.time}</span></p>
                     
                     {lastScanned.details && (
-                      <div className="mt-3 pt-3 border-t border-[#2C2C31]/50 space-y-1">
+                      <div className="mt-3 pt-3 border-t border-outline-variant/50 space-y-1">
                         <p>Khách hàng: <span className="font-bold text-on-surface">{lastScanned.details.holder}</span></p>
                         <p>Hạng vé: <span className="font-bold text-primary">{lastScanned.details.type}</span></p>
                         <p>Vị trí: <span className="font-bold text-on-surface">{lastScanned.details.seat}</span></p>

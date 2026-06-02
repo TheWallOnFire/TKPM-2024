@@ -16,7 +16,9 @@ function createMockToken(user) {
 
 export function parseToken(token) {
   try {
-    return JSON.parse(decodeURIComponent(escape(atob(token))));
+    const base64Url = token.split('.')[1] || token;
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(escape(atob(base64))));
   } catch {
     return null;
   }
@@ -41,7 +43,7 @@ const authService = {
       if (exists) throw new Error('Email đã được sử dụng');
       const newUser = {
         id: `user-${Date.now()}`,
-        name: data.name,
+        name: data.fullName,
         email: data.email,
         password: data.password,
         role: data.role || 'AUDIENCE',
@@ -49,7 +51,7 @@ const authService = {
       };
       mockUsers.push(newUser);
       const token = createMockToken(newUser);
-      return { token, user: { id: newUser.id, name: newUser.name, email: newUser.email, role: newUser.role, phone: newUser.phone } };
+      return { token, user: { id: newUser.id, name: newUser.name, fullName: newUser.name, email: newUser.email, role: newUser.role, phone: newUser.phone } };
     }
     return api.post('/auth/register', data);
   },
@@ -65,7 +67,23 @@ const authService = {
       if (!user) throw new Error('User not found');
       return { id: user.id, name: user.name, email: user.email, role: user.role, phone: user.phone };
     }
-    return api.get('/auth/profile');
+    return api.get('/auth/me').then(res => res.user);
+  },
+
+  async updateProfile(data) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 500));
+      return { message: 'Cập nhật thành công', user: data };
+    }
+    return api.put('/auth/me', data);
+  },
+
+  async changePassword(data) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 500));
+      return { message: 'Đổi mật khẩu thành công' };
+    }
+    return api.put('/auth/change-password', data);
   },
 };
 

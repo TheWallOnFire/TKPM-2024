@@ -11,7 +11,12 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   full_name VARCHAR(255) NOT NULL,
   phone VARCHAR(50),
+  address TEXT,
   role VARCHAR(50) DEFAULT 'AUDIENCE',
+  avatar TEXT,
+  facebook_link VARCHAR(255),
+  x_link VARCHAR(255),
+  bio TEXT,
   created_at TIMESTAMP DEFAULT NOW(),
   "updatedAt" TIMESTAMP DEFAULT NOW()
 );
@@ -149,190 +154,286 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
 -- SEED DATA
 -- =============================================
 
--- Admin user (password: admin123 - bcrypt hash)
+-- Clear existing data
+TRUNCATE TABLE check_in_sync, notifications, guest_list, tickets, order_items, orders, ticket_types, concerts, users RESTART IDENTITY CASCADE;
+
+-- 1. Users (Admin, Checker, Organizers, Audiences)
+-- Password for all is '123456Aa' (bcrypt hash generated via bcrypt.hash('123456Aa', 10))
 INSERT INTO users (id, email, password_hash, full_name, phone, role)
-VALUES (
-  'a0000000-0000-0000-0000-000000000001',
-  'admin@ticketbox.vn',
-  '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
-  'Admin TicketBox',
-  '0901234567',
-  'ADMIN'
-) ON CONFLICT (id) DO NOTHING;
-
--- Checker user (password: checker123)
-INSERT INTO users (id, email, password_hash, full_name, phone, role)
-VALUES (
-  'c0000000-0000-0000-0000-000000000001',
-  'checker@ticketbox.vn',
-  '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
-  'Nhân viên soát vé',
-  '0909876543',
-  'CHECKER'
-) ON CONFLICT (id) DO NOTHING;
-
--- Sample audience user (password: user123)
-INSERT INTO users (id, email, password_hash, full_name, phone, role)
-VALUES (
-  'b0000000-0000-0000-0000-000000000001',
-  'user@ticketbox.vn',
-  '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
-  'Nguyễn Văn A',
-  '0912345678',
-  'AUDIENCE'
-) ON CONFLICT (id) DO NOTHING;
-
--- Concert 1: Anh Trai Say Hi
-INSERT INTO concerts (id, title, description, artist_name, venue, address, event_date, doors_open, status, sale_start_date, created_by)
-VALUES (
-  'e0000000-0000-0000-0000-000000000001',
-  'Anh Trai Say Hi - Concert 2024',
-  'Đêm nhạc hoành tráng quy tụ 30 anh trai đình đám nhất Việt Nam. Hứa hẹn mang đến những tiết mục bùng nổ và sân khấu triệu đô.',
-  'Anh Trai Say Hi',
-  'SVĐ Mỹ Đình',
-  'Số 1 Lê Đức Thọ, Nam Từ Liêm, Hà Nội',
-  '2024-12-28 19:00:00',
-  '2024-12-28 17:00:00',
-  'PUBLISHED',
-  '2024-11-01 09:00:00',
-  'a0000000-0000-0000-0000-000000000001'
-) ON CONFLICT (id) DO NOTHING;
-
--- Concert 2: Chi Dep Dap Gio
-INSERT INTO concerts (id, title, description, artist_name, venue, address, event_date, doors_open, status, sale_start_date, created_by)
-VALUES (
-  'e0000000-0000-0000-0000-000000000002',
-  'Chị Đẹp Đạp Gió Rẽ Sóng 2024',
-  'Concert kết hợp âm nhạc và vũ đạo đỉnh cao từ dàn chị đẹp tài năng nhất showbiz Việt.',
-  'Chị Đẹp',
-  'Nhà thi đấu Phú Thọ',
-  '1 Lữ Gia, Phường 15, Quận 11, TP.HCM',
-  '2025-01-15 20:00:00',
-  '2025-01-15 18:00:00',
-  'PUBLISHED',
-  '2024-12-01 09:00:00',
-  'a0000000-0000-0000-0000-000000000001'
-) ON CONFLICT (id) DO NOTHING;
-
--- Ticket types for Concert 1
-INSERT INTO ticket_types (id, concert_id, name, price, total_quantity, remaining_quantity, max_per_user, zone_id)
-VALUES
-  ('d0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'SVIP', 5000000.00, 500, 500, 2, 'ZONE_SVIP'),
-  ('d0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001', 'VIP', 3500000.00, 1200, 1200, 4, 'ZONE_VIP'),
-  ('d0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', 'GA', 1500000.00, 3000, 3000, 6, 'ZONE_GA')
+VALUES 
+  ('a0000000-0000-0000-0000-000000000001', 'admin@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Admin TicketBox', '0901234567', 'ADMIN'),
+  ('c0000000-0000-0000-0000-000000000001', 'checker@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Nhân viên soát vé', '0909876543', 'CHECKER'),
+  
+  -- Organizers
+  ('11111111-0000-0000-0000-000000000001', 'dongtay@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Đông Tây Entertainment', '0988111222', 'ORGANIZER'),
+  ('11111111-0000-0000-0000-000000000002', 'yeah1@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Yeah1 Group', '0988222333', 'ORGANIZER'),
+  ('11111111-0000-0000-0000-000000000003', 'vieon@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'VieON Channel', '0988333444', 'ORGANIZER'),
+  
+  -- Audiences
+  ('b0000000-0000-0000-0000-000000000001', 'user@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Nguyễn Văn A', '0912345678', 'AUDIENCE'),
+  ('b0000000-0000-0000-0000-000000000002', 'mai@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Trần Thị Mai', '0912345679', 'AUDIENCE'),
+  ('b0000000-0000-0000-0000-000000000003', 'long@ticketbox.vn', '$2b$10$jI.1q4znYdx1y3KDNi6bC.kg3C6jNgKuNFMDRIHw0nxj7pqc1eYTW', 'Nguyễn Hải Long', '0912345670', 'AUDIENCE')
 ON CONFLICT (id) DO NOTHING;
 
--- Ticket types for Concert 2
-INSERT INTO ticket_types (id, concert_id, name, price, total_quantity, remaining_quantity, max_per_user, zone_id)
-VALUES
-  ('d0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000002', 'SVIP', 4500000.00, 300, 300, 2, 'ZONE_SVIP'),
-  ('d0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000002', 'VIP', 2800000.00, 800, 800, 4, 'ZONE_VIP'),
-  ('d0000000-0000-0000-0000-000000000006', 'e0000000-0000-0000-0000-000000000002', 'GA', 1200000.00, 2000, 2000, 6, 'ZONE_GA')
+-- 2. Concerts
+INSERT INTO concerts (id, title, description, artist_name, artist_bio, venue, address, event_date, doors_open, cover_image, seat_map_svg, status, sale_start_date, created_by)
+VALUES 
+  (
+    'e0000000-0000-0000-0000-000000000001',
+    'Anh Trai Say Hi - Live Concert 2025',
+    'Đại nhạc hội hoành tráng nhất năm quy tụ dàn Anh Trai Say Hi. Một đêm nhạc bùng nổ với hàng loạt tiết mục đặc sắc, hiệu ứng sân khấu đẳng cấp quốc tế và những khoảnh khắc không thể quên. Đây là sự kiện được mong chờ nhất năm 2025 với sự tham gia của hàng chục nghệ sĩ nổi tiếng.',
+    'HIEUTHUHAI, Đức Phúc, Isaac, Erik',
+    'HIEUTHUHAI: Rapper/ca sĩ đa tài. Đức Phúc: Ca sĩ với giọng hát nội lực. Isaac: Cựu thành viên nhóm nhạc 365. Erik: Hoàng tử Ballad V-Pop.',
+    'Sân vận động Quốc gia Mỹ Đình',
+    'Phường Mỹ Đình 1, Quận Nam Từ Liêm, Hà Nội',
+    '2025-08-15 19:00:00',
+    '2025-08-15 17:00:00',
+    '/images/concert-atsh.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 200,500 Q 400,200 600,500" fill="none" stroke="#ec4899" stroke-width="50"/></svg>',
+    'PUBLISHED',
+    '2025-07-01 10:00:00',
+    '11111111-0000-0000-0000-000000000001'
+  ),
+  (
+    'e0000000-0000-0000-0000-000000000002',
+    'Chị Đẹp Đạp Gió Rẽ Sóng - The Finale',
+    'Đại nhạc hội đánh dấu chặng đường rực rỡ của các Chị Đẹp. Sân khấu ngoài trời hoành tráng tại Sân vận động Thống Nhất với sức chứa lên đến 25.000 khán giả. Hứa hẹn là đêm nhạc bùng nổ nhất mùa thu 2025.',
+    'Thu Minh, Thanh Hằng, Mỹ Linh, Phương Thanh',
+    'Diva Thu Minh, Siêu mẫu Thanh Hằng, Diva Mỹ Linh và Huyền thoại Rock Phương Thanh sẽ cháy hết mình trên sân khấu Thống Nhất.',
+    'Sân vận động Thống Nhất',
+    '138 Đào Duy Từ, Phường 6, Quận 10, TP.HCM',
+    '2025-11-10 18:00:00',
+    '2025-11-10 15:30:00',
+    '/images/concert-cddgrs.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><circle cx="400" cy="300" r="200" fill="none" stroke="#f59e0b" stroke-width="40"/></svg>',
+    'PUBLISHED',
+    '2025-09-01 08:00:00',
+    '11111111-0000-0000-0000-000000000003'
+  ),
+  (
+    'e0000000-0000-0000-0000-000000000003',
+    'Rap Việt All-Star Concert',
+    'Sự kiện quy tụ tất cả các Rapper hàng đầu Việt Nam từ 3 mùa Rap Việt. Với hệ thống âm thanh ánh sáng chuẩn quốc tế, đêm nhạc hứa hẹn đem lại những nhịp flow cực chất và không khí rực lửa chưa từng có.',
+    'Binz, Karik, JustaTee, B Ray, BigDaddy',
+    'Các HLV và Giám khảo huyền thoại cùng hàng loạt thí sinh tài năng sẽ khuấy động sân khấu.',
+    'SECC',
+    '799 Nguyễn Văn Linh, Tân Phú, Quận 7, TP.HCM',
+    '2025-10-20 19:30:00',
+    '2025-10-20 17:00:00',
+    '/images/concert-rapviet.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><rect x="200" y="200" width="400" height="200" fill="none" stroke="#10b981" stroke-width="20"/></svg>',
+    'PUBLISHED',
+    '2025-09-15 10:00:00',
+    '11111111-0000-0000-0000-000000000003'
+  ),
+  (
+    'e0000000-0000-0000-0000-000000000004',
+    'The Masked Singer - Lộ Diện',
+    'Live concert giải mã toàn bộ những Mascot bí ẩn cuối cùng của Ca Sĩ Mặt Nạ. Cùng tận hưởng những giọng ca vàng của nền âm nhạc đương đại trong một đêm duy nhất.',
+    'O Sen, Phượng Hoàng Lửa, Lady Mây',
+    'Những giọng ca đầy nội lực đằng sau những lớp mặt nạ lộng lẫy sẽ chính thức tháo mặt nạ và tỏa sáng.',
+    'Nhà thi đấu Phú Thọ',
+    '1 Lữ Gia, Phường 15, Quận 11, TP.HCM',
+    '2025-09-05 20:00:00',
+    '2025-09-05 18:00:00',
+    '/images/concert-tms.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><polygon points="400,100 700,500 100,500" fill="none" stroke="#8b5cf6" stroke-width="30"/></svg>',
+    'PUBLISHED',
+    '2025-08-01 12:00:00',
+    '11111111-0000-0000-0000-000000000002'
+  ),
+  (
+    'e0000000-0000-0000-0000-000000000005',
+    'Sun & Moon EDM Festival',
+    'Lễ hội âm nhạc điện tử ngoài trời lớn nhất mùa hè với sự góp mặt của các DJ Top 100 thế giới.',
+    'DJ Snake, Alan Walker, Hoàng Touliver',
+    'DJ Snake và Alan Walker sẽ mang đến những set nhạc bùng nổ cùng sự kết hợp đặc biệt với Touliver.',
+    'Công viên Yên Sở',
+    'QL1A, Hoàng Liệt, Hoàng Mai, Hà Nội',
+    '2025-07-20 16:00:00',
+    '2025-07-20 14:00:00',
+    '/images/concert-edm.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><circle cx="400" cy="300" r="250" fill="none" stroke="#00dbe9" stroke-width="20"/></svg>',
+    'PUBLISHED',
+    '2025-06-01 10:00:00',
+    '11111111-0000-0000-0000-000000000001'
+  ),
+  (
+    'e0000000-0000-0000-0000-000000000006',
+    'Lofi Night - Chill Vibes',
+    'Đêm nhạc Lofi Acoustic nhẹ nhàng, không gian ấm cúng, phù hợp để thư giãn cuối tuần.',
+    'Vũ., Thái Đinh, Thịnh Suy',
+    'Những giọng ca indie ấm áp sẽ mang đến những giai điệu chữa lành tâm hồn.',
+    'Dalat Hasfarm Vibe',
+    'Trần Hưng Đạo, Phường 10, Đà Lạt',
+    '2025-08-10 19:30:00',
+    '2025-08-10 18:30:00',
+    '/images/concert-lofi.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><rect x="100" y="100" width="600" height="400" fill="none" stroke="#ffade1" stroke-width="15"/></svg>',
+    'PUBLISHED',
+    '2025-07-15 09:00:00',
+    '11111111-0000-0000-0000-000000000002'
+  ),
+  (
+    'e0000000-0000-0000-0000-000000000007',
+    'K-Pop SuperFest 2025',
+    'Đại nhạc hội K-Pop hoành tráng với dàn line-up đình đám đến từ Hàn Quốc.',
+    'BLACKPINK, EXO, aespa',
+    'Những nhóm nhạc hàng đầu K-Pop sẽ đổ bộ Việt Nam với những màn trình diễn đỉnh cao.',
+    'Sân vận động Quốc gia Mỹ Đình',
+    'Phường Mỹ Đình 1, Quận Nam Từ Liêm, Hà Nội',
+    '2025-12-05 19:00:00',
+    '2025-12-05 16:00:00',
+    '/images/concert-kpop.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><polygon points="400,50 750,550 50,550" fill="none" stroke="#ff30d4" stroke-width="25"/></svg>',
+    'PUBLISHED',
+    '2025-10-01 10:00:00',
+    '11111111-0000-0000-0000-000000000003'
+  ),
+  (
+    'e0000000-0000-0000-0000-000000000008',
+    'Jazz under the Stars',
+    'Hòa mình vào không gian lãng mạn với những giai điệu Jazz cổ điển và hiện đại.',
+    'Trần Mạnh Tuấn, Tùng Dương',
+    'Nghệ sĩ Saxophone Trần Mạnh Tuấn kết hợp cùng giọng ca đương đại Tùng Dương.',
+    'Nhà hát Lớn Hà Nội',
+    '01 Tràng Tiền, Hoàn Kiếm, Hà Nội',
+    '2025-09-20 20:00:00',
+    '2025-09-20 19:00:00',
+    '/images/concert-jazz.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 100,300 C 300,100 500,500 700,300" fill="none" stroke="#00767e" stroke-width="20"/></svg>',
+    'PUBLISHED',
+    '2025-08-01 08:00:00',
+    '11111111-0000-0000-0000-000000000001'
+  ),
+  (
+    'e0000000-0000-0000-0000-000000000009',
+    'Rock Storm - Sự Trở Lại',
+    'Cơn bão Rock tái xuất với những ban nhạc huyền thoại và các thế hệ Rocker mới.',
+    'Bức Tường, Ngũ Cung, Microwave',
+    'Đêm diễn bùng nổ của những ban nhạc Rock hàng đầu Việt Nam.',
+    'Sân vận động Hoa Lư',
+    '2 Đinh Tiên Hoàng, Đa Kao, Quận 1, TP.HCM',
+    '2025-11-25 18:30:00',
+    '2025-11-25 17:00:00',
+    '/images/concert-rock.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><line x1="100" y1="100" x2="700" y2="500" stroke="#ffb4ab" stroke-width="30"/><line x1="700" y1="100" x2="100" y2="500" stroke="#ffb4ab" stroke-width="30"/></svg>',
+    'PUBLISHED',
+    '2025-10-15 12:00:00',
+    '11111111-0000-0000-0000-000000000002'
+  ),
+  (
+    'e0000000-0000-0000-0000-000000000010',
+    'Comedy Night - Cười Xuyên Việt',
+    'Show hài kịch đặc sắc cuối năm với những tiểu phẩm mới nhất và giao lưu trực tiếp khán giả.',
+    'Trấn Thành, Trường Giang, Lê Dương Bảo Lâm',
+    'Dàn danh hài đình đám sẽ mang đến những tràng cười sảng khoái.',
+    'Nhà hát Hòa Bình',
+    '240 Đường 3 Tháng 2, Phường 12, Quận 10, TP.HCM',
+    '2025-12-28 20:00:00',
+    '2025-12-28 19:00:00',
+    '/images/concert-comedy.jpg',
+    '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 200,400 Q 400,500 600,400" fill="none" stroke="#f1daff" stroke-width="25"/></svg>',
+    'DRAFT',
+    '2025-11-01 10:00:00',
+    '11111111-0000-0000-0000-000000000003'
+  )
 ON CONFLICT (id) DO NOTHING;
 
--- Guest list sample for Concert 1
+-- 3. Ticket Types
+INSERT INTO ticket_types (id, concert_id, name, price, total_quantity, remaining_quantity, max_per_user, zone_id)
+VALUES
+  -- Anh Trai Say Hi
+  ('d0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'SVIP - Sân khấu gần', 5500000.00, 200, 45, 2, 'ZONE_SVIP'),
+  ('d0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000001', 'VIP - Khu vực ưu tiên', 3800000.00, 2000, 820, 4, 'ZONE_VIP'),
+  ('d0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', 'CAT 1 - Hạng nhất', 2500000.00, 5000, 2340, 4, 'ZONE_CAT1'),
+  ('d0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000001', 'CAT 2 - Hạng nhì', 1500000.00, 8000, 5600, 6, 'ZONE_CAT2'),
+  ('d0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000001', 'GA - Khán đài', 800000.00, 14800, 10200, 6, 'ZONE_GA'),
+
+  -- Chi Dep
+  ('d0000000-0000-0000-0000-000000000006', 'e0000000-0000-0000-0000-000000000002', 'SVIP - Platinum', 5000000.00, 300, 82, 2, 'ZONE_SVIP'),
+  ('d0000000-0000-0000-0000-000000000007', 'e0000000-0000-0000-0000-000000000002', 'VIP - Gold', 3500000.00, 3000, 1650, 4, 'ZONE_VIP'),
+  ('d0000000-0000-0000-0000-000000000008', 'e0000000-0000-0000-0000-000000000002', 'CAT 1', 2200000.00, 5000, 3200, 4, 'ZONE_CAT1'),
+  ('d0000000-0000-0000-0000-000000000009', 'e0000000-0000-0000-0000-000000000002', 'GA - General', 600000.00, 10700, 8900, 8, 'ZONE_GA'),
+
+  -- Rap Viet
+  ('d0000000-0000-0000-0000-000000000010', 'e0000000-0000-0000-0000-000000000003', 'FANZ', 4500000.00, 500, 500, 4, 'ZONE_FANZ'),
+  ('d0000000-0000-0000-0000-000000000011', 'e0000000-0000-0000-0000-000000000003', 'VIP', 2500000.00, 2000, 2000, 4, 'ZONE_VIP'),
+  ('d0000000-0000-0000-0000-000000000012', 'e0000000-0000-0000-0000-000000000003', 'GA', 990000.00, 8000, 8000, 8, 'ZONE_GA'),
+
+  -- The Masked Singer
+  ('d0000000-0000-0000-0000-000000000013', 'e0000000-0000-0000-0000-000000000004', 'Diamond', 6000000.00, 100, 5, 2, 'ZONE_DIAMOND'),
+  ('d0000000-0000-0000-0000-000000000014', 'e0000000-0000-0000-0000-000000000004', 'Platinum', 4000000.00, 500, 230, 4, 'ZONE_PLATINUM'),
+  ('d0000000-0000-0000-0000-000000000015', 'e0000000-0000-0000-0000-000000000004', 'Gold', 2000000.00, 2000, 1500, 4, 'ZONE_GOLD'),
+
+  -- Sun & Moon EDM
+  ('d0000000-0000-0000-0000-000000000016', 'e0000000-0000-0000-0000-000000000005', 'VVIP', 8000000.00, 50, 50, 2, 'ZONE_VVIP'),
+  ('d0000000-0000-0000-0000-000000000017', 'e0000000-0000-0000-0000-000000000005', 'GA - Early Bird', 1200000.00, 2000, 2000, 6, 'ZONE_GA_EARLY'),
+  ('d0000000-0000-0000-0000-000000000018', 'e0000000-0000-0000-0000-000000000005', 'GA - Regular', 1800000.00, 8000, 8000, 6, 'ZONE_GA_REG'),
+
+  -- Lofi Night
+  ('d0000000-0000-0000-0000-000000000019', 'e0000000-0000-0000-0000-000000000006', 'VIP - Có bàn', 1500000.00, 100, 20, 4, 'ZONE_VIP'),
+  ('d0000000-0000-0000-0000-000000000020', 'e0000000-0000-0000-0000-000000000006', 'Standard', 600000.00, 400, 150, 4, 'ZONE_STD'),
+
+  -- K-Pop SuperFest
+  ('d0000000-0000-0000-0000-000000000021', 'e0000000-0000-0000-0000-000000000007', 'Platinum', 9800000.00, 200, 200, 2, 'ZONE_PLAT'),
+  ('d0000000-0000-0000-0000-000000000022', 'e0000000-0000-0000-0000-000000000007', 'CAT 1', 6800000.00, 3000, 3000, 4, 'ZONE_CAT1'),
+  ('d0000000-0000-0000-0000-000000000023', 'e0000000-0000-0000-0000-000000000007', 'CAT 2', 4500000.00, 5000, 5000, 4, 'ZONE_CAT2'),
+  ('d0000000-0000-0000-0000-000000000024', 'e0000000-0000-0000-0000-000000000007', 'GA', 2500000.00, 15000, 15000, 4, 'ZONE_GA'),
+
+  -- Jazz under the Stars
+  ('d0000000-0000-0000-0000-000000000025', 'e0000000-0000-0000-0000-000000000008', 'Premium', 3500000.00, 150, 40, 4, 'ZONE_PREM'),
+  ('d0000000-0000-0000-0000-000000000026', 'e0000000-0000-0000-0000-000000000008', 'Classic', 1800000.00, 350, 120, 6, 'ZONE_CLASSIC'),
+
+  -- Rock Storm
+  ('d0000000-0000-0000-0000-000000000027', 'e0000000-0000-0000-0000-000000000009', 'Fan Zone', 1500000.00, 1000, 450, 6, 'ZONE_FAN'),
+  ('d0000000-0000-0000-0000-000000000028', 'e0000000-0000-0000-0000-000000000009', 'GA', 500000.00, 5000, 2300, 10, 'ZONE_GA'),
+
+  -- Comedy Night
+  ('d0000000-0000-0000-0000-000000000029', 'e0000000-0000-0000-0000-000000000010', 'VIP', 2500000.00, 500, 500, 4, 'ZONE_VIP'),
+  ('d0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000010', 'Normal', 800000.00, 1500, 1500, 6, 'ZONE_NORMAL')
+ON CONFLICT (id) DO NOTHING;
+
+-- 4. Orders
+INSERT INTO orders (id, user_id, concert_id, total_amount, status, idempotency_key, payment_method, payment_ref, created_at, paid_at)
+VALUES
+  ('f0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 5000000.00, 'COMPLETED', 'idem-user-1-001', 'VNPAY', 'VNPAY-9812739128', '2025-07-02 10:30:00', '2025-07-02 10:32:00'),
+  ('f0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000002', 3500000.00, 'COMPLETED', 'idem-user-2-001', 'MOMO', 'MOMO-12309812', '2025-09-02 14:15:00', '2025-09-02 14:16:00'),
+  ('f0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000004', 6000000.00, 'COMPLETED', 'idem-user-3-001', 'CREDIT_CARD', 'VISA-0912', '2025-08-02 11:00:00', '2025-08-02 11:01:00')
+ON CONFLICT (id) DO NOTHING;
+
+-- 5. Order Items
+INSERT INTO order_items (order_id, ticket_type_id, quantity, unit_price)
+VALUES
+  ('f0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000003', 2, 2500000.00),
+  ('f0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000007', 1, 3500000.00),
+  ('f0000000-0000-0000-0000-000000000003', 'd0000000-0000-0000-0000-000000000013', 1, 6000000.00);
+
+-- 6. Tickets
+INSERT INTO tickets (id, order_id, ticket_type_id, user_id, qr_code, status)
+VALUES
+  ('22222222-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000001', 'TBOX-ATSH-001-CAT1-A12-2025', 'VALID'),
+  ('22222222-0000-0000-0000-000000000002', 'f0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000001', 'TBOX-ATSH-002-CAT1-A13-2025', 'VALID'),
+  ('22222222-0000-0000-0000-000000000003', 'f0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000007', 'b0000000-0000-0000-0000-000000000002', 'TBOX-CDDGRS-003-VIP-V3-2025', 'VALID'),
+  ('22222222-0000-0000-0000-000000000004', 'f0000000-0000-0000-0000-000000000003', 'd0000000-0000-0000-0000-000000000013', 'b0000000-0000-0000-0000-000000000003', 'TBOX-TMS-001-DIA-D1-2025', 'VALID')
+ON CONFLICT (id) DO NOTHING;
+
+-- 7. Guest List
 INSERT INTO guest_list (concert_id, guest_name, guest_email, guest_phone, sponsor_name, zone, status)
 VALUES
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 1', 'guest1@ticketbox.vn', '0951827479', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 2', 'guest2@ticketbox.vn', '0972216647', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 3', 'guest3@ticketbox.vn', '0987663911', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 4', 'guest4@ticketbox.vn', '0909677496', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 5', 'guest5@ticketbox.vn', '0976852896', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 6', 'guest6@ticketbox.vn', '0930945689', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 7', 'guest7@ticketbox.vn', '0947683512', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 8', 'guest8@ticketbox.vn', '0939050237', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 9', 'guest9@ticketbox.vn', '0978767070', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 10', 'guest10@ticketbox.vn', '0957957795', 'Sponsor 1', 'SVIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 11', 'guest11@ticketbox.vn', '0988739427', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 12', 'guest12@ticketbox.vn', '0944783628', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 13', 'guest13@ticketbox.vn', '0961181390', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 14', 'guest14@ticketbox.vn', '0999001182', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 15', 'guest15@ticketbox.vn', '0944298625', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 16', 'guest16@ticketbox.vn', '0973303177', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 17', 'guest17@ticketbox.vn', '0954457417', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 18', 'guest18@ticketbox.vn', '0975807415', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 19', 'guest19@ticketbox.vn', '0979551297', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 20', 'guest20@ticketbox.vn', '0915694333', 'Sponsor 1', 'SVIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 21', 'guest21@ticketbox.vn', '0985258999', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 22', 'guest22@ticketbox.vn', '0946430582', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 23', 'guest23@ticketbox.vn', '0972868586', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 24', 'guest24@ticketbox.vn', '0925850171', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 25', 'guest25@ticketbox.vn', '0900774073', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 26', 'guest26@ticketbox.vn', '0951116988', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 27', 'guest27@ticketbox.vn', '0941508196', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 28', 'guest28@ticketbox.vn', '0999275399', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 29', 'guest29@ticketbox.vn', '0905950756', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 30', 'guest30@ticketbox.vn', '0958140902', 'Sponsor 1', 'SVIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 31', 'guest31@ticketbox.vn', '0902388758', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 32', 'guest32@ticketbox.vn', '0956898391', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 33', 'guest33@ticketbox.vn', '0963235464', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 34', 'guest34@ticketbox.vn', '0916183341', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 35', 'guest35@ticketbox.vn', '0905210775', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 36', 'guest36@ticketbox.vn', '0902240933', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 37', 'guest37@ticketbox.vn', '0981962392', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 38', 'guest38@ticketbox.vn', '0937887855', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 39', 'guest39@ticketbox.vn', '0975263350', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 40', 'guest40@ticketbox.vn', '0949482570', 'Sponsor 1', 'SVIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 41', 'guest41@ticketbox.vn', '0962909425', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 42', 'guest42@ticketbox.vn', '0956323615', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 43', 'guest43@ticketbox.vn', '0997446331', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 44', 'guest44@ticketbox.vn', '0958569252', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 45', 'guest45@ticketbox.vn', '0955489896', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 46', 'guest46@ticketbox.vn', '0935461428', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 47', 'guest47@ticketbox.vn', '0945047636', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 48', 'guest48@ticketbox.vn', '0903708316', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 49', 'guest49@ticketbox.vn', '0920781306', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 50', 'guest50@ticketbox.vn', '0988553462', 'Sponsor 1', 'SVIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 51', 'guest51@ticketbox.vn', '0947530587', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 52', 'guest52@ticketbox.vn', '0906515485', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 53', 'guest53@ticketbox.vn', '0979537625', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 54', 'guest54@ticketbox.vn', '0971862476', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 55', 'guest55@ticketbox.vn', '0979813560', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 56', 'guest56@ticketbox.vn', '0940989089', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 57', 'guest57@ticketbox.vn', '0995424035', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 58', 'guest58@ticketbox.vn', '0974167527', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 59', 'guest59@ticketbox.vn', '0982227618', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 60', 'guest60@ticketbox.vn', '0915591445', 'Sponsor 1', 'SVIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 61', 'guest61@ticketbox.vn', '0955211299', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 62', 'guest62@ticketbox.vn', '0909690638', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 63', 'guest63@ticketbox.vn', '0955325497', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 64', 'guest64@ticketbox.vn', '0916537472', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 65', 'guest65@ticketbox.vn', '0989792899', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 66', 'guest66@ticketbox.vn', '0921270427', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 67', 'guest67@ticketbox.vn', '0937912389', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 68', 'guest68@ticketbox.vn', '0970121346', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 69', 'guest69@ticketbox.vn', '0983465779', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 70', 'guest70@ticketbox.vn', '0913357904', 'Sponsor 1', 'SVIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 71', 'guest71@ticketbox.vn', '0946006149', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 72', 'guest72@ticketbox.vn', '0944213761', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 73', 'guest73@ticketbox.vn', '0949751013', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 74', 'guest74@ticketbox.vn', '0952310568', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 75', 'guest75@ticketbox.vn', '0926170846', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 76', 'guest76@ticketbox.vn', '0904167006', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 77', 'guest77@ticketbox.vn', '0965520619', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 78', 'guest78@ticketbox.vn', '0964380979', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 79', 'guest79@ticketbox.vn', '0925262764', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 80', 'guest80@ticketbox.vn', '0966632596', 'Sponsor 1', 'SVIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 81', 'guest81@ticketbox.vn', '0995257784', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 82', 'guest82@ticketbox.vn', '0927111889', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 83', 'guest83@ticketbox.vn', '0925375008', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 84', 'guest84@ticketbox.vn', '0967253239', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 85', 'guest85@ticketbox.vn', '0978200651', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 86', 'guest86@ticketbox.vn', '0948142076', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 87', 'guest87@ticketbox.vn', '0901115020', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 88', 'guest88@ticketbox.vn', '0934361042', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 89', 'guest89@ticketbox.vn', '0910720554', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 90', 'guest90@ticketbox.vn', '0995652135', 'Sponsor 1', 'SVIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 91', 'guest91@ticketbox.vn', '0902268265', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 92', 'guest92@ticketbox.vn', '0918584047', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 93', 'guest93@ticketbox.vn', '0990640232', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 94', 'guest94@ticketbox.vn', '0991912331', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 95', 'guest95@ticketbox.vn', '0995384120', 'Sponsor 1', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 96', 'guest96@ticketbox.vn', '0997217046', 'Sponsor 2', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 97', 'guest97@ticketbox.vn', '0957399411', 'Sponsor 3', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 98', 'guest98@ticketbox.vn', '0926366617', 'Sponsor 4', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 99', 'guest99@ticketbox.vn', '0929591615', 'Sponsor 5', 'VIP', 'APPROVED'),
-  ('e0000000-0000-0000-0000-000000000001', 'Khách Mời 100', 'guest100@ticketbox.vn', '0993969726', 'Sponsor 1', 'SVIP', 'APPROVED')
-ON CONFLICT DO NOTHING;
+  ('e0000000-0000-0000-0000-000000000001', 'Lê Quỳnh Chi', 'quynhchi@vtv.vn', '0911223344', 'VTV3', 'SVIP', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000001', 'Nguyễn Thái Bình', 'thaibinh@samsung.com', '0922334455', 'Samsung Vietnam', 'VIP', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000001', 'Trần Hoài Nam', 'hoainam@vietcombank.com.vn', '0933445566', 'Vietcombank', 'VIP', 'PENDING'),
+  ('e0000000-0000-0000-0000-000000000002', 'Phạm Quỳnh Anh', 'quynhanh@grab.com', '0944556677', 'Grab Vietnam', 'SVIP', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000002', 'Đỗ Trung Hiếu', 'trunghieu@vinamilk.com.vn', '0955667788', 'Vinamilk', 'VIP', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000003', 'Bùi Xuân Hòa', 'xuanhoa@pepsico.com', '0966778899', 'Suntory PepsiCo', 'FANZ', 'PENDING'),
+  ('e0000000-0000-0000-0000-000000000004', 'Vũ Hà My', 'hamy@shopee.vn', '0977889900', 'Shopee Vietnam', 'Diamond', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000005', 'Nguyễn Thị Lý', 'lynguyen@heineken.com', '0988990011', 'Heineken Vietnam', 'VVIP', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000005', 'Trần Bảo Sơn', 'son.tran@tigerbeer.com', '0911002233', 'Tiger Beer', 'VVIP', 'PENDING'),
+  ('e0000000-0000-0000-0000-000000000006', 'Phạm Minh Châu', 'chaupham@highlandscoffee.com.vn', '0922113344', 'Highlands Coffee', 'VIP - Có bàn', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000007', 'Lý Hải Minh', 'minh.ly@samsung.com', '0933224455', 'Samsung Galaxy', 'Platinum', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000007', 'Vương Ngọc Anh', 'ngocanh@shopee.vn', '0944335566', 'Shopee Live', 'Platinum', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000008', 'Hoàng Xuân Bắc', 'bac.hoang@vietcombank.com.vn', '0955446677', 'Vietcombank Priority', 'Premium', 'APPROVED'),
+  ('e0000000-0000-0000-0000-000000000009', 'Ngô Kiến Quốc', 'quoc.ngo@monster.com', '0966557788', 'Monster Energy', 'Fan Zone', 'PENDING');
 
 SELECT 'TicketBox seed data loaded successfully!' AS status;

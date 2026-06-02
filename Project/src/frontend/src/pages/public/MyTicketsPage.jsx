@@ -18,7 +18,10 @@ function TicketQR({ data, size = 180 }) {
   return <canvas ref={canvasRef} className="rounded-xl mx-auto shadow-md" />;
 }
 
+import { useLanguage } from '../../contexts/LanguageContext';
+
 export default function MyTicketsPage() {
+  const { t } = useLanguage();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
@@ -43,28 +46,30 @@ export default function MyTicketsPage() {
   if (loading) return <div className="min-h-screen flex items-center justify-center"><LoadingSpinner text="Đang tải vé..." /></div>;
 
   return (
-    <div className="min-h-screen bg-[#050505] pt-24 pb-20">
+    <div className="min-h-screen bg-background pt-24 pb-20">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-[64px]">
-        <div className="flex items-end justify-between mb-10 pb-6 border-b border-[#2C2C31]">
+        <div className="flex items-end justify-between mb-10 pb-6 border-b border-outline-variant">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-primary/20 text-primary flex items-center justify-center border border-primary/30">
+            <div className="w-12 h-12 rounded-xl bg-primary-container text-on-primary-container border-primary text-primary flex items-center justify-center border border-primary">
               <Ticket size={24} />
             </div>
             <div>
-              <h2 className="font-sora text-3xl font-extrabold text-on-surface">Vé của tôi</h2>
-              <p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">Đã mua {tickets.length} vé</p>
+              <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('ticket.myTickets')}</h2>
+              <p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
+                {t('ticket.boughtCount').replace('{count}', tickets.length)}
+              </p>
             </div>
           </div>
         </div>
 
         {tickets.length === 0 ? (
-          <div className="py-20 flex flex-col items-center justify-center border-2 border-dashed border-[#2C2C31] rounded-2xl bg-[#121214] max-w-lg mx-auto">
+          <div className="py-20 flex flex-col items-center justify-center border-2 border-dashed border-outline-variant rounded-2xl bg-surface max-w-lg mx-auto">
             <div className="w-20 h-20 bg-surface-container rounded-full flex items-center justify-center text-outline-variant mb-6">
               <QrCode size={32} />
             </div>
-            <h3 className="font-sora text-xl font-bold mb-2">Chưa có vé nào</h3>
-            <p className="text-on-surface-variant mb-8 text-center px-6">Bạn chưa sở hữu bất kỳ vé concert nào. Khám phá các sự kiện và đặt vé ngay!</p>
-            <a href="/" className="px-6 py-3 bg-white text-black font-bold rounded-full hover:bg-gray-200 transition-colors">Khám phá concert</a>
+            <h3 className="font-sora text-xl font-bold mb-2">{t('ticket.emptyTitle')}</h3>
+            <p className="text-on-surface-variant mb-8 text-center px-6">{t('ticket.emptyDesc')}</p>
+            <a href="/" className="px-6 py-3 bg-white text-black font-bold rounded-full hover:bg-gray-200 transition-colors">{t('ticket.explore')}</a>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
@@ -72,7 +77,7 @@ export default function MyTicketsPage() {
               const isSelected = selected === ticket.id;
               return (
                 <div key={ticket.id} 
-                  className={`flex flex-col bg-[#121214] rounded-2xl cursor-pointer transition-all duration-500 overflow-hidden shadow-lg border border-[#2C2C31] hover:border-primary/50 group ${isSelected ? 'scale-105 z-10 shadow-[0_20px_40px_rgba(157,0,255,0.2)]' : 'hover:-translate-y-1'}`} 
+                  className={`flex flex-col bg-surface rounded-2xl cursor-pointer transition-all duration-500 overflow-hidden shadow-lg border border-outline-variant hover:border-primary/50 group ${isSelected ? 'scale-105 z-10 shadow-[0_20px_40px_rgba(157,0,255,0.2)]' : 'hover:-translate-y-1'}`} 
                   onClick={() => setSelected(isSelected ? null : ticket.id)}
                 >
                   {/* Ticket Top */}
@@ -84,44 +89,66 @@ export default function MyTicketsPage() {
                     <h4 className="font-sora text-lg font-bold text-on-surface mb-4 leading-tight group-hover:text-primary-fixed-dim transition-colors">{ticket.concertTitle}</h4>
                     
                     <div className="space-y-2 mb-4">
-                      <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant bg-[#1A1A1E] border border-[#2C2C31] p-2 rounded-lg">
-                        <Calendar size={14} className="text-primary"/> <span>{formatDate(ticket.concertDate)}</span>
+                      <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant bg-surface-container border border-outline-variant p-2 rounded-lg">
+                        <Calendar size={14} className="text-primary"/> <span>{t('ticket.event')}: {formatDate(ticket.concertDate)}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant bg-[#1A1A1E] border border-[#2C2C31] p-2 rounded-lg">
-                        <Clock size={14} className="text-secondary"/> <span>{formatTime(ticket.concertDate)}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant bg-[#1A1A1E] border border-[#2C2C31] p-2 rounded-lg">
+                      <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant bg-surface-container border border-outline-variant p-2 rounded-lg">
                         <MapPin size={14} className="text-tertiary shrink-0"/> <span className="truncate">{ticket.venue}</span>
+                      </div>
+                      {ticket.purchaseDate && (
+                        <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant bg-surface-container border border-outline-variant p-2 rounded-lg">
+                          <Clock size={14} className="text-secondary"/> <span>{t('ticket.bought')}: {formatDate(ticket.purchaseDate)}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant bg-surface-container border border-outline-variant p-2 rounded-lg">
+                        <span className={`px-2 py-0.5 rounded-full font-bold uppercase tracking-wider text-[10px] ${
+                          ticket.status === 'PAID' ? 'bg-primary-container text-on-primary-container border-primary text-primary border border-primary' : 
+                          ticket.status === 'PENDING' ? 'bg-secondary-container text-on-secondary-container text-secondary border border-secondary' : 
+                          'bg-error-container text-on-error-container text-error border border-error'
+                        }`}>
+                          {ticket.status === 'PAID' ? t('ticket.statusPaid') : ticket.status === 'PENDING' ? t('ticket.statusPending') : t('ticket.statusCancelled')}
+                        </span>
                       </div>
                     </div>
                     
-                    <div className="mt-4 p-3 border border-white/10 rounded-xl bg-white/5 backdrop-blur-sm text-center">
-                      <div className="text-[10px] uppercase font-bold text-outline-variant mb-1 tracking-widest">Khu vực / Ghế</div>
+                    <div className="mt-4 p-3 border border-outline-variant rounded-xl bg-surface-container-high backdrop-blur-sm text-center">
+                      <div className="text-[10px] uppercase font-bold text-outline-variant mb-1 tracking-widest">{t('ticket.seatInfo')}</div>
                       <div className="font-sora text-lg font-extrabold text-white" style={{ color: ticket.color }}>{ticket.seatInfo}</div>
                     </div>
                   </div>
                   
                   {/* Ticket Divider */}
-                  <div className="relative h-6 flex items-center bg-[#121214]">
-                    <div className="absolute -left-3 w-6 h-6 rounded-full bg-[#050505] border-r border-[#2C2C31]" />
-                    <div className="w-full border-t-2 border-dashed border-[#2C2C31] mx-4 opacity-50" />
-                    <div className="absolute -right-3 w-6 h-6 rounded-full bg-[#050505] border-l border-[#2C2C31]" />
+                  <div className="relative h-6 flex items-center bg-surface">
+                    <div className="absolute -left-3 w-6 h-6 rounded-full bg-background border-r border-outline-variant" />
+                    <div className="w-full border-t-2 border-dashed border-outline-variant mx-4 opacity-50" />
+                    <div className="absolute -right-3 w-6 h-6 rounded-full bg-background border-l border-outline-variant" />
                   </div>
                   
                   {/* Ticket Bottom (QR) */}
-                  <div className="p-6 bg-[#121214] flex flex-col items-center justify-center text-center">
-                    <div className={`transition-all duration-500 bg-white p-2 rounded-2xl shadow-inner ${isSelected ? 'scale-110 mb-6' : 'scale-100 mb-4'}`}>
-                      <TicketQR data={ticket.qrData} size={isSelected ? 180 : 120} />
-                    </div>
-                    <p className="text-xs text-outline-variant mb-4 font-medium italic">
-                      {isSelected ? 'Nhấn để thu nhỏ' : 'Nhấn vào vé để phóng to mã QR'}
-                    </p>
-                    <button 
-                      className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-surface-container hover:bg-primary hover:text-on-primary transition-all text-sm font-bold text-on-surface border border-[#2C2C31]" 
-                      onClick={(e) => { e.stopPropagation(); handleDownload(ticket); }}
-                    >
-                      <Download size={16} /> Tải mã QR về máy
-                    </button>
+                  <div className="p-6 bg-surface flex flex-col items-center justify-center text-center">
+                    {ticket.status === 'PAID' && (!ticket.expiryDate || new Date(ticket.expiryDate) > new Date()) ? (
+                      <>
+                        <div className={`transition-all duration-500 bg-white p-2 rounded-2xl shadow-inner ${isSelected ? 'scale-110 mb-6' : 'scale-100 mb-4'}`}>
+                          <TicketQR data={ticket.qrData} size={isSelected ? 180 : 120} />
+                        </div>
+                        <p className="text-xs text-outline-variant mb-4 font-medium italic">
+                          {isSelected ? t('ticket.clickToMinimize') : t('ticket.clickToZoom')}
+                        </p>
+                        <button 
+                          className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-surface-container hover:bg-primary hover:text-on-primary transition-all text-sm font-bold text-on-surface border border-outline-variant" 
+                          onClick={(e) => { e.stopPropagation(); handleDownload(ticket); }}
+                        >
+                          <Download size={16} /> {t('ticket.downloadQr')}
+                        </button>
+                      </>
+                    ) : (
+                      <div className="py-8 flex flex-col items-center opacity-50">
+                        <QrCode size={48} className="mb-2" />
+                        <span className="text-sm font-bold">
+                          {ticket.status === 'PENDING' ? t('ticket.notPaid') : ticket.status === 'CANCELLED' ? t('ticket.statusCancelled') : t('ticket.expired')}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               );

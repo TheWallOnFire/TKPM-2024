@@ -1,7 +1,9 @@
-const { Order, OrderItem, Concert, TicketType, Ticket, User, sequelize } = require('../../models');
+const { Order, OrderItem, Concert, TicketType, Ticket, User, CheckInSync, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const adminService = require('../../services/admin.service');
 
 /**
  * GET /api/admin/dashboard
@@ -77,73 +79,30 @@ exports.getConcertRevenue = async (req, res) => {
   }
 
   try {
-    const concert = await Concert.findByPk(id, {
-      include: [{
-        model: TicketType,
-        as: 'ticketTypes',
-        attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'zoneId']
-      }]
-    });
-
-    if (!concert) {
-      return res.status(404).json({ error: 'Concert không tồn tại.' });
-    }
-
-    // Revenue per ticket type
-    const revenueByType = await OrderItem.findAll({
-      attributes: [
-        'ticketTypeId',
-        [sequelize.fn('SUM', sequelize.col('quantity')), 'totalSold'],
-        [sequelize.fn('SUM', sequelize.literal('"quantity" * "unit_price"')), 'revenue']
-      ],
-      include: [{
-        model: Order,
-        where: { concertId: id, status: 'PAID' },
-        attributes: []
-      }],
-      group: ['ticketTypeId'],
-      raw: true
-    });
-
-    // Map ticket type names
-    const typeMap = {};
-    if (concert.ticketTypes) {
-      concert.ticketTypes.forEach(tt => {
-        typeMap[tt.id] = { name: tt.name, price: tt.price, totalQuantity: tt.totalQuantity, remainingQuantity: tt.remainingQuantity, zoneId: tt.zoneId };
-      });
-    }
-
-    const breakdown = revenueByType.map(r => ({
-      ticketTypeId: r.ticketTypeId,
-      ...typeMap[r.ticketTypeId],
-      totalSold: parseInt(r.totalSold),
-      revenue: parseFloat(r.revenue)
-    }));
-
-    const totalRevenue = breakdown.reduce((sum, b) => sum + b.revenue, 0);
-    const totalSold = breakdown.reduce((sum, b) => sum + b.totalSold, 0);
-
-    // Order count
-    const orderCount = await Order.count({ where: { concertId: id, status: 'PAID' } });
-
-    return res.json({
-      concert: {
-        id: concert.id,
-        title: concert.title,
-        venue: concert.venue,
-        eventDate: concert.eventDate,
-        status: concert.status
-      },
-      revenue: {
-        total: totalRevenue,
-        totalSold,
-        orderCount,
-        breakdown
-      }
-    });
+    const stats = await adminService.getConcertRevenueStats(id);
+    return res.json(stats);
   } catch (err) {
     console.error('[Admin] Concert revenue error:', err);
+    if (err.message === 'Concert không tồn tại.') {
+      return res.status(404).json({ error: err.message });
+    }
     return res.status(500).json({ error: 'Lỗi server khi lấy doanh thu concert.' });
+  }
+};
+
+/**
+ * GET /api/admin/revenue-timeline
+ * ADMIN — Doanh thu theo ngày (30 ngày gần nhất)
+ */
+exports.getRevenueTimeline = async (req, res) => {
+  const days = parseInt(req.query.days) || 30;
+
+  try {
+    const stats = await adminService.getRevenueTimelineStats(days);
+    return res.json(stats);
+  } catch (err) {
+    console.error('[Admin] Revenue timeline error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi lấy thống kê doanh thu.' });
   }
 };
 

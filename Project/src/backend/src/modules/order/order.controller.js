@@ -6,7 +6,7 @@ const { createPaymentLink } = require('../../services/paymentService');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ORDER_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
+const ORDER_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
 
 const LUA_SCRIPT_RESERVE_TICKET = `
   local stockKey = KEYS[1]
@@ -28,19 +28,22 @@ const LUA_SCRIPT_RESERVE_TICKET = `
     return -1
   end
 
-  local userPurchased = redis.call('GET', userLimitKey)
-  if userPurchased == false then
-    userPurchased = 0
-  else
-    userPurchased = tonumber(userPurchased)
-  end
+  if userLimitKey ~= "GUEST" then
+    local userPurchased = redis.call('GET', userLimitKey)
+    if userPurchased == false then
+      userPurchased = 0
+    else
+      userPurchased = tonumber(userPurchased)
+    end
 
-  if (userPurchased + quantity) > maxPerUser then
-    return -2
+    if (userPurchased + quantity) > maxPerUser then
+      return -2
+    end
+
+    redis.call('INCRBY', userLimitKey, quantity)
   end
 
   redis.call('DECRBY', stockKey, quantity)
-  redis.call('INCRBY', userLimitKey, quantity)
 
   return 1
 `;
@@ -53,8 +56,12 @@ const LUA_SCRIPT_RESERVE_TICKET = `
  * BullMQ delay để tự hủy đơn hết hạn.
  */
 exports.createOrder = async (req, res) => {
-  const { concertId, items, idempotencyKey } = req.body;
-  const userId = req.user.id;
+  const { concertId, items, idempotencyKey, guestName, guestEmail, guestPhone, guestFacebook } = req.body;
+  const userId = req.user ? req.user.id : null;
+
+  if (!userId && (!guestName || !guestEmail || !guestPhone)) {
+    return res.status(400).json({ error: 'Khách vãng lai cần cung cấp họ tên, email và số điện thoại.' });
+  }
 
   if (!concertId || !items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Thiếu thông tin: concertId và items (mảng [{ticketTypeId, quantity}]).' });
@@ -116,16 +123,19 @@ exports.createOrder = async (req, res) => {
       }
 
       const stockKey = `concert:${concertId}:ticket:${ticketTypeId}:stock`;
-      const userLimitKey = `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
+      const userLimitKey = userId 
+        ? `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`
+        : `guest:${guestEmail}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
 
       // Initialize userLimitKey if not exists to ensure atomic check
       const limitExists = await redis.exists(userLimitKey);
       if (!limitExists) {
+        const whereClause = userId ? { userId } : { guestEmail };
         const existingCount = await OrderItem.sum('quantity', {
           include: [{
             model: Order,
             where: {
-              userId,
+              ...whereClause,
               concertId,
               status: ['PAID', 'PENDING']
             },
@@ -182,6 +192,10 @@ exports.createOrder = async (req, res) => {
     // Create Order
     const order = await Order.create({
       userId,
+      guestName: userId ? null : guestName,
+      guestEmail: userId ? null : guestEmail,
+      guestPhone: userId ? null : guestPhone,
+      guestFacebook: userId ? null : guestFacebook,
       concertId,
       totalAmount,
       status: 'PENDING',
@@ -294,7 +308,7 @@ exports.listOrders = async (req, res) => {
  */
 exports.getOrder = async (req, res) => {
   const { id } = req.params;
-  const userId = req.user.id;
+  const userId = req.user ? req.user.id : null;
 
   if (!uuidRegex.test(id)) {
     return res.status(400).json({ error: 'ID đơn hàng không hợp lệ.' });
@@ -302,7 +316,7 @@ exports.getOrder = async (req, res) => {
 
   try {
     const order = await Order.findOne({
-      where: { id, userId },
+      where: userId ? { id, userId } : { id, userId: null },
       include: [
         { model: OrderItem, as: 'items' },
         { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate', 'coverImage'] },
@@ -327,7 +341,7 @@ exports.getOrder = async (req, res) => {
  */
 exports.payOrder = async (req, res) => {
   const { id } = req.params;
-  const userId = req.user.id;
+  const userId = req.user ? req.user.id : null;
 
   if (!uuidRegex.test(id)) {
     return res.status(400).json({ error: 'ID đơn hàng không hợp lệ.' });
@@ -335,7 +349,7 @@ exports.payOrder = async (req, res) => {
 
   try {
     const order = await Order.findOne({
-      where: { id, userId }
+      where: userId ? { id, userId } : { id, userId: null }
     });
 
     if (!order) {
@@ -365,7 +379,7 @@ exports.payOrder = async (req, res) => {
  */
 exports.cancelOrder = async (req, res) => {
   const { id } = req.params;
-  const userId = req.user.id;
+  const userId = req.user ? req.user.id : null;
 
   if (!uuidRegex.test(id)) {
     return res.status(400).json({ error: 'ID đơn hàng không hợp lệ.' });
@@ -374,7 +388,7 @@ exports.cancelOrder = async (req, res) => {
   const transaction = await sequelize.transaction();
   try {
     const order = await Order.findOne({
-      where: { id, userId },
+      where: userId ? { id, userId } : { id, userId: null },
       include: [{ model: OrderItem, as: 'items' }],
       transaction
     });
@@ -404,7 +418,9 @@ exports.cancelOrder = async (req, res) => {
 
       // 2. Restore Redis stock and limit
       const stockKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
-      const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
+      const userLimitKey = order.userId 
+        ? `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`
+        : `guest:${order.guestEmail}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
       
       await redis.incrby(stockKey, item.quantity);
       await redis.decrby(userLimitKey, item.quantity);

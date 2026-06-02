@@ -14,22 +14,25 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (token) {
       const payload = parseToken(token);
-      if (payload && payload.exp > Date.now()) {
-        authService.getProfile()
-          .then(profile => {
-            setUser(profile);
-          })
-          .catch(() => {
-            localStorage.removeItem('ticketbox_token');
-            setToken(null);
-            setUser(null);
-          })
-          .finally(() => setIsLoading(false));
-      } else {
-        localStorage.removeItem('ticketbox_token');
-        setToken(null);
-        setIsLoading(false);
+      if (payload) {
+        const expMs = payload.exp < 10000000000 ? payload.exp * 1000 : payload.exp;
+        if (expMs > Date.now()) {
+          authService.getProfile()
+            .then(profile => {
+              setUser(profile);
+            })
+            .catch(() => {
+              localStorage.removeItem('ticketbox_token');
+              setToken(null);
+              setUser(null);
+            })
+            .finally(() => setIsLoading(false));
+          return;
+        }
       }
+      localStorage.removeItem('ticketbox_token');
+      setToken(null);
+      setIsLoading(false);
     } else {
       setIsLoading(false);
     }
@@ -57,6 +60,10 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const updateUser = useCallback((updatedFields) => {
+    setUser(prev => prev ? { ...prev, ...updatedFields } : prev);
+  }, []);
+
   const value = {
     user,
     token,
@@ -66,6 +73,7 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
+    updateUser,
   };
 
   return (

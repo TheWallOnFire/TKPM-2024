@@ -289,6 +289,44 @@ router.post('/:id/upload-pdf', authenticateToken, authorize('ADMIN', 'ORGANIZER'
  */
 router.post('/:id/import-guests', authenticateToken, authorize('ADMIN', 'ORGANIZER'), upload.single('csv'), concertController.importGuests);
 
+/**
+ * @openapi
+ * /api/concerts/{id}/import-guests-json:
+ *   post:
+ *     summary: Import danh sách khách mời từ JSON (ADMIN only)
+ *     tags: [Admin - Concert]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: array
+ *             items:
+ *               type: object
+ *               properties:
+ *                 guestName:
+ *                   type: string
+ *                 guestEmail:
+ *                   type: string
+ *                 guestPhone:
+ *                   type: string
+ *                 sponsorName:
+ *                   type: string
+ *                 zone:
+ *                   type: string
+ *     responses:
+ *       200:
+ *         description: Đã import thành công
+ */
+router.post('/:id/import-guests-json', authenticateToken, authorize('ADMIN', 'ORGANIZER'), concertController.importGuestsJson);
+
 // Error handler for Multer errors
 router.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {

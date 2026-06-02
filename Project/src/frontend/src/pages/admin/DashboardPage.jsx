@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { TrendingUp, Ticket, Music, Calendar, ArrowUpRight, ArrowDownRight, DollarSign } from 'lucide-react';
@@ -9,6 +10,7 @@ import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Toolti
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 export default function DashboardPage() {
+  const { t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -16,8 +18,8 @@ export default function DashboardPage() {
     adminService.getStats().then(setStats).catch(console.error).finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="min-h-[50vh] flex items-center justify-center"><LoadingSpinner text="Đang tải dashboard..." /></div>;
-  if (!stats) return <div className="text-center text-error p-8">Không thể tải dữ liệu</div>;
+  if (loading) return <div className="min-h-[50vh] flex items-center justify-center"><LoadingSpinner text={t('common.loading')} /></div>;
+  if (!stats) return <div className="text-center text-error p-8">{t('common.noData')}</div>;
 
   const chartData = {
     labels: stats.revenueByMonth.map(r => r.month),
@@ -64,16 +66,16 @@ export default function DashboardPage() {
   };
 
   const kpis = [
-    { label: 'Tổng doanh thu', value: formatCurrency(stats.totalRevenue), icon: DollarSign, color: 'text-primary', bg: 'bg-primary/10', border: 'border-primary/20', change: '+12%', isPositive: true },
+    { label: 'Tổng doanh thu', value: formatCurrency(stats.totalRevenue), icon: DollarSign, color: 'text-primary', bg: 'bg-primary-container text-on-primary-container border-primary', border: 'border-primary/20', change: '+12%', isPositive: true },
     { label: 'Vé đã bán', value: stats.totalTicketsSold.toLocaleString(), icon: Ticket, color: 'text-secondary', bg: 'bg-secondary/10', border: 'border-secondary/20', change: '+8%', isPositive: true },
     { label: 'Concert đang bán', value: stats.activeConcerts, icon: Music, color: 'text-tertiary', bg: 'bg-tertiary/10', border: 'border-tertiary/20', change: '' },
     { label: 'Sự kiện sắp tới', value: stats.upcomingEvents, icon: Calendar, color: 'text-success', bg: 'bg-success/10', border: 'border-success/20', change: '' },
   ];
 
   const statusMap = { 
-    COMPLETED: { label: 'Hoàn thành', class: 'bg-success/10 text-success border border-success/20' }, 
-    PENDING: { label: 'Chờ xử lý', class: 'bg-warning/10 text-warning border border-warning/20' }, 
-    FAILED: { label: 'Thất bại', class: 'bg-error/10 text-error border border-error/20' } 
+    COMPLETED: { label: t('admin.status.completed'), class: 'bg-success/10 text-success border border-success/20' }, 
+    PENDING: { label: t('admin.status.pending'), class: 'bg-warning/10 text-warning border border-warning/20' }, 
+    FAILED: { label: t('admin.status.failed'), class: 'bg-error-container text-on-error-container text-error border border-error/20' } 
   };
 
   return (
@@ -86,7 +88,7 @@ export default function DashboardPage() {
       {/* KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {kpis.map((kpi, i) => (
-          <div key={i} className={`bg-[#121214] border border-[#2C2C31] rounded-2xl p-6 flex flex-col hover:border-outline-variant transition-colors group relative overflow-hidden`}>
+          <div key={i} className={`bg-surface border border-outline-variant rounded-2xl p-6 flex flex-col hover:border-outline-variant transition-colors group relative overflow-hidden`}>
             <div className={`absolute -right-6 -top-6 w-24 h-24 rounded-full blur-2xl opacity-20 ${kpi.bg} group-hover:opacity-40 transition-opacity`} />
             <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 border ${kpi.bg} ${kpi.color} ${kpi.border}`}>
               <kpi.icon size={24} />
@@ -104,7 +106,7 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Revenue Chart */}
-        <div className="lg:col-span-2 bg-[#121214] border border-[#2C2C31] rounded-2xl p-6">
+        <div className="lg:col-span-2 bg-surface border border-outline-variant rounded-2xl p-6">
           <h4 className="font-sora text-lg font-bold text-on-surface mb-6">Doanh thu theo tháng</h4>
           <div className="h-[300px]">
             <Bar data={chartData} options={chartOptions} />
@@ -112,12 +114,12 @@ export default function DashboardPage() {
         </div>
 
         {/* Top Concerts */}
-        <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl p-6">
+        <div className="bg-surface border border-outline-variant rounded-2xl p-6">
           <h4 className="font-sora text-lg font-bold text-on-surface mb-6">Top Concert (Doanh thu)</h4>
           <div className="flex flex-col gap-4">
             {stats.topConcerts.map((c, i) => (
               <div key={i} className="flex items-center gap-4 p-3 rounded-xl hover:bg-surface-container transition-colors">
-                <div className="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center font-sora font-bold text-sm text-on-surface-variant border border-[#2C2C31]">
+                <div className="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center font-sora font-bold text-sm text-on-surface-variant border border-outline-variant">
                   {i + 1}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -134,12 +136,12 @@ export default function DashboardPage() {
       </div>
 
       {/* Recent Orders Table */}
-      <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl p-6 overflow-hidden">
+      <div className="bg-surface border border-outline-variant rounded-2xl p-6 overflow-hidden">
         <h4 className="font-sora text-lg font-bold text-on-surface mb-6">Đơn hàng gần đây</h4>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
-              <tr className="border-b border-[#2C2C31]">
+              <tr className="border-b border-outline-variant">
                 <th className="py-3 px-4 text-xs font-bold text-outline-variant uppercase tracking-wider">Mã đơn</th>
                 <th className="py-3 px-4 text-xs font-bold text-outline-variant uppercase tracking-wider">Khách hàng</th>
                 <th className="py-3 px-4 text-xs font-bold text-outline-variant uppercase tracking-wider">Concert</th>

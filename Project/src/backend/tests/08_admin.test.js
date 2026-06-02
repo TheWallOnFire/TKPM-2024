@@ -2,6 +2,11 @@
 const adminController = require('../src/modules/admin/admin.controller');
 const { Order, Concert, Ticket, User } = require('../src/models');
 
+jest.mock('../src/services/admin.service', () => ({
+  getConcertRevenueStats: jest.fn(),
+  getRevenueTimelineStats: jest.fn()
+}));
+
 jest.mock('../src/models', () => ({
   sequelize: { fn: jest.fn(), col: jest.fn(), literal: jest.fn() },
   Order: {
@@ -106,53 +111,73 @@ describe('Admin Controller', () => {
       expect(res.status).toHaveBeenCalledWith(400);
     });
 
+    it('should calculate revenue breakdown correctly via adminService', async () => {
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+
+      const adminService = require('../src/services/admin.service');
+      const mockStats = { revenue: { total: 35000 } };
+      adminService.getConcertRevenueStats.mockResolvedValueOnce(mockStats);
+
+      await adminController.getConcertRevenue(req, res);
+
+      expect(adminService.getConcertRevenueStats).toHaveBeenCalledWith('c0000000-0000-0000-0000-000000000001');
+      expect(res.json).toHaveBeenCalledWith(mockStats);
+    });
+
     it('should return 404 if concert not found', async () => {
-      req.params = { id: 'f0000000-0000-0000-0000-00000000000f' };
-      Concert.findByPk.mockResolvedValueOnce(null);
+      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+
+      const adminService = require('../src/services/admin.service');
+      adminService.getConcertRevenueStats.mockRejectedValueOnce(new Error('Concert không tồn tại.'));
+
       await adminController.getConcertRevenue(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
     });
 
-    it('should calculate revenue breakdown correctly', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-
-      const mockConcert = {
-        id: 'c0000000-0000-0000-0000-000000000001',
-        title: 'Test Concert',
-        ticketTypes: [
-          { id: 'c1000000-0000-0000-0000-000000000001', name: 'VIP', price: 1000 },
-          { id: 'tt-2', name: 'GA', price: 500 }
-        ]
-      };
-
-      Concert.findByPk.mockResolvedValueOnce(mockConcert);
-
-      const { OrderItem } = require('../src/models');
-      OrderItem.findAll.mockResolvedValueOnce([
-        { ticketTypeId: 'c1000000-0000-0000-0000-000000000001', totalSold: 10, revenue: 10000 },
-        { ticketTypeId: 'tt-2', totalSold: 50, revenue: 25000 }
-      ]);
-
-      Order.count.mockResolvedValueOnce(30);
-
-      await adminController.getConcertRevenue(req, res);
-
-      expect(OrderItem.findAll).toHaveBeenCalled();
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        concert: expect.objectContaining({ id: 'c0000000-0000-0000-0000-000000000001' }),
-        revenue: expect.objectContaining({
-          total: 35000,
-          totalSold: 60,
-          orderCount: 30,
-          breakdown: expect.any(Array)
-        })
-      }));
-    });
-
     it('should return 500 on database error', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
+
+      const adminService = require('../src/services/admin.service');
+      adminService.getConcertRevenueStats.mockRejectedValueOnce(new Error('DB Error'));
+
       await adminController.getConcertRevenue(req, res);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
+  });
+
+  describe('getRevenueTimeline', () => {
+    it('should return timeline stats correctly via adminService', async () => {
+      req.query = { days: '7' };
+
+      const adminService = require('../src/services/admin.service');
+      const mockStats = { summary: { totalRevenue: 1000 } };
+      adminService.getRevenueTimelineStats.mockResolvedValueOnce(mockStats);
+
+      await adminController.getRevenueTimeline(req, res);
+
+      expect(adminService.getRevenueTimelineStats).toHaveBeenCalledWith(7);
+      expect(res.json).toHaveBeenCalledWith(mockStats);
+    });
+
+    it('should default to 30 days if not provided', async () => {
+      req.query = {};
+
+      const adminService = require('../src/services/admin.service');
+      adminService.getRevenueTimelineStats.mockResolvedValueOnce({});
+
+      await adminController.getRevenueTimeline(req, res);
+
+      expect(adminService.getRevenueTimelineStats).toHaveBeenCalledWith(30);
+      expect(res.json).toHaveBeenCalled();
+    });
+
+    it('should return 500 on error', async () => {
+      req.query = {};
+
+      const adminService = require('../src/services/admin.service');
+      adminService.getRevenueTimelineStats.mockRejectedValueOnce(new Error('DB Error'));
+
+      await adminController.getRevenueTimeline(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
     });
   });

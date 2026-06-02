@@ -26,9 +26,26 @@ const User = sequelize.define('User', {
   phone: {
     type: DataTypes.STRING(50)
   },
+  address: {
+    type: DataTypes.TEXT
+  },
   role: {
     type: DataTypes.STRING(50),
     defaultValue: 'AUDIENCE'
+  },
+  avatar: {
+    type: DataTypes.STRING(255)
+  },
+  facebookLink: {
+    type: DataTypes.STRING(255),
+    field: 'facebook_link'
+  },
+  xLink: {
+    type: DataTypes.STRING(255),
+    field: 'x_link'
+  },
+  bio: {
+    type: DataTypes.TEXT
   },
   createdAt: {
     type: DataTypes.DATE,
@@ -173,8 +190,24 @@ const Order = sequelize.define('Order', {
   },
   userId: {
     type: DataTypes.UUID,
-    allowNull: false,
+    allowNull: true,
     field: 'user_id'
+  },
+  guestName: {
+    type: DataTypes.STRING(255),
+    field: 'guest_name'
+  },
+  guestEmail: {
+    type: DataTypes.STRING(255),
+    field: 'guest_email'
+  },
+  guestPhone: {
+    type: DataTypes.STRING(50),
+    field: 'guest_phone'
+  },
+  guestFacebook: {
+    type: DataTypes.STRING(255),
+    field: 'guest_facebook'
   },
   concertId: {
     type: DataTypes.UUID,
@@ -265,7 +298,7 @@ const Ticket = sequelize.define('Ticket', {
   },
   userId: {
     type: DataTypes.UUID,
-    allowNull: false,
+    allowNull: true,
     field: 'user_id'
   },
   qrCode: {

@@ -18,11 +18,11 @@ export default function ConcertListPage() {
   const statusLabel = { DRAFT:'Nháp', PUBLISHED:'Đã đăng', ON_SALE:'Đang bán', SOLD_OUT:'Hết vé', COMPLETED:'Hoàn thành', CANCELLED:'Đã hủy' };
   const statusCls = { 
     DRAFT: 'bg-surface-container text-on-surface-variant border-outline-variant/30', 
-    PUBLISHED: 'bg-primary/10 text-primary border-primary/20', 
+    PUBLISHED: 'bg-primary-container text-on-primary-container border-primary text-primary border-primary/20', 
     ON_SALE: 'bg-secondary/10 text-secondary border-secondary/20', 
-    SOLD_OUT: 'bg-error/10 text-error border-error/20', 
+    SOLD_OUT: 'bg-error-container text-on-error-container text-error border-error/20', 
     COMPLETED: 'bg-success/10 text-success border-success/20', 
-    CANCELLED: 'bg-error/10 text-error border-error/20' 
+    CANCELLED: 'bg-error-container text-on-error-container text-error border-error/20' 
   };
 
   if (loading) return <div className="min-h-[50vh] flex items-center justify-center"><LoadingSpinner text="Đang tải danh sách..." /></div>;
@@ -39,11 +39,11 @@ export default function ConcertListPage() {
         </Link>
       </div>
 
-      <div className="bg-[#121214] border border-[#2C2C31] rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
-              <tr className="bg-[#1A1A1E] border-b border-[#2C2C31]">
+              <tr className="bg-surface-container border-b border-outline-variant">
                 <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">Thông tin Concert</th>
                 <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">Trạng thái</th>
                 <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider text-center">Tình trạng vé</th>
@@ -85,7 +85,7 @@ export default function ConcertListPage() {
                     <td className="py-4 px-6">
                       <div className="flex justify-end gap-2">
                         <Link to={`/concerts/${c.id}`}>
-                          <button className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-primary/10 transition-colors border border-transparent hover:border-primary/20" title="Xem trên web">
+                          <button className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-primary-container text-on-primary-container border-primary transition-colors border border-transparent hover:border-primary/20" title="Xem trên web">
                             <Eye size={16} />
                           </button>
                         </Link>

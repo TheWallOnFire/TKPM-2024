@@ -1,5 +1,5 @@
-const { Concert, TicketType, GuestList, User } = require('../../models');
-const { aiQueue, csvQueue } = require('../../config/queue');
+const { Concert, TicketType, GuestList, User, Order, OrderItem, Ticket, Notification, sequelize } = require('../../models');
+const { aiQueue, csvQueue, emailQueue } = require('../../config/queue');
 const { getCache, setCache, deleteCache, deleteCachePattern, redis } = require('../../config/redis');
 const { Op } = require('sequelize');
 
@@ -71,6 +71,73 @@ exports.importGuests = async (req, res) => {
     });
   } catch (err) {
     console.error('[Concert Controller] Error importing guests:', err);
+    return res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+// POST /api/concerts/:id/import-guests-json
+exports.importGuestsJson = async (req, res) => {
+  const concertId = req.params.id;
+  const guests = req.body;
+
+  if (!Array.isArray(guests)) {
+    return res.status(400).json({ error: 'Payload must be an array of guests.' });
+  }
+
+  try {
+    const concert = await Concert.findByPk(concertId);
+    if (!concert) {
+      return res.status(404).json({ error: `Concert with ID ${concertId} not found` });
+    }
+
+    const batchId = `BATCH-JSON-${Date.now()}`;
+    let successCount = 0;
+    let duplicateCount = 0;
+    const errors = [];
+
+    for (const [index, guest] of guests.entries()) {
+      if (!guest.guestName || !guest.guestEmail) {
+        errors.push(`Row ${index + 1}: Thiếu tên hoặc email`);
+        continue;
+      }
+
+      // Check duplicate by email & concertId
+      const existing = await GuestList.findOne({
+        where: { concertId, guestEmail: guest.guestEmail }
+      });
+
+      if (existing) {
+        duplicateCount++;
+        continue;
+      }
+
+      try {
+        await GuestList.create({
+          concertId,
+          guestName: guest.guestName,
+          guestEmail: guest.guestEmail,
+          guestPhone: guest.guestPhone || null,
+          sponsorName: guest.sponsorName || null,
+          zone: guest.zone || null,
+          status: 'PENDING',
+          batchId
+        });
+        successCount++;
+      } catch (err) {
+        errors.push(`Row ${index + 1}: ${err.message}`);
+      }
+    }
+
+    return res.json({
+      message: 'Import JSON hoàn tất.',
+      batchId,
+      successCount,
+      duplicateCount,
+      errorCount: errors.length,
+      errors
+    });
+  } catch (err) {
+    console.error('[Concert Controller] Error importing guests from JSON:', err);
     return res.status(500).json({ error: 'Internal Server Error' });
   }
 };
@@ -344,9 +411,11 @@ exports.updateConcert = async (req, res) => {
   }
 };
 
+const concertService = require('../../services/concert.service');
+
 /**
  * DELETE /api/concerts/:id
- * ADMIN — Xóa/Hủy concert
+ * ADMIN — Hủy concert + hoàn vé hàng loạt + thông báo khán giả
  */
 exports.deleteConcert = async (req, res) => {
   const { id } = req.params;
@@ -356,23 +425,18 @@ exports.deleteConcert = async (req, res) => {
   }
 
   try {
-    const concert = await Concert.findByPk(id);
-    if (!concert) {
-      return res.status(404).json({ error: 'Concert không tồn tại.' });
-    }
+    const io = req.app.get('io');
+    const summary = await concertService.cancelConcert(id, io);
 
-    // Soft delete: change status to CANCELLED
-    concert.status = 'CANCELLED';
-    concert.updatedAt = new Date();
-    await concert.save();
-
-    // Invalidate caches
-    await deleteCache(`concerts:detail:${id}`);
-    await deleteCachePattern('concerts:list:*');
-
-    return res.json({ message: 'Concert đã được hủy thành công.' });
+    return res.json({
+      message: 'Concert đã được hủy thành công. Tất cả vé đã được hoàn tiền.',
+      summary
+    });
   } catch (err) {
-    console.error('[Concert] Delete error:', err);
+    console.error('[Concert] Cancel error:', err);
+    if (err.message === 'Concert không tồn tại.' || err.message === 'Concert đã được hủy trước đó.') {
+      return res.status(err.message === 'Concert không tồn tại.' ? 404 : 400).json({ error: err.message });
+    }
     return res.status(500).json({ error: 'Lỗi server khi hủy concert.' });
   }
 };

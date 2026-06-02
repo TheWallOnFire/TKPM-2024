@@ -21,7 +21,7 @@ export function Skeleton({ width, height = 20, radius = 8, className = '' }) {
 
 export function CardSkeleton() {
   return (
-    <div className="flex flex-col bg-[#121214] rounded-[16px] overflow-hidden border border-[#2C2C31]">
+    <div className="flex flex-col bg-surface rounded-[16px] overflow-hidden border border-outline-variant">
       <Skeleton height={200} radius={0} />
       <div className="p-4 flex flex-col gap-2">
         <Skeleton height={24} width="70%" />

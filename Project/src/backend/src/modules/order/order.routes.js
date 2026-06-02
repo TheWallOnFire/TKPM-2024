@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const orderController = require('./order.controller');
-const { authenticateToken } = require('../../middleware/auth.middleware');
+const { authenticateToken, optionalAuthenticateToken } = require('../../middleware/auth.middleware');
 
 /**
  * @openapi
@@ -42,7 +42,7 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
  *       400:
  *         description: Lỗi validation hoặc hết vé
  */
-router.post('/', authenticateToken, orderController.createOrder);
+router.post('/', optionalAuthenticateToken, orderController.createOrder);
 
 /**
  * @openapi
@@ -85,7 +85,7 @@ router.get('/', authenticateToken, orderController.listOrders);
  *       200:
  *         description: Chi tiết đơn hàng
  */
-router.get('/:id', authenticateToken, orderController.getOrder);
+router.get('/:id', optionalAuthenticateToken, orderController.getOrder);
 
 /**
  * @openapi
@@ -105,7 +105,7 @@ router.get('/:id', authenticateToken, orderController.getOrder);
  *       200:
  *         description: Đường dẫn thanh toán
  */
-router.post('/:id/pay', authenticateToken, orderController.payOrder);
+router.post('/:id/pay', optionalAuthenticateToken, orderController.payOrder);
 
 /**
  * @openapi
@@ -127,6 +127,6 @@ router.post('/:id/pay', authenticateToken, orderController.payOrder);
  *       400:
  *         description: Đơn hàng không thể hủy
  */
-router.post('/:id/cancel', authenticateToken, orderController.cancelOrder);
+router.post('/:id/cancel', optionalAuthenticateToken, orderController.cancelOrder);
 
 module.exports = router;

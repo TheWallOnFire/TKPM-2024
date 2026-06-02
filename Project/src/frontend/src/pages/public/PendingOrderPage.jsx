@@ -1,0 +1,184 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import orderService from '../../services/orderService';
+import Button from '../../components/Button/Button';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { Clock, Shield, CheckCircle, XCircle, ArrowRight } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { formatDateRaw } from '../../utils/formatDate';
+
+export default function PendingOrderPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [payLoading, setPayLoading] = useState(false);
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(0);
+  const [isExpired, setIsExpired] = useState(false);
+
+  useEffect(() => {
+    fetchOrder();
+  }, [id]);
+
+  const fetchOrder = async () => {
+    try {
+      const data = await orderService.getOrder(id);
+      setOrder(data.order);
+      
+      // Calculate time left based on createdAt
+      const createdAt = new Date(data.order.createdAt).getTime();
+      const expiryTime = createdAt + 15 * 60 * 1000; // 15 mins
+      
+      const updateTimer = () => {
+        const now = Date.now();
+        const diff = Math.floor((expiryTime - now) / 1000);
+        
+        if (diff <= 0 || data.order.status !== 'PENDING') {
+          setTimeLeft(0);
+          if (data.order.status === 'PENDING') {
+            setIsExpired(true);
+          }
+        } else {
+          setTimeLeft(diff);
+        }
+      };
+      
+      updateTimer();
+      const interval = setInterval(updateTimer, 1000);
+      return () => clearInterval(interval);
+      
+    } catch (err) {
+      toast.error('Không tìm thấy đơn hàng');
+      navigate('/');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePay = async () => {
+    setPayLoading(true);
+    try {
+      const result = await orderService.payOrder(id);
+      if (result.payment && result.payment.paymentUrl) {
+        window.location.href = result.payment.paymentUrl; // Redirect to VNPAY
+      } else {
+        // Fallback for mocked payment
+        await orderService.confirmPayment(id);
+        navigate('/payment-result', { state: { status: 'success', orderId: id } });
+      }
+    } catch (err) {
+      toast.error(err.message || 'Lỗi thanh toán');
+    } finally {
+      setPayLoading(false);
+    }
+  };
+
+  const handleCancelOrder = async () => {
+    if (!window.confirm('Bạn có chắc chắn muốn hủy đơn hàng này không? Việc này không thể hoàn tác.')) {
+      return;
+    }
+    setCancelLoading(true);
+    try {
+      await orderService.cancelOrder(id);
+      toast.success('Đã hủy đơn hàng thành công');
+      setOrder(prev => ({ ...prev, status: 'CANCELLED' }));
+      setTimeLeft(0);
+      setIsExpired(true);
+    } catch (err) {
+      toast.error(err.message || 'Lỗi khi hủy đơn hàng');
+    } finally {
+      setCancelLoading(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="min-h-screen pt-32 flex justify-center"><div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+  }
+
+  if (!order) return null;
+
+  const mins = Math.floor(timeLeft / 60);
+  const secs = timeLeft % 60;
+
+  return (
+    <div className="min-h-screen bg-background pt-24 pb-20 px-4">
+      <div className="max-w-xl mx-auto">
+        <div className="bg-surface border border-outline-variant rounded-2xl p-8 shadow-xl text-center relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-full h-1.5 bg-primary" />
+          
+          <h2 className="font-sora text-2xl font-bold mb-2">Đơn hàng đang chờ thanh toán</h2>
+          <p className="text-on-surface-variant text-sm mb-6">Mã đơn: <span className="font-mono text-on-surface">{order.id}</span></p>
+
+          {order.status === 'PENDING' && !isExpired ? (
+            <>
+              <div className="inline-flex items-center gap-3 bg-warning/10 text-warning px-6 py-4 rounded-xl border border-warning/20 mb-8">
+                <Clock className="animate-pulse" size={24} />
+                <div className="text-left">
+                  <div className="text-xs font-bold uppercase tracking-wide">Thời gian còn lại</div>
+                  <div className="font-sora font-extrabold text-2xl">
+                    {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+                  </div>
+                </div>
+              </div>
+              <p className="text-sm text-on-surface-variant mb-6 px-4">
+                Đơn hàng của bạn đã được ghi nhận. Vui lòng hoàn tất thanh toán trước khi thời gian giữ vé kết thúc để đảm bảo có vé.
+              </p>
+            </>
+          ) : order.status === 'PAID' ? (
+            <div className="inline-flex flex-col items-center gap-3 text-success mb-8">
+              <CheckCircle size={48} />
+              <div className="font-sora text-xl font-bold">Đã thanh toán thành công</div>
+            </div>
+          ) : (
+             <div className="inline-flex flex-col items-center gap-3 text-error mb-8">
+              <XCircle size={48} />
+              <div className="font-sora text-xl font-bold">Đã hủy / Hết hạn</div>
+              <p className="text-sm text-on-surface-variant">Thời gian giữ vé đã kết thúc.</p>
+            </div>
+          )}
+
+          <div className="bg-surface-container rounded-xl p-4 text-left mb-8 border border-outline-variant">
+             <div className="flex justify-between mb-2">
+               <span className="text-outline-variant font-medium">Sự kiện:</span>
+               <span className="font-bold text-right">{order.Concert?.title}</span>
+             </div>
+             <div className="flex justify-between mb-2">
+               <span className="text-outline-variant font-medium">Số lượng vé:</span>
+               <span className="font-bold text-right">{order.items?.reduce((a, b) => a + b.quantity, 0)} vé</span>
+             </div>
+             <div className="flex justify-between mb-2">
+               <span className="text-outline-variant font-medium">Tổng tiền:</span>
+               <span className="font-bold text-primary-fixed-dim text-lg text-right">{formatCurrency(order.totalAmount)}</span>
+             </div>
+             <div className="flex justify-between mt-4 pt-4 border-t border-outline-variant">
+               <span className="text-outline-variant font-medium">Thời gian đặt:</span>
+               <span className="font-mono text-sm text-right">{formatDateRaw(order.createdAt)}</span>
+             </div>
+          </div>
+
+          {order.status === 'PENDING' && !isExpired && (
+            <div className="space-y-4">
+              <Button fullWidth size="lg" loading={payLoading} onClick={handlePay} className="shadow-[0_4px_20px_rgba(157,0,255,0.3)] text-lg">
+                Thanh toán ngay <ArrowRight size={20} className="ml-2" />
+              </Button>
+              <Button fullWidth variant="outline" loading={cancelLoading} onClick={handleCancelOrder} className="text-error border-error hover:bg-error/10 hover:text-error">
+                Hủy đơn hàng
+              </Button>
+              <div className="flex items-center justify-center gap-2 text-xs font-medium text-success">
+                <Shield size={14} /> Thanh toán an toàn và bảo mật
+              </div>
+            </div>
+          )}
+          
+          {(order.status === 'PAID' || isExpired) && (
+            <Button variant="outline" fullWidth onClick={() => navigate('/')}>
+              Quay lại trang chủ
+            </Button>
+          )}
+
+        </div>
+      </div>
+    </div>
+  );
+}

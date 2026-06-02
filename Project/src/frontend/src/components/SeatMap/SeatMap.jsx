@@ -26,7 +26,7 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone }
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="relative w-full overflow-hidden rounded-2xl bg-surface-container-lowest border border-[#2C2C31]">
+      <div className="relative w-full overflow-hidden rounded-2xl bg-surface-container-lowest border border-outline-variant">
         <svg viewBox="0 0 800 520" className="w-full h-auto block select-none" xmlns="http://www.w3.org/2000/svg">
           {/* Background */}
           <defs>
@@ -103,14 +103,14 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone }
 
         {/* Tooltip */}
         {hoveredZone && (
-          <div className="absolute pointer-events-none bg-[#1A1A1E]/95 backdrop-blur-md text-on-surface p-3 rounded-xl border border-[#2C2C31] shadow-xl z-10 w-48 transition-all"
+          <div className="absolute pointer-events-none bg-surface-container/95 backdrop-blur-md text-on-surface p-3 rounded-xl border border-outline-variant shadow-xl z-10 w-48 transition-all"
             style={{ left: tooltipPos.x, top: tooltipPos.y, transform: 'translate(-50%, -100%)' }}>
             {(() => {
               const info = getZoneInfo(hoveredZone);
               const zone = ZONES.find(z => z.id === hoveredZone);
               return (
                 <>
-                  <div className="font-sora font-bold text-sm mb-2 pb-2 border-b border-[#2C2C31] pl-2 border-l-4" style={{ borderLeftColor: zone.color }}>
+                  <div className="font-sora font-bold text-sm mb-2 pb-2 border-b border-outline-variant pl-2 border-l-4" style={{ borderLeftColor: zone.color }}>
                     {zone.label}
                   </div>
                   {info && (
@@ -142,7 +142,7 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone }
               className={`flex items-center gap-2 px-4 py-2 rounded-full border transition-all duration-300 text-sm font-semibold
                 ${selectedType === z.id 
                   ? 'bg-surface-container-highest border-primary text-on-surface shadow-[0_0_10px_rgba(157,0,255,0.2)]' 
-                  : 'bg-[#121214] border-[#2C2C31] text-on-surface-variant hover:bg-surface-container hover:text-on-surface'} 
+                  : 'bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface'} 
                 ${isSoldOut ? 'opacity-50 cursor-not-allowed grayscale' : 'cursor-pointer'}
               `}
               onClick={() => !isSoldOut && onSelectZone?.(z.id)}

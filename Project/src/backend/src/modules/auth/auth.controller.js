@@ -6,6 +6,11 @@ const { redis } = require('../../config/redis');
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_ticketbox_2024';
 const JWT_EXPIRES_IN = '7d';
 
+const isValidPassword = (pwd) => {
+  const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+  return regex.test(pwd);
+};
+
 /**
  * POST /api/auth/register
  * Public — Đăng ký tài khoản khán giả
@@ -17,8 +22,8 @@ exports.register = async (req, res) => {
     return res.status(400).json({ error: 'Thiếu thông tin bắt buộc: email, password, fullName.' });
   }
 
-  if (password.length < 6) {
-    return res.status(400).json({ error: 'Mật khẩu phải có ít nhất 6 ký tự.' });
+  if (!isValidPassword(password)) {
+    return res.status(400).json({ error: 'Mật khẩu phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.' });
   }
 
   try {
@@ -59,6 +64,62 @@ exports.register = async (req, res) => {
   } catch (err) {
     console.error('[Auth] Register error:', err);
     return res.status(500).json({ error: 'Lỗi server khi đăng ký.' });
+  }
+};
+
+/**
+ * POST /api/auth/guest
+ * Public — Đăng ký tài khoản Guest tạm thời để mua vé
+ */
+exports.guest = async (req, res) => {
+  const { email, fullName, phone } = req.body;
+
+  if (!email || !fullName || !phone) {
+    return res.status(400).json({ error: 'Thiếu thông tin bắt buộc: email, fullName, phone.' });
+  }
+
+  try {
+    // Check for existing user, if exists and is GUEST, return token
+    let user = await User.findOne({ where: { email: email.toLowerCase().trim() } });
+    
+    if (user && user.role !== 'GUEST') {
+      return res.status(409).json({ error: 'Email này đã đăng ký tài khoản chính thức. Vui lòng đăng nhập.' });
+    }
+
+    if (!user) {
+      // Create random password for guest
+      const randomPassword = Math.random().toString(36).slice(-10) + 'A1!';
+      const passwordHash = await bcrypt.hash(randomPassword, 10);
+
+      user = await User.create({
+        email: email.toLowerCase().trim(),
+        passwordHash,
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        role: 'GUEST'
+      });
+    }
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, fullName: user.fullName },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+
+    return res.status(201).json({
+      message: 'Phiên Guest được tạo thành công!',
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        phone: user.phone,
+        role: user.role
+      }
+    });
+  } catch (err) {
+    console.error('[Auth] Guest error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi tạo session Guest.' });
   }
 };
 
@@ -114,7 +175,7 @@ exports.login = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     const user = await User.findByPk(req.user.id, {
-      attributes: ['id', 'email', 'fullName', 'phone', 'role', 'createdAt']
+      attributes: ['id', 'email', 'fullName', 'phone', 'role', 'createdAt', 'avatar', 'facebookLink', 'xLink', 'bio']
     });
 
     if (!user) {
@@ -133,7 +194,7 @@ exports.getMe = async (req, res) => {
  * Protected — Cập nhật thông tin user hiện tại
  */
 exports.updateMe = async (req, res) => {
-  const { fullName, phone } = req.body;
+  const { fullName, phone, address, avatar, facebookLink, xLink, bio } = req.body;
 
   try {
     const user = await User.findByPk(req.user.id);
@@ -143,6 +204,11 @@ exports.updateMe = async (req, res) => {
 
     if (fullName) user.fullName = fullName.trim();
     if (phone !== undefined) user.phone = phone ? phone.trim() : null;
+    if (address !== undefined) user.address = address ? address.trim() : null;
+    if (avatar !== undefined) user.avatar = avatar ? avatar.trim() : null;
+    if (facebookLink !== undefined) user.facebookLink = facebookLink ? facebookLink.trim() : null;
+    if (xLink !== undefined) user.xLink = xLink ? xLink.trim() : null;
+    if (bio !== undefined) user.bio = bio ? bio.trim() : null;
 
     await user.save();
 
@@ -153,7 +219,11 @@ exports.updateMe = async (req, res) => {
         email: user.email,
         fullName: user.fullName,
         phone: user.phone,
-        role: user.role
+        role: user.role,
+        avatar: user.avatar,
+        facebookLink: user.facebookLink,
+        xLink: user.xLink,
+        bio: user.bio
       }
     });
   } catch (err) {
@@ -173,8 +243,8 @@ exports.changePassword = async (req, res) => {
     return res.status(400).json({ error: 'Thiếu currentPassword hoặc newPassword.' });
   }
 
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+  if (!isValidPassword(newPassword)) {
+    return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.' });
   }
 
   try {
@@ -276,8 +346,8 @@ exports.resetPassword = async (req, res) => {
     return res.status(400).json({ error: 'Thiếu token hoặc newPassword.' });
   }
 
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+  if (!isValidPassword(newPassword)) {
+    return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.' });
   }
 
   try {
