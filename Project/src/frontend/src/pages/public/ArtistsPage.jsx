@@ -63,10 +63,10 @@ export default function ArtistsPage() {
               <Users size={24} />
             </div>
             <div>
-              <h2 className="font-sora text-3xl font-extrabold text-on-surface">Nghệ sĩ</h2>
-              <p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
-                Các nghệ sĩ đang hợp tác cùng TicketBox
-              </p>
+              <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('artists.page.title')}</h2>
+<p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
+  {t('artists.page.subtitle')}
+</p>
             </div>
           </div>
         </div>
@@ -77,7 +77,7 @@ export default function ArtistsPage() {
           </div>
           <input
             type="text" 
-            placeholder="Tìm kiếm nghệ sĩ..."
+            placeholder={t('artists.search.placeholder')}
             value={search} 
             onChange={e => setSearch(e.target.value)}
             className="w-full h-12 pl-12 pr-4 bg-surface text-on-surface placeholder:text-outline-variant rounded-full border border-outline-variant focus:outline-none focus:border-tertiary focus:bg-surface-container-high transition-all shadow-sm text-sm"
@@ -96,8 +96,8 @@ export default function ArtistsPage() {
           ) : filtered.length === 0 ? (
             <div className="col-span-full py-20 flex flex-col items-center justify-center text-on-surface-variant bg-surface border border-outline-variant rounded-[16px] border-dashed">
               <Users size={64} className="mb-4 text-outline-variant opacity-50" />
-              <h3 className="font-sora text-xl font-semibold mb-2 text-on-surface">Không tìm thấy</h3>
-              <p>Chưa có thông tin nghệ sĩ nào.</p>
+              <h3 className="font-sora text-xl font-semibold mb-2 text-on-surface">{t('artists.empty.title')}</h3>
+              <p>{t('artists.empty.subtitle')}</p>
             </div>
           ) : (
             filtered.map((artist, idx) => (
@@ -113,9 +113,9 @@ export default function ArtistsPage() {
                 </p>
                 
                 <div className="mt-auto pt-4 border-t border-outline-variant text-left">
-                  <p className="text-xs text-outline-variant mb-2 font-medium uppercase tracking-wider flex items-center gap-1">
-                    <Music size={14}/> Tham gia {artist.concerts.length} sự kiện
-                  </p>
+<p className="text-xs text-outline-variant mb-2 font-medium uppercase tracking-wider flex items-center gap-1">
+  <Music size={14}/> {t('artists.concertsCount', { count: artist.concerts.length })}
+</p>
                   <div className="space-y-1">
                     {artist.concerts.slice(0, 2).map(c => (
                       <Link key={c.id} to={`/concerts/${c.id}`} className="block text-sm font-semibold text-primary-fixed-dim hover:underline truncate">

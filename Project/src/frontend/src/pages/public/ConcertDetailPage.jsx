@@ -133,10 +133,12 @@ export default function ConcertDetailPage() {
             {/* Tabs */}
             <div className="flex gap-2 overflow-x-auto border-b border-outline-variant pb-px hide-scrollbar">
               {['overview', 'artists', 'venue', 'tickets'].map(tab => (
-                <button key={tab} 
-                  className={`px-6 py-4 text-sm font-bold uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${activeTab === tab ? 'text-primary border-primary bg-primary/5' : 'text-on-surface-variant border-transparent hover:text-on-surface hover:bg-surface-container'}`}
+                <button key={tab}
+                  className={`px-6 py-4 text-sm font-bold uppercase tracking-wider transition-all border-b-2 whitespace-nowrap
+                    ${activeTab === tab ? 'text-primary border-primary bg-primary/5' : 'text-on-surface-variant border-transparent hover:text-on-surface hover:bg-surface-container'}`}
                   onClick={() => setActiveTab(tab)}>
-                  {tab === 'overview' ? 'Tổng quan' : tab === 'artists' ? 'Nghệ sĩ' : tab === 'venue' ? 'Sơ đồ' : 'Vé'}
+                  {tab === 'overview' ? t('concert.detail.overview') : tab === 'artists' ? t('concert.detail.artists')
+                    : tab === 'venue' ? t('concert.detail.venue') : t('concert.detail.tickets')}
                 </button>
               ))}
             </div>
@@ -146,25 +148,25 @@ export default function ConcertDetailPage() {
               {activeTab === 'overview' && (
                 <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-8">
                   <div>
-                    <h3 className="font-sora text-2xl font-bold mb-4">Giới thiệu</h3>
+                    <h3 className="font-sora text-2xl font-bold mb-4">{t('concert.detail.introduction')}</h3>
                     <p className="text-on-surface-variant leading-relaxed text-base whitespace-pre-wrap">{concert.description}</p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="bg-surface-container p-4 rounded-xl border border-outline-variant flex items-center gap-4">
                       <div className="w-12 h-12 rounded-full bg-primary-container/10 flex items-center justify-center text-primary"><Calendar size={24} /></div>
-                      <div><div className="text-xs text-outline-variant uppercase font-semibold">Ngày diễn</div><strong className="text-on-surface">{formatDate(concert.eventDate || concert.date)}</strong></div>
+                      <div><div className="text-xs text-outline-variant uppercase font-semibold">{t('concert.detail.eventDate')}</div><strong className="text-on-surface">{formatDate(concert.eventDate || concert.date)}</strong></div>
                     </div>
                     <div className="bg-surface-container p-4 rounded-xl border border-outline-variant flex items-center gap-4">
                       <div className="w-12 h-12 rounded-full bg-secondary-container/10 flex items-center justify-center text-secondary"><Clock size={24} /></div>
-                      <div><div className="text-xs text-outline-variant uppercase font-semibold">Giờ mở cửa</div><strong className="text-on-surface">{formatTime(concert.eventDate || concert.date)}</strong></div>
+                      <div><div className="text-xs text-outline-variant uppercase font-semibold">{t('concert.detail.openingTime')}</div><strong className="text-on-surface">{formatTime(concert.eventDate || concert.date)}</strong></div>
                     </div>
                     <div className="bg-surface-container p-4 rounded-xl border border-outline-variant flex items-center gap-4">
                       <div className="w-12 h-12 rounded-full bg-tertiary-container/10 flex items-center justify-center text-tertiary"><MapPin size={24} /></div>
-                      <div><div className="text-xs text-outline-variant uppercase font-semibold">Địa điểm</div><strong className="text-on-surface">{concert.venue}</strong></div>
+                      <div><div className="text-xs text-outline-variant uppercase font-semibold">{t('concert.detail.location')}</div><strong className="text-on-surface">{concert.venue}</strong></div>
                     </div>
                     <div className="bg-surface-container p-4 rounded-xl border border-outline-variant flex items-center gap-4">
                       <div className="w-12 h-12 rounded-full bg-error-container/10 flex items-center justify-center text-error"><Users size={24} /></div>
-                      <div><div className="text-xs text-outline-variant uppercase font-semibold">Sức chứa</div><strong className="text-on-surface">{concert.totalCapacity?.toLocaleString()} người</strong></div>
+                      <div><div className="text-xs text-outline-variant uppercase font-semibold">{t('concert.detail.capacity')}</div><strong className="text-on-surface">{concert.totalCapacity?.toLocaleString()} {t('concert.detail.people')}</strong></div>
                     </div>
                   </div>
                 </div>
@@ -172,7 +174,7 @@ export default function ConcertDetailPage() {
 
               {activeTab === 'artists' && (
                 <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                  <h3 className="font-sora text-2xl font-bold mb-6">Nghệ sĩ biểu diễn</h3>
+                  <h3 className="font-sora text-2xl font-bold mb-6">{t('concert.detail.performers')}</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     {concert.artists?.map((artist, i) => (
                       <div key={i} className="bg-surface border border-outline-variant rounded-2xl p-6 hover:bg-surface-container transition-colors">
@@ -187,8 +189,8 @@ export default function ConcertDetailPage() {
 
               {activeTab === 'venue' && (
                 <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                  <h3 className="font-sora text-2xl font-bold mb-2">Sơ đồ khu vực</h3>
-                  <p className="text-outline-variant text-sm mb-6">Nhấn vào khu vực trên sơ đồ để chọn loại vé</p>
+                  <h3 className="font-sora text-2xl font-bold mb-2">{t('concert.detail.zoneMap')}</h3>
+                  <p className="text-outline-variant text-sm mb-6">{t('concert.detail.selectZoneHint')}</p>
                   <SeatMap
                     ticketTypes={concert.ticketTypes}
                     selectedType={selectedType}
@@ -200,9 +202,9 @@ export default function ConcertDetailPage() {
               {activeTab === 'tickets' && (
                 <div className="animate-in fade-in slide-in-from-bottom-2 duration-300" ref={ticketRef}>
                   <div className="flex justify-between items-center mb-6 border-b border-outline-variant pb-4">
-                    <h3 className="font-sora text-2xl font-bold">Chọn loại vé</h3>
+                    <h3 className="font-sora text-2xl font-bold">{t('concert.detail.selectTicket')}</h3>
                     <div className="flex items-center gap-2 px-3 py-1 bg-success/10 text-success rounded-full text-xs font-bold uppercase tracking-wider border border-success/20">
-                      <Wifi size={14} className="animate-pulse" /><span>Live Update</span>
+                      <Wifi size={14} className="animate-pulse" /><span>{t('concert.detail.liveUpdate')}</span>
                     </div>
                   </div>
                   <div className="space-y-4">
@@ -219,9 +221,9 @@ export default function ConcertDetailPage() {
                           <div className="p-5 flex-1 flex flex-col justify-center">
                             <div className="font-sora text-lg font-bold text-on-surface mb-1">{tt.name}</div>
                             <div className="flex gap-4 text-xs font-medium uppercase tracking-wider">
-                              <span className="text-outline-variant">Tối đa {tt.maxPerUser} vé</span>
+                              <span className="text-outline-variant">{t('concert.detail.maxTickets', { max: tt.maxPerUser })}</span>
                               <span className={isSoldOut ? 'text-error' : 'text-success'}>
-                                {isSoldOut ? 'Hết vé' : `Còn ${tt.remainingQuantity.toLocaleString()} vé`}
+                                {isSoldOut ? t('concert.detail.soldOut') : t('concert.detail.available', { count: tt.remainingQuantity.toLocaleString() })}
                               </span>
                             </div>
                           </div>
@@ -241,19 +243,19 @@ export default function ConcertDetailPage() {
           {/* Right Sidebar - Purchase Card */}
           <div className="col-span-1 lg:sticky lg:top-24 mt-8 lg:mt-0">
             <div className="bg-surface/90 backdrop-blur-xl border border-outline-variant rounded-[24px] p-6 shadow-2xl">
-              <h4 className="font-sora text-xl font-bold mb-6 pb-4 border-b border-outline-variant">Đặt vé</h4>
+              <h4 className="font-sora text-xl font-bold mb-6 pb-4 border-b border-outline-variant">{t('concert.detail.bookTicket')}</h4>
 
               {!isSaleOpen && countdown && !countdown.expired && (
                 <div className="bg-error-container/10 border border-error/20 p-4 rounded-xl flex flex-col items-center gap-3 mb-6">
-                  <div className="flex items-center gap-2 text-error font-semibold"><AlertCircle size={18} /><span>Sẽ mở bán sau</span></div>
+                  <div className="flex items-center gap-2 text-error font-semibold"><AlertCircle size={18} /><span>{t('concert.detail.willOpenSoon')}</span></div>
                   <div className="flex gap-2">
-                    <div className="w-14 h-14 bg-surface-container rounded-lg flex flex-col items-center justify-center border border-outline-variant"><span className="text-lg font-bold text-on-surface">{countdown.days}</span><span className="text-[10px] text-outline-variant uppercase">Ngày</span></div>
+                    <div className="w-14 h-14 bg-surface-container rounded-lg flex flex-col items-center justify-center border border-outline-variant"><span className="text-lg font-bold text-on-surface">{countdown.days}</span><span className="text-[10px] text-outline-variant uppercase">{t('concert.detail.days')}</span></div>
                     <span className="text-2xl font-bold text-outline-variant self-center">:</span>
-                    <div className="w-14 h-14 bg-surface-container rounded-lg flex flex-col items-center justify-center border border-outline-variant"><span className="text-lg font-bold text-on-surface">{countdown.hours}</span><span className="text-[10px] text-outline-variant uppercase">Giờ</span></div>
+                    <div className="w-14 h-14 bg-surface-container rounded-lg flex flex-col items-center justify-center border border-outline-variant"><span className="text-lg font-bold text-on-surface">{countdown.hours}</span><span className="text-[10px] text-outline-variant uppercase">{t('concert.detail.hours')}</span></div>
                     <span className="text-2xl font-bold text-outline-variant self-center">:</span>
-                    <div className="w-14 h-14 bg-surface-container rounded-lg flex flex-col items-center justify-center border border-outline-variant"><span className="text-lg font-bold text-on-surface">{countdown.minutes}</span><span className="text-[10px] text-outline-variant uppercase">Phút</span></div>
+                    <div className="w-14 h-14 bg-surface-container rounded-lg flex flex-col items-center justify-center border border-outline-variant"><span className="text-lg font-bold text-on-surface">{countdown.minutes}</span><span className="text-[10px] text-outline-variant uppercase">{t('concert.detail.minutes')}</span></div>
                     <span className="text-2xl font-bold text-outline-variant self-center">:</span>
-                    <div className="w-14 h-14 bg-surface-container rounded-lg flex flex-col items-center justify-center border border-outline-variant text-secondary"><span className="text-lg font-bold">{countdown.seconds}</span><span className="text-[10px] uppercase opacity-70">Giây</span></div>
+                    <div className="w-14 h-14 bg-surface-container rounded-lg flex flex-col items-center justify-center border border-outline-variant text-secondary"><span className="text-lg font-bold">{countdown.seconds}</span><span className="text-[10px] uppercase opacity-70">{t('concert.detail.seconds')}</span></div>
                   </div>
                 </div>
               )}
@@ -269,7 +271,7 @@ export default function ConcertDetailPage() {
                   </div>
 
                   <div className="flex items-center justify-between mb-6">
-                    <span className="font-semibold text-on-surface-variant">Số lượng</span>
+                    <span className="font-semibold text-on-surface-variant">{t('concert.detail.quantity')}</span>
                     <div className="flex items-center gap-4 bg-surface-container border border-outline-variant rounded-full p-1">
                       <button className="w-8 h-8 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container transition-colors disabled:opacity-30" onClick={() => setQuantity(q => Math.max(1, q - 1))} disabled={quantity <= 1}><Minus size={16} /></button>
                       <span className="font-bold text-lg w-4 text-center">{quantity}</span>
@@ -280,25 +282,25 @@ export default function ConcertDetailPage() {
                   <div className="h-px bg-[#2C2C31] mb-6" />
 
                   <div className="flex justify-between items-end mb-8">
-                    <span className="font-medium text-on-surface-variant">Tổng thanh toán</span>
+                    <span className="font-medium text-on-surface-variant">{t('concert.detail.totalPayment')}</span>
                     <strong className="font-sora text-2xl text-secondary">{formatCurrency(selectedTicket.price * quantity)}</strong>
                   </div>
 
                   <div className="flex flex-col 2xl:flex-row gap-4">
                     <Button fullWidth size="lg" variant="outline" onClick={() => addToCart(selectedTicket, quantity, concert.id)} className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
-                      <ShoppingCart size={20} className="mr-2" /> Thêm vào giỏ
+                      <ShoppingCart size={20} className="mr-2" /> {t('concert.addCart')}
                     </Button>
                     <Button fullWidth size="lg" onClick={handleBuy} id="buy-ticket-btn" className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
                       <Ticket size={20} className="mr-2" /> {t('concert.buyTicket')}
                     </Button>
                   </div>
-                  <p className="text-center text-xs text-outline-variant mt-4 font-medium uppercase tracking-wider">Vé đã mua không hoàn/đổi trả</p>
+                  <p className="text-center text-xs text-outline-variant mt-4 font-medium uppercase tracking-wider">{t('concert.detail.noRefundWarning')}</p>
                 </>
               ) : (
                 isSaleOpen && (
                   <div className="py-12 flex flex-col items-center justify-center text-outline-variant border-2 border-dashed border-outline-variant rounded-xl bg-surface-container/50">
                     <Ticket size={48} className="mb-4 opacity-50" />
-                    <p className="text-sm text-center px-4 font-medium">Vui lòng chọn loại vé từ sơ đồ<br/>hoặc danh sách vé để tiếp tục</p>
+                    <p className="text-sm text-center px-4 font-medium">{t('concert.detail.selectTicketPrompt')}</p>
                   </div>
                 )
               )}

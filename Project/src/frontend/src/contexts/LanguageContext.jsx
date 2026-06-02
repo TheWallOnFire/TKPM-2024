@@ -16,9 +16,17 @@ export function LanguageProvider({ children }) {
     localStorage.setItem('ticketbox_locale', newLocale);
   }, []);
 
-  const t = useCallback((key) => {
+  const t = useCallback((key, params) => {
     const dict = dictionaries[locale] || dictionaries.en;
-    return dict[key] || dictionaries.en[key] || key;
+    let text = dict[key] || dictionaries.en[key] || key;
+    
+    if (params && typeof text === 'string') {
+      Object.keys(params).forEach(p => {
+        text = text.replace(new RegExp(`{${p}}`, 'g'), params[p]);
+      });
+    }
+    
+    return text;
   }, [locale]);
 
   const toggleLocale = useCallback(() => {

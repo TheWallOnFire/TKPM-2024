@@ -31,6 +31,7 @@
 - Sửa phần thời gian trong DB theo dạng dd/MM/yyyy HH:mm:ss, thêm chức năng chuyển từ định dạng trên thành định dạng chữ theo đúng format trong các ngôn ngữ cho tôi
 - Sửa tính năng đặt vé: mở cart xem danh sách vé (mỗi vé có tên, loại, thời gian còn lại để đặt, giá tiền), chức năng thanh toán tất cả vé, nhấn vào xóa để xóa 1 vé (hiện diabox cảnh bảo), ấn vào 1 vé để xem chi tiết vé (chứa các thông tin quan trọng), thanh toán riêng lẻ 1 vé, khi thanh toán thì sang 1 trang mới chứa thông tin cá nhân(tên, SĐT, Email, Facebook) và thông tin vé, sau đó chuyển sang trạng thái chờ thanh toán, nếu chưa thanh toán thì sau 15 phút vé sẽ tự động hủy, 
 - [x] sửa lỗi trong trang thanh toán có countdown, khi muốn hủy thanh toán thì hiện cảnh báo, nếu hủy thì hãy xử lý hợp lý quy trình hủy thanh toán
+- Each account has a strict purchase limit per ticket type, set by the organizer (e.g., max 2 SVIP tickets and 4 CAT1 tickets per account). This limit applies to the total number of successful tickets purchased across all orders. Buyers cannot bypass this rule by placing multiple smaller orders.
 
 ## Hard
 - [ ] Add register/login validation via email or SMS message via phone

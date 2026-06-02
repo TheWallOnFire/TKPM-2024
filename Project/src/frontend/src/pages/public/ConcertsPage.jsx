@@ -62,10 +62,10 @@ export default function ConcertsPage() {
               <Ticket size={24} />
             </div>
             <div>
-              <h2 className="font-sora text-3xl font-extrabold text-on-surface">Khám phá Sự kiện</h2>
-              <p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
-                Tìm kiếm những buổi biểu diễn tuyệt vời nhất
-              </p>
+              <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('concerts.page.title')}</h2>
+<p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
+  {t('concerts.page.subtitle')}
+</p>
             </div>
           </div>
         </div>
@@ -78,7 +78,7 @@ export default function ConcertsPage() {
             </div>
             <input
               type="text" 
-              placeholder={t('home.search')}
+              placeholder={t('concerts.search.placeholder')}
               value={search} 
               onChange={e => setSearch(e.target.value)}
               className="w-full h-12 pl-12 pr-4 bg-surface text-on-surface placeholder:text-outline-variant rounded-full border border-outline-variant focus:outline-none focus:border-primary focus:bg-surface-container-high transition-all shadow-sm text-sm"
@@ -169,8 +169,7 @@ export default function ConcertsPage() {
                     
                     <div className="mt-auto pt-4 border-t border-outline-variant flex justify-between items-end">
                       <div>
-                        <p className="text-xs text-outline-variant mb-1 font-medium uppercase tracking-wider">{t('home.price.from')}</p>
-                        <p className="font-sora font-bold text-lg text-primary-fixed-dim">
+                                                <p className="font-sora font-bold text-lg text-primary-fixed-dim">
                           {formatCurrency(getMinPrice(concert.ticketTypes))}
                         </p>
                       </div>
