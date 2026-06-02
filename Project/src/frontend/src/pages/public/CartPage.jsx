@@ -1,7 +1,7 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useCart } from '../../contexts/CartContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { ShoppingCart, Trash2, ArrowRight, Ticket, AlertCircle } from 'lucide-react';
+import { ShoppingCart, Trash2, ArrowRight, Ticket, AlertCircle, Clock, CreditCard } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import Button from '../../components/Button/Button';
 
@@ -10,8 +10,38 @@ export default function CartPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
 
-  const handleCheckout = () => {
-    navigate('/checkout');
+  const handleCheckout = (specificItem = null) => {
+    if (cart.length === 0) return;
+    const itemsToCheckout = specificItem ? [specificItem] : cart;
+    const total = specificItem ? specificItem.price * specificItem.quantity : cartTotal;
+    
+    // Pass items as the primary order data for CheckoutPage
+    const firstItem = itemsToCheckout[0];
+    navigate('/checkout', { state: {
+      concertId: firstItem.concertId,
+      ticketTypeId: firstItem.ticketTypeId,
+      ticketTypeName: firstItem.name,
+      unitPrice: firstItem.price,
+      quantity: firstItem.quantity,
+      totalAmount: total,
+      fromCart: true,
+      cartItems: itemsToCheckout
+    }});
+  };
+
+  const handleDelete = (ticketTypeId) => {
+    if (window.confirm('Bạn có chắc chắn muốn xóa vé này khỏi giỏ hàng?')) {
+      removeFromCart(ticketTypeId);
+    }
+  };
+
+  const formatTimeLeft = (createdAt) => {
+    if (!createdAt) return 'Hết hạn';
+    const diff = 15 * 60 * 1000 - (Date.now() - createdAt);
+    if (diff <= 0) return 'Hết hạn';
+    const m = Math.floor(diff / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    return `${m}p ${s}s`;
   };
 
   return (
@@ -58,9 +88,14 @@ export default function CartPage() {
                   <div className="absolute top-0 left-0 w-2 h-full bg-primary" />
                   
                   <div className="flex-1">
-                    <h4 className="font-sora text-lg font-bold text-on-surface mb-2">{item.name}</h4>
+                    <Link to={`/concerts/${item.concertId}`} className="hover:underline">
+                      <h4 className="font-sora text-lg font-bold text-on-surface mb-2">{item.name}</h4>
+                    </Link>
                     <div className="flex items-center gap-4 text-sm text-on-surface-variant font-medium">
                       <span className="flex items-center gap-1.5"><Ticket size={16} className="text-primary"/> Loại vé: {item.ticketTypeId}</span>
+                      <span className="flex items-center gap-1.5 text-error">
+                        <Clock size={16} /> Còn lại: {formatTimeLeft(item.createdAt)}
+                      </span>
                     </div>
                   </div>
 
@@ -86,12 +121,18 @@ export default function CartPage() {
                       <div className="font-bold text-primary-fixed-dim text-lg">{formatCurrency(item.price * item.quantity)}</div>
                     </div>
 
-                    <button 
-                      onClick={() => removeFromCart(item.ticketTypeId)}
-                      className="p-2 text-outline-variant hover:text-error hover:bg-error-container rounded-lg transition-colors"
-                    >
-                      <Trash2 size={20} />
-                    </button>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" onClick={() => handleCheckout(item)}>
+                        Thanh toán
+                      </Button>
+                      <button 
+                        onClick={() => handleDelete(item.ticketTypeId)}
+                        className="p-2 text-outline-variant hover:text-error hover:bg-error-container rounded-lg transition-colors"
+                        title="Xóa vé"
+                      >
+                        <Trash2 size={20} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -119,13 +160,13 @@ export default function CartPage() {
                   <strong className="font-sora text-2xl text-secondary">{formatCurrency(cartTotal)}</strong>
                 </div>
 
-                <Button fullWidth size="lg" onClick={handleCheckout} className="shadow-[0_0_20px_rgba(157,0,255,0.3)]">
-                  Tiến hành thanh toán <ArrowRight size={20} className="ml-2" />
+                <Button fullWidth size="lg" onClick={() => handleCheckout()} className="shadow-[0_0_20px_rgba(157,0,255,0.3)]">
+                  Thanh toán tất cả <ArrowRight size={20} className="ml-2" />
                 </Button>
 
                 <div className="mt-6 flex items-start gap-3 p-4 bg-secondary-container text-on-secondary-container rounded-xl text-sm font-medium">
                   <AlertCircle size={20} className="shrink-0 mt-0.5" />
-                  <p>Vé trong giỏ hàng chưa được giữ chỗ. Vui lòng thanh toán sớm để đảm bảo có vé.</p>
+                  <p>Vé trong giỏ hàng sẽ bị xóa sau 15 phút nếu chưa thanh toán để nhường cho người khác.</p>
                 </div>
               </div>
             </div>

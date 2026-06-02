@@ -11,7 +11,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('ALL');
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
 
   useEffect(() => {
     loadConcerts();
@@ -185,7 +185,7 @@ export default function HomePage() {
                       <div className="space-y-2 text-sm text-on-surface-variant font-medium mb-6">
                         <div className="flex items-center gap-2">
                           <Calendar size={16} className="text-tertiary opacity-70" />
-                          <span>{formatDate(concert.eventDate || concert.date)}</span>
+                          <span>{formatDate(concert.eventDate || concert.date, locale)}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <MapPin size={16} className="text-secondary opacity-70" />

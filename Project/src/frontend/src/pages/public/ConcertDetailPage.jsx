@@ -9,6 +9,7 @@ import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatTime, getCountdown } from '../../utils/formatDate';
 import { useCart } from '../../contexts/CartContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { ShoppingCart, Calendar, MapPin, Clock, Users, Minus, Plus, Ticket, AlertCircle, Wifi } from 'lucide-react';
 
 export default function ConcertDetailPage() {
@@ -17,6 +18,7 @@ export default function ConcertDetailPage() {
   const { isAuthenticated } = useAuth();
   const { addToCart } = useCart();
   const { ticketUpdates } = useSocket(id);
+  const { t, locale } = useLanguage();
   const ticketRef = useRef(null);
 
   const [concert, setConcert] = useState(null);
@@ -33,7 +35,7 @@ export default function ConcertDetailPage() {
         setConcert(data);
         if (data.ticketTypes?.length) {
           const available = data.ticketTypes.find(tt => tt.remainingQuantity > 0);
-          if (available) setSelectedType(available.type);
+          if (available) setSelectedType(available.id);
         }
       } catch (err) {
         console.error(err);
@@ -59,7 +61,7 @@ export default function ConcertDetailPage() {
     const updated = { ...concert };
     let changed = false;
     updated.ticketTypes = updated.ticketTypes.map(tt => {
-      const key = `${concert.id}-${tt.type}`;
+      const key = `${concert.id}-${tt.id}`;
       const update = ticketUpdates[key];
       if (update) {
         changed = true;
@@ -70,12 +72,12 @@ export default function ConcertDetailPage() {
     if (changed) setConcert(updated);
   }, [ticketUpdates]);
 
-  if (loading) return <div className="min-h-[80vh] flex items-center justify-center"><LoadingSpinner text="Đang tải..." /></div>;
-  if (!concert) return <div className="min-h-[80vh] flex items-center justify-center text-on-surface-variant"><h2 className="font-sora text-2xl">Concert không tồn tại</h2></div>;
+  if (loading) return <div className="min-h-[80vh] flex items-center justify-center"><LoadingSpinner text={t('common.loading')} /></div>;
+  if (!concert) return <div className="min-h-[80vh] flex items-center justify-center text-on-surface-variant"><h2 className="font-sora text-2xl">{t('common.noData')}</h2></div>;
 
-  const selectedTicket = concert.ticketTypes?.find(tt => tt.type === selectedType);
-  const isSaleOpen = concert.status === 'ON_SALE';
-  const maxQty = selectedTicket ? Math.min(selectedTicket.maxPerUser, selectedTicket.remainingQuantity) : 0;
+  const selectedTicket = concert.ticketTypes?.find(tt => tt.id === selectedType);
+  const isSaleOpen = concert.status === 'PUBLISHED' || concert.status === 'ON_SALE';
+  const maxQty = selectedTicket ? Math.min(selectedTicket.maxPerUser || 4, selectedTicket.remainingQuantity) : 0;
 
   const handleSelectZone = (zoneId) => {
     setSelectedType(zoneId);
@@ -84,7 +86,6 @@ export default function ConcertDetailPage() {
   };
 
   const handleBuy = () => {
-    if (!isAuthenticated) { navigate('/login', { state: { from: { pathname: `/concerts/${id}` } } }); return; }
     if (!selectedTicket) return;
     navigate('/checkout', { state: {
       concertId: concert.id, concertTitle: concert.title, concertDate: concert.eventDate || concert.date,
@@ -111,13 +112,13 @@ export default function ConcertDetailPage() {
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-[64px] pt-20 pb-12">
           <div className="max-w-3xl">
             <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-6 border border-outline-variant ${concert.status === 'ON_SALE' ? 'bg-secondary-container text-on-secondary-container text-secondary' : 'bg-tertiary-container text-on-tertiary-container text-tertiary'}`}>
-              {concert.status === 'ON_SALE' ? '🔥 Đang mở bán' : '📅 Sắp mở bán'}
+              {concert.status === 'ON_SALE' ? t('home.status.onSale') : t('home.status.published')}
             </span>
             <h1 className="font-sora text-4xl sm:text-5xl lg:text-6xl font-extrabold text-on-surface leading-tight mb-4 tracking-tight drop-shadow-lg">{concert.title}</h1>
             <p className="text-lg text-on-surface-variant mb-8 font-medium">{concert.subtitle}</p>
             <div className="flex flex-wrap gap-6 text-sm font-semibold text-outline-variant">
-              <span className="flex items-center gap-2 bg-surface/50 backdrop-blur-md px-4 py-2 rounded-lg border border-outline-variant"><Calendar size={18} className="text-primary"/>{formatDate(concert.eventDate || concert.date)}</span>
-              <span className="flex items-center gap-2 bg-surface/50 backdrop-blur-md px-4 py-2 rounded-lg border border-outline-variant"><Clock size={18} className="text-secondary"/>{formatTime(concert.eventDate || concert.date)}</span>
+              <span className="flex items-center gap-2 bg-surface/50 backdrop-blur-md px-4 py-2 rounded-lg border border-outline-variant"><Calendar size={18} className="text-primary"/>{formatDate(concert.eventDate || concert.date, locale)}</span>
+              <span className="flex items-center gap-2 bg-surface/50 backdrop-blur-md px-4 py-2 rounded-lg border border-outline-variant"><Clock size={18} className="text-secondary"/>{formatTime(concert.eventDate || concert.date, locale)}</span>
               <span className="flex items-center gap-2 bg-surface/50 backdrop-blur-md px-4 py-2 rounded-lg border border-outline-variant"><MapPin size={18} className="text-tertiary"/>{concert.venue}</span>
             </div>
           </div>
@@ -207,13 +208,13 @@ export default function ConcertDetailPage() {
                   <div className="space-y-4">
                     {concert.ticketTypes?.map(tt => {
                       const isSoldOut = tt.remainingQuantity === 0;
-                      const isSelected = selectedType === tt.type;
+                      const isSelected = selectedType === tt.id;
                       return (
                         <div key={tt.id}
                           className={`relative flex flex-col sm:flex-row bg-surface border rounded-2xl overflow-hidden transition-all duration-300 cursor-pointer
                             ${isSelected ? 'border-primary shadow-[0_0_20px_rgba(157,0,255,0.15)] bg-surface-container-highest' : 'border-outline-variant hover:border-outline-variant'} 
                             ${isSoldOut ? 'opacity-50 grayscale cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
-                          onClick={() => !isSoldOut && handleSelectZone(tt.type)}>
+                          onClick={() => !isSoldOut && handleSelectZone(tt.id)}>
                           <div className="w-full sm:w-3 h-2 sm:h-auto shrink-0" style={{ background: tt.color }} />
                           <div className="p-5 flex-1 flex flex-col justify-center">
                             <div className="font-sora text-lg font-bold text-on-surface mb-1">{tt.name}</div>
@@ -283,12 +284,12 @@ export default function ConcertDetailPage() {
                     <strong className="font-sora text-2xl text-secondary">{formatCurrency(selectedTicket.price * quantity)}</strong>
                   </div>
 
-                  <div className="flex gap-4">
-                    <Button fullWidth size="lg" variant="outline" onClick={() => addToCart(selectedTicket, quantity, concert.id)} className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.1)]">
+                  <div className="flex flex-col 2xl:flex-row gap-4">
+                    <Button fullWidth size="lg" variant="outline" onClick={() => addToCart(selectedTicket, quantity, concert.id)} className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
                       <ShoppingCart size={20} className="mr-2" /> Thêm vào giỏ
                     </Button>
-                    <Button fullWidth size="lg" onClick={handleBuy} id="buy-ticket-btn" className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.3)]">
-                      <Ticket size={20} className="mr-2" /> Mua vé ngay
+                    <Button fullWidth size="lg" onClick={handleBuy} id="buy-ticket-btn" className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
+                      <Ticket size={20} className="mr-2" /> {t('concert.buyTicket')}
                     </Button>
                   </div>
                   <p className="text-center text-xs text-outline-variant mt-4 font-medium uppercase tracking-wider">Vé đã mua không hoàn/đổi trả</p>

@@ -190,7 +190,7 @@ VALUES
     '2025-08-15 17:00:00',
     '/images/concert-atsh.jpg',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 200,500 Q 400,200 600,500" fill="none" stroke="#ec4899" stroke-width="50"/></svg>',
-    'ON_SALE',
+    'PUBLISHED',
     '2025-07-01 10:00:00',
     '11111111-0000-0000-0000-000000000001'
   ),
@@ -206,7 +206,7 @@ VALUES
     '2025-11-10 15:30:00',
     '/images/concert-cddgrs.jpg',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><circle cx="400" cy="300" r="200" fill="none" stroke="#f59e0b" stroke-width="40"/></svg>',
-    'ON_SALE',
+    'PUBLISHED',
     '2025-09-01 08:00:00',
     '11111111-0000-0000-0000-000000000003'
   ),
@@ -238,7 +238,7 @@ VALUES
     '2025-09-05 18:00:00',
     '/images/concert-tms.jpg',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><polygon points="400,100 700,500 100,500" fill="none" stroke="#8b5cf6" stroke-width="30"/></svg>',
-    'ON_SALE',
+    'PUBLISHED',
     '2025-08-01 12:00:00',
     '11111111-0000-0000-0000-000000000002'
   ),
@@ -270,7 +270,7 @@ VALUES
     '2025-08-10 18:30:00',
     '/images/concert-lofi.jpg',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><rect x="100" y="100" width="600" height="400" fill="none" stroke="#ffade1" stroke-width="15"/></svg>',
-    'ON_SALE',
+    'PUBLISHED',
     '2025-07-15 09:00:00',
     '11111111-0000-0000-0000-000000000002'
   ),
@@ -302,7 +302,7 @@ VALUES
     '2025-09-20 19:00:00',
     '/images/concert-jazz.jpg',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 100,300 C 300,100 500,500 700,300" fill="none" stroke="#00767e" stroke-width="20"/></svg>',
-    'ON_SALE',
+    'PUBLISHED',
     '2025-08-01 08:00:00',
     '11111111-0000-0000-0000-000000000001'
   ),
@@ -318,7 +318,7 @@ VALUES
     '2025-11-25 17:00:00',
     '/images/concert-rock.jpg',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><line x1="100" y1="100" x2="700" y2="500" stroke="#ffb4ab" stroke-width="30"/><line x1="700" y1="100" x2="100" y2="500" stroke="#ffb4ab" stroke-width="30"/></svg>',
-    'ON_SALE',
+    'PUBLISHED',
     '2025-10-15 12:00:00',
     '11111111-0000-0000-0000-000000000002'
   ),

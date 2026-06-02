@@ -15,6 +15,7 @@ import HomePage from './pages/public/HomePage';
 import ConcertDetailPage from './pages/public/ConcertDetailPage';
 import CheckoutPage from './pages/public/CheckoutPage';
 import PaymentResultPage from './pages/public/PaymentResultPage';
+import PendingOrderPage from './pages/public/PendingOrderPage';
 import MyTicketsPage from './pages/public/MyTicketsPage';
 import ProfilePage from './pages/public/ProfilePage';
 import SettingsPage from './pages/public/SettingsPage';
@@ -71,6 +72,7 @@ const router = createBrowserRouter([
         path: 'checkout',
         element: <CheckoutPage />,
       },
+      { path: 'orders/pending/:id', element: <PendingOrderPage /> },
       { path: 'payment-result', element: <PaymentResultPage /> },
       {
         path: 'my-tickets',

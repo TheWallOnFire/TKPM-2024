@@ -205,6 +205,10 @@ const Order = sequelize.define('Order', {
     type: DataTypes.STRING(50),
     field: 'guest_phone'
   },
+  guestFacebook: {
+    type: DataTypes.STRING(255),
+    field: 'guest_facebook'
+  },
   concertId: {
     type: DataTypes.UUID,
     allowNull: false,

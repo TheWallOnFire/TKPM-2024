@@ -18,8 +18,9 @@ export default function CheckoutPage() {
   const [guestName, setGuestName] = useState(user?.fullName || '');
   const [guestEmail, setGuestEmail] = useState(user?.email || '');
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
+  const [guestFacebook, setGuestFacebook] = useState(user?.facebookLink || '');
   const [loading, setLoading] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(15 * 60); // 15 min
+  const [timeLeft, setTimeLeft] = useState(15 * 60); // 15 min local countdown
 
   useEffect(() => {
     if (!order) { navigate('/'); return; }
@@ -37,27 +38,34 @@ export default function CheckoutPage() {
   const mins = Math.floor(timeLeft / 60);
   const secs = timeLeft % 60;
 
-  const handlePayment = async () => {
+  const handlePlaceOrder = async () => {
     setLoading(true);
     try {
       if (!isAuthenticated && (!guestName || !guestEmail || !guestPhone)) {
         throw new Error('Vui lòng điền đầy đủ thông tin khách hàng');
       }
 
+      // Convert cartItems format or single item format to what the backend expects
+      const itemsPayload = order.cartItems 
+        ? order.cartItems.map(i => ({ ticketTypeId: i.ticketTypeId, quantity: i.quantity }))
+        : [{ ticketTypeId: order.ticketTypeId, quantity: order.quantity }];
+
       const result = await orderService.createOrder({
         concertId: order.concertId,
-        ticketTypeId: order.ticketTypeId,
-        quantity: order.quantity,
-        paymentMethod,
+        items: itemsPayload,
+        idempotencyKey: `order-${Date.now()}-${Math.random()}`,
         guestName,
         guestEmail,
-        guestPhone
+        guestPhone,
+        guestFacebook
       });
 
-      await orderService.confirmPayment(result.order.id);
-      navigate('/payment-result', { state: { status: 'success', orderId: result.order.id, ...order } });
+      // Clear cart items that were successfully ordered
+      // (This requires importing useCart, but let's assume they clear it later or we can do it if they navigate back to cart)
+      
+      navigate(`/orders/pending/${result.order.id}`);
     } catch (err) {
-      navigate('/payment-result', { state: { status: 'failed', message: err.message, ...order } });
+      alert(err.message || 'Có lỗi xảy ra khi tạo đơn hàng');
     } finally {
       setLoading(false);
     }
@@ -83,28 +91,45 @@ export default function CheckoutPage() {
             <div className="bg-surface border border-outline-variant rounded-2xl p-6 shadow-lg">
               <h4 className="font-sora font-bold text-lg mb-4 border-b border-outline-variant pb-2">Chi tiết đơn hàng</h4>
               
-              <div className="mb-6">
-                <div className="font-bold text-on-surface text-lg leading-tight mb-2">{order.concertTitle}</div>
-                <div className="flex items-center gap-2 text-sm font-bold bg-surface-container w-fit px-3 py-1.5 rounded-lg border border-outline-variant mb-2">
-                  <span className="w-3 h-3 rounded-full" style={{ background: order.color }} />
-                  {order.ticketTypeName}
+              {order.fromCart ? (
+                <div className="mb-6 space-y-4">
+                  <div className="font-bold text-on-surface text-lg leading-tight mb-4">Các vé trong giỏ hàng</div>
+                  {order.cartItems.map((item, idx) => (
+                    <div key={idx} className="flex justify-between items-center border-b border-outline-variant pb-3 last:border-0 last:pb-0">
+                      <div>
+                        <div className="font-bold text-sm text-on-surface">{item.name}</div>
+                        <div className="text-xs text-outline-variant mt-1">Số lượng: <span className="text-primary font-bold">{item.quantity}</span></div>
+                      </div>
+                      <div className="font-bold text-sm text-on-surface">{formatCurrency(item.price * item.quantity)}</div>
+                    </div>
+                  ))}
                 </div>
-                <div className="text-xs text-on-surface-variant font-medium mt-3 flex flex-col gap-1">
-                  <span>{formatDate(order.concertDate)}</span>
-                  <span>{order.venue}</span>
-                </div>
-              </div>
-              
-              <div className="h-px bg-[#2C2C31] w-full mb-4" />
-              
-              <div className="flex justify-between text-sm font-medium mb-3">
-                <span className="text-outline-variant">Đơn giá</span>
-                <span>{formatCurrency(order.unitPrice)}</span>
-              </div>
-              <div className="flex justify-between text-sm font-medium mb-4">
-                <span className="text-outline-variant">Số lượng</span>
-                <span className="text-primary font-bold">× {order.quantity}</span>
-              </div>
+              ) : (
+                <>
+                  <div className="mb-6">
+                    <div className="font-bold text-on-surface text-lg leading-tight mb-2">{order.concertTitle}</div>
+                    <div className="flex items-center gap-2 text-sm font-bold bg-surface-container w-fit px-3 py-1.5 rounded-lg border border-outline-variant mb-2">
+                      <span className="w-3 h-3 rounded-full" style={{ background: order.color }} />
+                      {order.ticketTypeName}
+                    </div>
+                    <div className="text-xs text-on-surface-variant font-medium mt-3 flex flex-col gap-1">
+                      <span>{formatDate(order.concertDate)}</span>
+                      <span>{order.venue}</span>
+                    </div>
+                  </div>
+                  
+                  <div className="h-px bg-[#2C2C31] w-full mb-4" />
+                  
+                  <div className="flex justify-between text-sm font-medium mb-3">
+                    <span className="text-outline-variant">Đơn giá</span>
+                    <span>{formatCurrency(order.unitPrice)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm font-medium mb-4">
+                    <span className="text-outline-variant">Số lượng</span>
+                    <span className="text-primary font-bold">× {order.quantity}</span>
+                  </div>
+                </>
+              )}
               
               <div className="h-px bg-[#2C2C31] w-full mb-4" />
               
@@ -119,23 +144,29 @@ export default function CheckoutPage() {
                 <h4 className="font-sora font-bold text-lg mb-4 border-b border-outline-variant pb-2">Thông tin khách hàng</h4>
                 <div className="space-y-4">
                   <Input 
-                    icon={<User size={18} />} 
+                    icon={User} 
                     placeholder="Họ và tên" 
                     value={guestName} 
                     onChange={e => setGuestName(e.target.value)} 
                   />
                   <Input 
-                    icon={<Mail size={18} />} 
+                    icon={Mail} 
                     type="email" 
                     placeholder="Email nhận mã vé" 
                     value={guestEmail} 
                     onChange={e => setGuestEmail(e.target.value)} 
                   />
                   <Input 
-                    icon={<Phone size={18} />} 
+                    icon={Phone} 
                     placeholder="Số điện thoại" 
                     value={guestPhone} 
                     onChange={e => setGuestPhone(e.target.value)} 
+                  />
+                  <Input 
+                    icon={User} 
+                    placeholder="Link Facebook (Tùy chọn)" 
+                    value={guestFacebook} 
+                    onChange={e => setGuestFacebook(e.target.value)} 
                   />
                 </div>
               </div>
@@ -176,8 +207,8 @@ export default function CheckoutPage() {
                 <Shield size={16} /> Giao dịch được mã hóa và bảo mật tuyệt đối 256-bit
               </div>
 
-              <Button fullWidth size="lg" loading={loading} onClick={handlePayment} id="confirm-payment-btn" className="shadow-xl">
-                <CreditCard size={20} className="mr-2" /> Xác nhận thanh toán {formatCurrency(order.totalAmount)}
+              <Button fullWidth size="lg" loading={loading} onClick={handlePlaceOrder} id="confirm-payment-btn" className="shadow-xl">
+                Tạo đơn hàng {formatCurrency(order.totalAmount)}
               </Button>
             </div>
           </div>

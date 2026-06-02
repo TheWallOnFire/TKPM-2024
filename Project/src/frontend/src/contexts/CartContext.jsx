@@ -9,9 +9,26 @@ export function CartProvider({ children }) {
     return saved ? JSON.parse(saved) : [];
   });
 
+  const CART_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
+
   useEffect(() => {
     localStorage.setItem('ticketbox_cart', JSON.stringify(cart));
   }, [cart]);
+
+  // Cleanup expired items every 10 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const now = Date.now();
+      setCart(prev => {
+        const validItems = prev.filter(item => (now - item.createdAt) < CART_EXPIRY_MS);
+        if (validItems.length < prev.length) {
+          toast.error('Một số vé trong giỏ hàng đã hết thời gian giữ chỗ và bị xóa.');
+        }
+        return validItems;
+      });
+    }, 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   const addToCart = useCallback((ticketType, quantity, concertId) => {
     setCart(prev => {
@@ -19,7 +36,7 @@ export function CartProvider({ children }) {
       if (existing) {
         return prev.map(item =>
           item.ticketTypeId === ticketType.id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, quantity: item.quantity + quantity, createdAt: Date.now() }
             : item
         );
       }
@@ -28,7 +45,8 @@ export function CartProvider({ children }) {
         name: ticketType.name,
         price: ticketType.price,
         concertId: concertId,
-        quantity
+        quantity,
+        createdAt: Date.now()
       }];
     });
     toast.success(`Đã thêm ${quantity} vé ${ticketType.name} vào giỏ hàng`);

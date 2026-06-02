@@ -7,32 +7,33 @@ function generateIdempotencyKey() {
 }
 
 const orderService = {
-  async createOrder({ concertId, ticketTypeId, quantity, paymentMethod, guestName, guestEmail, guestPhone }) {
+  async createOrder({ concertId, ticketTypeId, quantity, items, paymentMethod, guestName, guestEmail, guestPhone, guestFacebook, idempotencyKey }) {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 1000));
       const concert = mockConcerts.find(c => c.id === concertId);
       if (!concert) throw new Error('Concert không tồn tại');
-      const ticketType = concert.ticketTypes.find(tt => tt.id === ticketTypeId);
+      const targetItems = items || [{ ticketTypeId, quantity }];
+      const ticketType = concert.ticketTypes.find(tt => tt.id === targetItems[0].ticketTypeId);
       if (!ticketType) throw new Error('Loại vé không tồn tại');
-      if (ticketType.remainingQuantity < quantity) throw new Error('Không đủ vé');
+      if (ticketType.remainingQuantity < targetItems[0].quantity) throw new Error('Không đủ vé');
 
       // Simulate atomic ticket reservation
-      ticketType.remainingQuantity -= quantity;
+      ticketType.remainingQuantity -= targetItems[0].quantity;
 
       const order = {
         id: `order-${Date.now()}`,
         userId: 'user-001',
         concertId,
         concertTitle: concert.title,
-        ticketTypeId,
+        ticketTypeId: targetItems[0].ticketTypeId,
         ticketTypeName: ticketType.name,
         ticketType: ticketType.type,
-        quantity,
+        quantity: targetItems[0].quantity,
         unitPrice: ticketType.price,
-        totalAmount: ticketType.price * quantity,
+        totalAmount: ticketType.price * targetItems[0].quantity,
         status: 'PENDING',
         paymentMethod,
-        idempotencyKey: generateIdempotencyKey(),
+        idempotencyKey: idempotencyKey || generateIdempotencyKey(),
         createdAt: new Date().toISOString(),
         paidAt: null,
       };
@@ -41,12 +42,13 @@ const orderService = {
     }
     return api.post('/orders', { 
       concertId, 
-      items: [{ ticketTypeId, quantity }], 
+      items: items || [{ ticketTypeId, quantity }], 
       paymentMethod, 
       guestName, 
       guestEmail, 
       guestPhone, 
-      idempotencyKey: generateIdempotencyKey() 
+      guestFacebook,
+      idempotencyKey: idempotencyKey || generateIdempotencyKey() 
     });
   },
 
@@ -78,6 +80,18 @@ const orderService = {
       return order;
     }
     return api.post(`/orders/${orderId}/confirm`);
+  },
+
+  async cancelOrder(orderId) {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 500));
+      const order = mockOrders.find(o => o.id === orderId);
+      if (!order) throw new Error('Đơn hàng không tồn tại');
+      if (order.status !== 'PENDING') throw new Error('Không thể hủy đơn hàng ở trạng thái này');
+      order.status = 'CANCELLED';
+      return { message: 'Hủy đơn hàng thành công' };
+    }
+    return api.post(`/orders/${orderId}/cancel`);
   },
 
   async getAllOrders() {
