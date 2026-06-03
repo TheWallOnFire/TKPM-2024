@@ -4,8 +4,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import Button from '../../components/Button/Button';
 import Input from '../../components/Input/Input';
 import { Mail, Lock, Ticket } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function LoginPage() {
+  const { t } = useLanguage();
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -17,8 +19,8 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.email.trim()) return setError('Vui lòng nhập email');
-    if (form.password.length < 6) return setError('Mật khẩu tối thiểu 6 ký tự');
+    if (!form.email.trim()) return setError(t('auth.error.missingEmail'));
+    if (form.password.length < 6) return setError(t('auth.error.passwordLength'));
     
     setError('');
     setLoading(true);
@@ -28,7 +30,7 @@ export default function LoginPage() {
       else if (user.role === 'CHECKER') navigate('/checkin');
       else navigate(from);
     } catch (err) {
-      setError(err.message);
+      setError(t(err.message) || err.message);
     } finally {
       setLoading(false);
     }
@@ -40,8 +42,8 @@ export default function LoginPage() {
         <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-white mb-4 shadow-[0_0_20px_rgba(157,0,255,0.3)]">
           <Ticket size={28} />
         </div>
-        <h2 className="font-sora text-2xl font-bold text-on-surface mb-2">Đăng nhập</h2>
-        <p className="text-sm text-on-surface-variant">Chào mừng trở lại TicketBox</p>
+        <h2 className="font-sora text-2xl font-bold text-on-surface mb-2">{t('auth.login.title')}</h2>
+        <p className="text-sm text-on-surface-variant">{t('auth.login.subtitle')}</p>
       </div>
 
       {error && (
@@ -51,21 +53,21 @@ export default function LoginPage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Input label="Email" type="email" icon={Mail} required id="login-email"
+        <Input label={t('auth.login.email')} type="email" icon={Mail} required id="login-email"
           placeholder="you@example.com" value={form.email}
           onChange={e => setForm(p => ({ ...p, email: e.target.value }))} />
-        <Input label="Mật khẩu" type="password" icon={Lock} required id="login-password"
+        <Input label={t('auth.login.password')} type="password" icon={Lock} required id="login-password"
           placeholder="••••••••" value={form.password}
           onChange={e => setForm(p => ({ ...p, password: e.target.value }))} />
         <div className="pt-2">
-          <Button type="submit" fullWidth loading={loading} id="login-submit-btn">Đăng nhập</Button>
+          <Button type="submit" fullWidth loading={loading} id="login-submit-btn">{t('auth.login.submit')}</Button>
         </div>
       </form>
 
 
 
       <p className="text-center text-sm text-on-surface-variant mt-6">
-        Chưa có tài khoản? <Link to="/register" className="font-bold text-primary hover:text-primary-fixed-dim transition-colors">Đăng ký ngay</Link>
+        {t('auth.login.noAccount')} <Link to="/register" className="font-bold text-primary hover:text-primary-fixed-dim transition-colors">{t('auth.login.register')}</Link>
       </p>
     </div>
   );

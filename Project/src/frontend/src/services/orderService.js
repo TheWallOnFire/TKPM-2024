@@ -11,11 +11,11 @@ const orderService = {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 1000));
       const concert = mockConcerts.find(c => c.id === concertId);
-      if (!concert) throw new Error('Concert không tồn tại');
+      if (!concert) throw new Error('order.error.concertNotFound');
       const targetItems = items || [{ ticketTypeId, quantity }];
       const ticketType = concert.ticketTypes.find(tt => tt.id === targetItems[0].ticketTypeId);
-      if (!ticketType) throw new Error('Loại vé không tồn tại');
-      if (ticketType.remainingQuantity < targetItems[0].quantity) throw new Error('Không đủ vé');
+      if (!ticketType) throw new Error('order.error.ticketTypeNotFound');
+      if (ticketType.remainingQuantity < targetItems[0].quantity) throw new Error('order.error.notEnoughTickets');
 
       // Simulate atomic ticket reservation
       ticketType.remainingQuantity -= targetItems[0].quantity;
@@ -64,7 +64,7 @@ const orderService = {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 300));
       const order = mockOrders.find(o => o.id === id);
-      if (!order) throw new Error('Đơn hàng không tồn tại');
+      if (!order) throw new Error('order.error.notFound');
       return order;
     }
     return api.get(`/orders/${id}`);
@@ -74,7 +74,7 @@ const orderService = {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 800));
       const order = mockOrders.find(o => o.id === orderId);
-      if (!order) throw new Error('Đơn hàng không tồn tại');
+      if (!order) throw new Error('order.error.notFound');
       order.status = 'COMPLETED';
       order.paidAt = new Date().toISOString();
       return order;
@@ -86,10 +86,10 @@ const orderService = {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 500));
       const order = mockOrders.find(o => o.id === orderId);
-      if (!order) throw new Error('Đơn hàng không tồn tại');
-      if (order.status !== 'PENDING') throw new Error('Không thể hủy đơn hàng ở trạng thái này');
+      if (!order) throw new Error('order.error.notFound');
+      if (order.status !== 'PENDING') throw new Error('order.error.cannotCancel');
       order.status = 'CANCELLED';
-      return { message: 'Hủy đơn hàng thành công' };
+      return { message: 'order.success.cancel' };
     }
     return api.post(`/orders/${orderId}/cancel`);
   },

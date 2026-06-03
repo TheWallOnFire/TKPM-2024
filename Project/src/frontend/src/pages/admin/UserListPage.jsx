@@ -24,7 +24,7 @@ export default function UserListPage() {
       setUsers(res.users);
       setTotalPages(res.pagination.totalPages || 1);
     } catch (err) {
-      toast.error('Không thể tải danh sách người dùng');
+      toast.error(t('admin.users.errorLoad'));
     } finally {
       setLoading(false);
     }
@@ -33,10 +33,10 @@ export default function UserListPage() {
   const handleRoleChange = async (userId, newRole) => {
     try {
       await adminService.updateUserRole(userId, newRole);
-      toast.success('Cập nhật quyền thành công');
+      toast.success(t('admin.users.updateSuccess'));
       loadUsers();
     } catch (err) {
-      toast.error(err.message || 'Lỗi cập nhật quyền');
+      toast.error(t(err.message) || t('admin.users.errorUpdate'));
     }
   };
 
@@ -49,14 +49,14 @@ export default function UserListPage() {
           <h2 className="font-sora text-3xl font-bold text-on-surface flex items-center gap-2">
             <Users size={28} className="text-primary" /> {t('admin.users')}
           </h2>
-          <p className="text-on-surface-variant mt-1">Quản lý người dùng và phân quyền hệ thống</p>
+          <p className="text-on-surface-variant mt-1">{t('admin.users.desc')}</p>
         </div>
         <select
           value={filterRole}
           onChange={e => { setFilterRole(e.target.value); setPage(1); }}
           className="bg-surface-container text-on-surface border border-outline-variant rounded-xl px-4 py-2 focus:outline-none focus:border-primary transition-colors cursor-pointer"
         >
-          <option value="">Tất cả quyền</option>
+          <option value="">{t('admin.users.allRoles')}</option>
           {roles.map(r => <option key={r} value={r}>{r}</option>)}
         </select>
       </div>
@@ -66,11 +66,11 @@ export default function UserListPage() {
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
               <tr className="bg-surface-container">
-                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">Người dùng</th>
-                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">Email & SĐT</th>
-                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">Ngày tham gia</th>
-                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">Phân quyền</th>
-                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider text-right">Thao tác</th>
+                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">{t('admin.users.user')}</th>
+                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">{t('admin.users.emailPhone')}</th>
+                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">{t('admin.users.joinDate')}</th>
+                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">{t('admin.users.role')}</th>
+                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider text-right">{t('admin.users.action')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2C2C31]/50">
@@ -91,7 +91,7 @@ export default function UserListPage() {
                     </td>
                     <td className="py-4 px-6">
                       <div className="text-sm text-on-surface">{u.email}</div>
-                      <div className="text-xs text-on-surface-variant">{u.phone || 'Chưa cập nhật SĐT'}</div>
+                      <div className="text-xs text-on-surface-variant">{u.phone || t('admin.users.noPhone')}</div>
                     </td>
                     <td className="py-4 px-6 text-sm text-on-surface-variant">
                       {formatDate(u.createdAt)}

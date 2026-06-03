@@ -67,7 +67,7 @@ export default function ProfilePage() {
       setEditing(false);
       toast.success(t('profile.success'));
     } catch (err) {
-      toast.error(err.message || t('profile.error'));
+      toast.error(t(err.message) || t('profile.error'));
     } finally {
       setSaving(false);
     }
@@ -88,7 +88,7 @@ export default function ProfilePage() {
       setShowPasswordForm(false);
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } catch (err) {
-      toast.error(err.message || t('profile.passwordError'));
+      toast.error(t(err.message) || t('profile.passwordError'));
     } finally {
       setPwSaving(false);
     }

@@ -29,7 +29,7 @@ const authService = {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 600));
       const user = mockUsers.find(u => u.email === email && u.password === password);
-      if (!user) throw new Error('Email hoặc mật khẩu không đúng');
+      if (!user) throw new Error('auth.error.invalidCredentials');
       const token = createMockToken(user);
       return { token, user: { id: user.id, name: user.name, email: user.email, role: user.role, phone: user.phone } };
     }
@@ -40,7 +40,7 @@ const authService = {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 800));
       const exists = mockUsers.find(u => u.email === data.email);
-      if (exists) throw new Error('Email đã được sử dụng');
+      if (exists) throw new Error('auth.error.emailInUse');
       const newUser = {
         id: `user-${Date.now()}`,
         name: data.fullName,
@@ -73,7 +73,7 @@ const authService = {
   async updateProfile(data) {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 500));
-      return { message: 'Cập nhật thành công', user: data };
+      return { message: 'auth.success.updateProfile', user: data };
     }
     return api.put('/auth/me', data);
   },
@@ -81,7 +81,7 @@ const authService = {
   async changePassword(data) {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 500));
-      return { message: 'Đổi mật khẩu thành công' };
+      return { message: 'auth.success.changePassword' };
     }
     return api.put('/auth/change-password', data);
   },
