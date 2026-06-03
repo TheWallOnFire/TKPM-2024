@@ -1,23 +1,80 @@
-const { Ticket, GuestList, CheckInSync, TicketType, Order, Concert, sequelize } = require('../../models');
+const { Ticket, GuestList, CheckInSync, TicketType, Order, Concert, User, sequelize } = require('../../models');
+const { Op } = require('sequelize');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const paidStatuses = ['PAID', 'COMPLETED'];
+
+function paidOrderWhere(concertId) {
+  return {
+    concertId,
+    status: { [Op.in]: paidStatuses }
+  };
+}
+
+function toNumber(value) {
+  return Number(value || 0);
+}
+
+async function buildConcertCheckinSummary(concert) {
+  const totalTickets = await Ticket.count({
+    include: [{ model: Order, where: paidOrderWhere(concert.id), attributes: [] }]
+  });
+  const checkedInTickets = await Ticket.count({
+    where: { status: 'USED' },
+    include: [{ model: Order, where: paidOrderWhere(concert.id), attributes: [] }]
+  });
+  const totalGuests = await GuestList.count({ where: { concertId: concert.id } });
+  const checkedInGuests = await GuestList.count({ where: { concertId: concert.id, status: 'CHECKED_IN' } });
+
+  return {
+    id: concert.id,
+    title: concert.title,
+    venue: concert.venue,
+    eventDate: concert.eventDate,
+    status: concert.status,
+    totalTickets,
+    checkedInTickets,
+    totalGuests,
+    checkedInGuests,
+    checkedInTotal: checkedInTickets + checkedInGuests,
+    totalEntries: totalTickets + totalGuests,
+    progress: totalTickets + totalGuests > 0
+      ? Math.round(((checkedInTickets + checkedInGuests) / (totalTickets + totalGuests)) * 100)
+      : 0
+  };
+}
+
+/**
+ * GET /api/checkin/events
+ */
+exports.listCheckinEvents = async (req, res) => {
+  try {
+    const concerts = await Concert.findAll({
+      where: { status: { [Op.in]: ['PUBLISHED', 'DRAFT'] } },
+      order: [['eventDate', 'ASC']]
+    });
+    const events = await Promise.all(concerts.map(buildConcertCheckinSummary));
+    return res.json({ events });
+  } catch (err) {
+    console.error('[CheckIn] Events error:', err);
+    return res.status(500).json({ error: 'Server error while loading check-in events.' });
+  }
+};
 
 /**
  * POST /api/checkin/verify
- * CHECKER — Quét QR code xác thực vé hoặc khách mời, đánh dấu checked-in
  */
 exports.verifyCheckin = async (req, res) => {
   const { qrCode, guestId, deviceId } = req.body;
   const checkerId = req.user.id;
 
   if (!qrCode && !guestId) {
-    return res.status(400).json({ error: 'Cần có qrCode (vé) hoặc guestId (khách mời) để check-in.' });
+    return res.status(400).json({ error: 'qrCode or guestId is required for check-in.' });
   }
 
   const transaction = await sequelize.transaction();
 
   try {
-    // Case 1: Check-in by QR code (ticket)
     if (qrCode) {
       const ticket = await Ticket.findOne({
         where: { qrCode },
@@ -34,18 +91,18 @@ exports.verifyCheckin = async (req, res) => {
 
       if (!ticket) {
         await transaction.rollback();
-        return res.status(404).json({ error: 'Mã QR không hợp lệ. Vé không tồn tại.' });
+        return res.status(404).json({ error: 'Invalid QR code. Ticket not found.' });
       }
 
-      if (ticket.Order && ticket.Order.status !== 'PAID') {
+      if (ticket.Order && !paidStatuses.includes(ticket.Order.status)) {
         await transaction.rollback();
-        return res.status(400).json({ error: 'Đơn hàng của vé này chưa được thanh toán.' });
+        return res.status(400).json({ error: 'The order for this ticket is not paid.' });
       }
 
       if (ticket.status === 'USED') {
         await transaction.rollback();
         return res.status(409).json({
-          error: 'Vé đã được sử dụng (check-in rồi)!',
+          error: 'Ticket was already checked in.',
           checkedInAt: ticket.checkedInAt,
           zone: ticket.TicketType ? ticket.TicketType.zoneId : null
         });
@@ -53,16 +110,14 @@ exports.verifyCheckin = async (req, res) => {
 
       if (ticket.status === 'CANCELLED') {
         await transaction.rollback();
-        return res.status(400).json({ error: 'Vé đã bị hủy.' });
+        return res.status(400).json({ error: 'Ticket has been cancelled.' });
       }
 
-      // Mark ticket as USED
       ticket.status = 'USED';
       ticket.checkedInAt = new Date();
       ticket.checkedInBy = checkerId;
       await ticket.save({ transaction });
 
-      // Create check-in sync record
       await CheckInSync.create({
         ticketId: ticket.id,
         checkerId,
@@ -74,7 +129,6 @@ exports.verifyCheckin = async (req, res) => {
 
       await transaction.commit();
 
-      // Emit real-time check-in event
       const io = req.app.get('io');
       if (io && ticket.Order) {
         io.to(`concert:${ticket.Order.concertId}`).emit('checkinUpdate', {
@@ -87,7 +141,7 @@ exports.verifyCheckin = async (req, res) => {
 
       return res.json({
         success: true,
-        message: 'Check-in thành công!',
+        message: 'Check-in successful.',
         ticket: {
           id: ticket.id,
           qrCode: ticket.qrCode,
@@ -99,74 +153,67 @@ exports.verifyCheckin = async (req, res) => {
       });
     }
 
-    // Case 2: Check-in guest
-    if (guestId) {
-      const guest = await GuestList.findByPk(guestId, {
-        include: [{ model: Concert, attributes: ['id', 'title', 'venue'] }],
-        transaction
-      });
+    const guest = await GuestList.findByPk(guestId, {
+      include: [{ model: Concert, attributes: ['id', 'title', 'venue'] }],
+      transaction
+    });
 
-      if (!guest) {
-        await transaction.rollback();
-        return res.status(404).json({ error: 'Khách mời không tồn tại.' });
-      }
+    if (!guest) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Guest not found.' });
+    }
 
-      if (guest.status === 'CHECKED_IN') {
-        await transaction.rollback();
-        return res.status(409).json({
-          error: 'Khách mời đã check-in rồi!',
-          guestName: guest.guestName
-        });
-      }
-
-      // Mark guest as CHECKED_IN
-      guest.status = 'CHECKED_IN';
-      await guest.save({ transaction });
-
-      // Create check-in sync record
-      await CheckInSync.create({
-        guestId: guest.id,
-        checkerId,
-        checkedAt: new Date(),
-        syncedAt: new Date(),
-        deviceId: deviceId || null,
-        isSynced: true
-      }, { transaction });
-
-      await transaction.commit();
-
-      return res.json({
-        success: true,
-        message: `Check-in khách mời "${guest.guestName}" thành công!`,
-        guest: {
-          id: guest.id,
-          name: guest.guestName,
-          zone: guest.zone,
-          sponsor: guest.sponsorName,
-          concert: guest.Concert ? guest.Concert.title : null
-        }
+    if (guest.status === 'CHECKED_IN') {
+      await transaction.rollback();
+      return res.status(409).json({
+        error: 'Guest was already checked in.',
+        guestName: guest.guestName
       });
     }
+
+    guest.status = 'CHECKED_IN';
+    await guest.save({ transaction });
+
+    await CheckInSync.create({
+      guestId: guest.id,
+      checkerId,
+      checkedAt: new Date(),
+      syncedAt: new Date(),
+      deviceId: deviceId || null,
+      isSynced: true
+    }, { transaction });
+
+    await transaction.commit();
+
+    return res.json({
+      success: true,
+      message: `Guest "${guest.guestName}" checked in successfully.`,
+      guest: {
+        id: guest.id,
+        name: guest.guestName,
+        zone: guest.zone,
+        sponsor: guest.sponsorName,
+        concert: guest.Concert ? guest.Concert.title : null
+      }
+    });
   } catch (err) {
     if (transaction.finished !== 'commit' && transaction.finished !== 'rollback') {
       await transaction.rollback();
     }
     console.error('[CheckIn] Verify error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi check-in.' });
+    return res.status(500).json({ error: 'Server error while checking in.' });
   }
 };
 
 /**
  * POST /api/checkin/sync
- * CHECKER — Đồng bộ batch check-in offline
- * PWA ghi nhận check-in khi mất mạng, sau đó gửi batch lên server
  */
 exports.syncOfflineCheckins = async (req, res) => {
   const { records } = req.body;
   const checkerId = req.user.id;
 
   if (!records || !Array.isArray(records) || records.length === 0) {
-    return res.status(400).json({ error: 'Cần gửi mảng records [{qrCode, checkedAt, deviceId}].' });
+    return res.status(400).json({ error: 'records array is required.' });
   }
 
   const results = [];
@@ -177,17 +224,27 @@ exports.syncOfflineCheckins = async (req, res) => {
 
     try {
       if (qrCode) {
-        const ticket = await Ticket.findOne({ where: { qrCode }, transaction });
+        const ticket = await Ticket.findOne({
+          where: { qrCode },
+          include: [{ model: Order, attributes: ['status'] }],
+          transaction
+        });
 
         if (!ticket) {
           await transaction.rollback();
-          results.push({ qrCode, status: 'ERROR', message: 'Vé không tồn tại.' });
+          results.push({ qrCode, status: 'ERROR', message: 'Ticket not found.' });
+          continue;
+        }
+
+        if (ticket.Order && !paidStatuses.includes(ticket.Order.status)) {
+          await transaction.rollback();
+          results.push({ qrCode, status: 'ERROR', message: 'Order is not paid.' });
           continue;
         }
 
         if (ticket.status === 'USED') {
           await transaction.rollback();
-          results.push({ qrCode, status: 'ALREADY_CHECKED_IN', message: 'Vé đã được check-in.' });
+          results.push({ qrCode, status: 'ALREADY_CHECKED_IN', message: 'Ticket was already checked in.' });
           continue;
         }
 
@@ -212,13 +269,13 @@ exports.syncOfflineCheckins = async (req, res) => {
 
         if (!guest) {
           await transaction.rollback();
-          results.push({ guestId, status: 'ERROR', message: 'Khách mời không tồn tại.' });
+          results.push({ guestId, status: 'ERROR', message: 'Guest not found.' });
           continue;
         }
 
         if (guest.status === 'CHECKED_IN') {
           await transaction.rollback();
-          results.push({ guestId, status: 'ALREADY_CHECKED_IN', message: 'Đã check-in.' });
+          results.push({ guestId, status: 'ALREADY_CHECKED_IN', message: 'Guest was already checked in.' });
           continue;
         }
 
@@ -238,7 +295,7 @@ exports.syncOfflineCheckins = async (req, res) => {
         results.push({ guestId, status: 'SUCCESS' });
       } else {
         await transaction.rollback();
-        results.push({ status: 'ERROR', message: 'Record thiếu qrCode hoặc guestId.' });
+        results.push({ status: 'ERROR', message: 'Record must include qrCode or guestId.' });
       }
     } catch (err) {
       if (transaction.finished !== 'commit' && transaction.finished !== 'rollback') {
@@ -253,7 +310,7 @@ exports.syncOfflineCheckins = async (req, res) => {
   const alreadyCount = results.filter(r => r.status === 'ALREADY_CHECKED_IN').length;
 
   return res.json({
-    message: `Đồng bộ hoàn tất: ${successCount} thành công, ${alreadyCount} đã check-in trước đó, ${errorCount} lỗi.`,
+    message: `Sync complete: ${successCount} successful, ${alreadyCount} already checked in, ${errorCount} errors.`,
     summary: { total: records.length, success: successCount, alreadyCheckedIn: alreadyCount, errors: errorCount },
     results
   });
@@ -261,40 +318,29 @@ exports.syncOfflineCheckins = async (req, res) => {
 
 /**
  * GET /api/checkin/stats/:concertId
- * CHECKER, ADMIN — Thống kê check-in theo concert
  */
 exports.getCheckinStats = async (req, res) => {
   const { concertId } = req.params;
 
   if (!uuidRegex.test(concertId)) {
-    return res.status(400).json({ error: 'ID concert không hợp lệ.' });
+    return res.status(400).json({ error: 'Invalid concert id.' });
   }
 
   try {
     const concert = await Concert.findByPk(concertId);
     if (!concert) {
-      return res.status(404).json({ error: 'Concert không tồn tại.' });
+      return res.status(404).json({ error: 'Concert not found.' });
     }
 
-    // Count tickets checked in
     const totalTickets = await Ticket.count({
-      include: [{
-        model: Order,
-        where: { concertId, status: 'PAID' },
-        attributes: []
-      }]
+      include: [{ model: Order, where: paidOrderWhere(concertId), attributes: [] }]
     });
 
     const checkedInTickets = await Ticket.count({
       where: { status: 'USED' },
-      include: [{
-        model: Order,
-        where: { concertId, status: 'PAID' },
-        attributes: []
-      }]
+      include: [{ model: Order, where: paidOrderWhere(concertId), attributes: [] }]
     });
 
-    // Count by zone
     const zoneStats = await Ticket.findAll({
       attributes: [
         [sequelize.col('TicketType.zone_id'), 'zoneId'],
@@ -309,7 +355,7 @@ exports.getCheckinStats = async (req, res) => {
         },
         {
           model: Order,
-          where: { concertId, status: 'PAID' },
+          where: paidOrderWhere(concertId),
           attributes: []
         }
       ],
@@ -317,7 +363,6 @@ exports.getCheckinStats = async (req, res) => {
       raw: true
     });
 
-    // Count guests checked in
     const totalGuests = await GuestList.count({ where: { concertId } });
     const checkedInGuests = await GuestList.count({ where: { concertId, status: 'CHECKED_IN' } });
 
@@ -334,10 +379,117 @@ exports.getCheckinStats = async (req, res) => {
         checkedIn: checkedInGuests,
         remaining: totalGuests - checkedInGuests
       },
-      zones: zoneStats
+      zones: zoneStats.map(zone => ({
+        zoneId: zone.zoneId,
+        total: toNumber(zone.total),
+        checkedIn: toNumber(zone.checkedIn)
+      }))
     });
   } catch (err) {
     console.error('[CheckIn] Stats error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi lấy thống kê check-in.' });
+    return res.status(500).json({ error: 'Server error while loading check-in stats.' });
+  }
+};
+
+/**
+ * GET /api/checkin/recent
+ */
+exports.getRecentScans = async (req, res) => {
+  const { concertId } = req.query;
+
+  if (concertId && !uuidRegex.test(concertId)) {
+    return res.status(400).json({ error: 'Invalid concert id.' });
+  }
+
+  try {
+    const records = await CheckInSync.findAll({
+      include: [
+        {
+          model: Ticket,
+          include: [
+            { model: TicketType, attributes: ['name', 'zoneId'] },
+            { model: Order, include: [{ model: Concert, attributes: ['id', 'title'] }] }
+          ]
+        },
+        { model: GuestList, include: [{ model: Concert, attributes: ['id', 'title'] }] },
+        { model: User, as: 'checker', attributes: ['id', 'fullName', 'email'] }
+      ],
+      order: [['checkedAt', 'DESC']],
+      limit: 50
+    });
+
+    const scans = records
+      .filter(record => {
+        if (!concertId) return true;
+        const ticketConcertId = record.Ticket?.Order?.Concert?.id;
+        const guestConcertId = record.GuestList?.Concert?.id;
+        return ticketConcertId === concertId || guestConcertId === concertId;
+      })
+      .slice(0, 20)
+      .map(record => ({
+        id: record.id,
+        checkedAt: record.checkedAt,
+        deviceId: record.deviceId,
+        isSynced: record.isSynced,
+        checker: record.checker ? {
+          id: record.checker.id,
+          name: record.checker.fullName,
+          email: record.checker.email
+        } : null,
+        type: record.ticketId ? 'TICKET' : 'GUEST',
+        code: record.Ticket?.qrCode || record.GuestList?.id,
+        label: record.Ticket?.TicketType?.name || record.GuestList?.guestName,
+        zone: record.Ticket?.TicketType?.zoneId || record.GuestList?.zone,
+        concert: record.Ticket?.Order?.Concert || record.GuestList?.Concert || null,
+        status: 'SUCCESS'
+      }));
+
+    return res.json({ scans });
+  } catch (err) {
+    console.error('[CheckIn] Recent scans error:', err);
+    return res.status(500).json({ error: 'Server error while loading recent scans.' });
+  }
+};
+
+/**
+ * GET /api/checkin/offline-bundle/:concertId
+ */
+exports.getOfflineBundle = async (req, res) => {
+  const { concertId } = req.params;
+
+  if (!uuidRegex.test(concertId)) {
+    return res.status(400).json({ error: 'Invalid concert id.' });
+  }
+
+  try {
+    const concert = await Concert.findByPk(concertId, {
+      attributes: ['id', 'title', 'venue', 'eventDate']
+    });
+    if (!concert) {
+      return res.status(404).json({ error: 'Concert not found.' });
+    }
+
+    const tickets = await Ticket.findAll({
+      where: { status: { [Op.in]: ['VALID', 'USED'] } },
+      include: [
+        { model: TicketType, where: { concertId }, attributes: ['id', 'name', 'zoneId'] },
+        { model: Order, where: paidOrderWhere(concertId), attributes: ['id', 'status'] }
+      ],
+      attributes: ['id', 'qrCode', 'status', 'checkedInAt']
+    });
+    const guests = await GuestList.findAll({
+      where: { concertId },
+      attributes: ['id', 'guestName', 'guestEmail', 'sponsorName', 'zone', 'status']
+    });
+
+    return res.json({
+      concert,
+      generatedAt: new Date(),
+      tickets,
+      guests
+    });
+  } catch (err) {
+    console.error('[CheckIn] Offline bundle error:', err);
+    return res.status(500).json({ error: 'Server error while loading offline bundle.' });
   }
 };

@@ -5,6 +5,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
 import { Search, MapPin, Calendar, Ticket, TrendingUp, Sparkles, ChevronRight } from 'lucide-react';
+import ConcertVisual from '../../components/ConcertVisual/ConcertVisual';
 
 export default function HomePage() {
   const [concerts, setConcerts] = useState([]);
@@ -161,13 +162,11 @@ export default function HomePage() {
                     <div className="relative aspect-[4/3] bg-surface-container-high flex items-center justify-center overflow-hidden">
                       <div className="absolute inset-0 bg-gradient-to-t from-[#121214] to-transparent opacity-80 z-10" />
                       
-                      {concert.coverImage || concert.bannerUrl ? (
-                         <img src={concert.coverImage || concert.bannerUrl} alt={concert.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0" />
-                      ) : (
-                         <div className="text-6xl group-hover:scale-110 transition-transform duration-500 z-0">
-                           🎵
-                         </div>
-                      )}
+                      <ConcertVisual
+                        src={concert.coverImage || concert.bannerUrl}
+                        title={concert.title}
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0"
+                      />
                       <div className="absolute inset-0 bg-gradient-to-tr from-primary/10 to-transparent z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
                       <div className="absolute top-4 left-4 z-20">

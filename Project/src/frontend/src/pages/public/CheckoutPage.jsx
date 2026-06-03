@@ -7,8 +7,10 @@ import { formatDate } from '../../utils/formatDate';
 import { CreditCard, Clock, Shield, ArrowLeft, User, Mail, Phone } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import Input from '../../components/Input/Input';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function CheckoutPage() {
+  const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const order = location.state;
@@ -42,7 +44,7 @@ export default function CheckoutPage() {
     setLoading(true);
     try {
       if (!isAuthenticated && (!guestName || !guestEmail || !guestPhone)) {
-        throw new Error('Vui lòng điền đầy đủ thông tin khách hàng');
+        throw new Error(t('checkout.error.missingInfo'));
       }
 
       // Convert cartItems format or single item format to what the backend expects
@@ -65,7 +67,7 @@ export default function CheckoutPage() {
       
       navigate(`/orders/pending/${result.order.id}`);
     } catch (err) {
-      alert(err.message || 'Có lỗi xảy ra khi tạo đơn hàng');
+      alert(err.message || t('checkout.error.createOrderFailed'));
     } finally {
       setLoading(false);
     }
@@ -75,30 +77,30 @@ export default function CheckoutPage() {
     <div className="min-h-screen bg-background pt-24 pb-20 px-4">
       <div className="max-w-3xl mx-auto">
         <button className="flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors mb-6 font-semibold" onClick={() => navigate(-1)}>
-          <ArrowLeft size={18} /> Quay lại
+          <ArrowLeft size={18} /> {t('checkout.back')}
         </button>
         
-        <h2 className="font-sora text-3xl md:text-4xl font-bold mb-8">Thanh toán</h2>
+        <h2 className="font-sora text-3xl md:text-4xl font-bold mb-8">{t('checkout.title')}</h2>
 
         <div className="bg-warning/10 border border-warning/30 rounded-xl p-4 flex items-center justify-center gap-3 text-warning font-semibold mb-8 shadow-sm">
           <Clock size={20} className="animate-pulse" />
-          <span>Thời gian giữ vé: <strong className="font-sora text-xl ml-2">{String(mins).padStart(2,'0')}:{String(secs).padStart(2,'0')}</strong></span>
+          <span>{t('checkout.ticketHoldTime')} <strong className="font-sora text-xl ml-2">{String(mins).padStart(2,'0')}:{String(secs).padStart(2,'0')}</strong></span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
           {/* Order summary */}
           <div className="md:col-span-2 space-y-6">
             <div className="bg-surface border border-outline-variant rounded-2xl p-6 shadow-lg">
-              <h4 className="font-sora font-bold text-lg mb-4 border-b border-outline-variant pb-2">Chi tiết đơn hàng</h4>
+              <h4 className="font-sora font-bold text-lg mb-4 border-b border-outline-variant pb-2">{t('checkout.orderDetails')}</h4>
               
               {order.fromCart ? (
                 <div className="mb-6 space-y-4">
-                  <div className="font-bold text-on-surface text-lg leading-tight mb-4">Các vé trong giỏ hàng</div>
+                  <div className="font-bold text-on-surface text-lg leading-tight mb-4">{t('checkout.cartItems')}</div>
                   {order.cartItems.map((item, idx) => (
                     <div key={idx} className="flex justify-between items-center border-b border-outline-variant pb-3 last:border-0 last:pb-0">
                       <div>
                         <div className="font-bold text-sm text-on-surface">{item.name}</div>
-                        <div className="text-xs text-outline-variant mt-1">Số lượng: <span className="text-primary font-bold">{item.quantity}</span></div>
+                        <div className="text-xs text-outline-variant mt-1">{t('checkout.quantity')}: <span className="text-primary font-bold">{item.quantity}</span></div>
                       </div>
                       <div className="font-bold text-sm text-on-surface">{formatCurrency(item.price * item.quantity)}</div>
                     </div>
@@ -121,11 +123,11 @@ export default function CheckoutPage() {
                   <div className="h-px bg-[#2C2C31] w-full mb-4" />
                   
                   <div className="flex justify-between text-sm font-medium mb-3">
-                    <span className="text-outline-variant">Đơn giá</span>
+                    <span className="text-outline-variant">{t('checkout.unitPrice')}</span>
                     <span>{formatCurrency(order.unitPrice)}</span>
                   </div>
                   <div className="flex justify-between text-sm font-medium mb-4">
-                    <span className="text-outline-variant">Số lượng</span>
+                    <span className="text-outline-variant">{t('checkout.quantity')}</span>
                     <span className="text-primary font-bold">× {order.quantity}</span>
                   </div>
                 </>
@@ -134,37 +136,37 @@ export default function CheckoutPage() {
               <div className="h-px bg-[#2C2C31] w-full mb-4" />
               
               <div className="flex flex-col gap-1">
-                <span className="text-sm font-semibold text-outline-variant uppercase tracking-wider">Tổng thanh toán</span>
+                <span className="text-sm font-semibold text-outline-variant uppercase tracking-wider">{t('checkout.totalAmount')}</span>
                 <strong className="font-sora text-2xl text-secondary">{formatCurrency(order.totalAmount)}</strong>
               </div>
             </div>
 
             {!isAuthenticated && (
               <div className="bg-surface border border-outline-variant rounded-2xl p-6 shadow-lg">
-                <h4 className="font-sora font-bold text-lg mb-4 border-b border-outline-variant pb-2">Thông tin khách hàng</h4>
+                <h4 className="font-sora font-bold text-lg mb-4 border-b border-outline-variant pb-2">{t('checkout.customerInfo')}</h4>
                 <div className="space-y-4">
                   <Input 
                     icon={User} 
-                    placeholder="Họ và tên" 
+                    placeholder={t('checkout.fullName')} 
                     value={guestName} 
                     onChange={e => setGuestName(e.target.value)} 
                   />
                   <Input 
                     icon={Mail} 
                     type="email" 
-                    placeholder="Email nhận mã vé" 
+                    placeholder={t('checkout.emailPlaceholder')} 
                     value={guestEmail} 
                     onChange={e => setGuestEmail(e.target.value)} 
                   />
                   <Input 
                     icon={Phone} 
-                    placeholder="Số điện thoại" 
+                    placeholder={t('checkout.phone')} 
                     value={guestPhone} 
                     onChange={e => setGuestPhone(e.target.value)} 
                   />
                   <Input 
                     icon={User} 
-                    placeholder="Link Facebook (Tùy chọn)" 
+                    placeholder={t('checkout.facebookOptional')} 
                     value={guestFacebook} 
                     onChange={e => setGuestFacebook(e.target.value)} 
                   />
@@ -176,11 +178,11 @@ export default function CheckoutPage() {
           {/* Payment method */}
           <div className="md:col-span-3 space-y-6">
             <div className="bg-surface border border-outline-variant rounded-2xl p-6 shadow-lg h-full flex flex-col">
-              <h4 className="font-sora font-bold text-lg mb-6 pb-2 border-b border-outline-variant">Phương thức thanh toán</h4>
+              <h4 className="font-sora font-bold text-lg mb-6 pb-2 border-b border-outline-variant">{t('checkout.paymentMethod')}</h4>
               
               <div className="flex flex-col gap-4 mb-8 flex-1">
                 {[
-                  { key: 'VNPAY', label: 'VNPAY', desc: 'Thẻ ATM nội địa / Visa / Master', icon: '💳', color: 'bg-primary-container text-on-primary-container border-primary border-primary text-primary' },
+                  { key: 'VNPAY', label: 'VNPAY', desc: t('checkout.paymentDescVnpay'), icon: '💳', color: 'bg-primary-container text-on-primary-container border-primary border-primary text-primary' },
                 ].map(m => (
                   <button key={m.key}
                     className={`flex items-center p-4 rounded-xl border-2 text-left transition-all duration-300
@@ -204,11 +206,11 @@ export default function CheckoutPage() {
               </div>
 
               <div className="flex items-center justify-center gap-2 text-xs font-semibold text-success bg-success/10 py-3 px-4 rounded-lg border border-success/20 mb-6">
-                <Shield size={16} /> Giao dịch được mã hóa và bảo mật tuyệt đối 256-bit
+                <Shield size={16} /> {t('checkout.securePayment')}
               </div>
 
               <Button fullWidth size="lg" loading={loading} onClick={handlePlaceOrder} id="confirm-payment-btn" className="shadow-xl">
-                Tạo đơn hàng {formatCurrency(order.totalAmount)}
+                {t('checkout.createOrder')} {formatCurrency(order.totalAmount)}
               </Button>
             </div>
           </div>

@@ -6,8 +6,10 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { Clock, Shield, CheckCircle, XCircle, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatDateRaw } from '../../utils/formatDate';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function PendingOrderPage() {
+  const { t } = useLanguage();
   const { id } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
@@ -49,7 +51,7 @@ export default function PendingOrderPage() {
       return () => clearInterval(interval);
       
     } catch (err) {
-      toast.error('Không tìm thấy đơn hàng');
+      toast.error(t('pending.error.notFound'));
       navigate('/');
     } finally {
       setLoading(false);
@@ -68,25 +70,25 @@ export default function PendingOrderPage() {
         navigate('/payment-result', { state: { status: 'success', orderId: id } });
       }
     } catch (err) {
-      toast.error(err.message || 'Lỗi thanh toán');
+      toast.error(t(err.message) || t('pending.error.paymentFailed'));
     } finally {
       setPayLoading(false);
     }
   };
 
   const handleCancelOrder = async () => {
-    if (!window.confirm('Bạn có chắc chắn muốn hủy đơn hàng này không? Việc này không thể hoàn tác.')) {
+    if (!window.confirm(t('pending.confirmCancel'))) {
       return;
     }
     setCancelLoading(true);
     try {
       await orderService.cancelOrder(id);
-      toast.success('Đã hủy đơn hàng thành công');
+      toast.success(t('pending.cancelSuccess'));
       setOrder(prev => ({ ...prev, status: 'CANCELLED' }));
       setTimeLeft(0);
       setIsExpired(true);
     } catch (err) {
-      toast.error(err.message || 'Lỗi khi hủy đơn hàng');
+      toast.error(t(err.message) || t('pending.error.cancelFailed'));
     } finally {
       setCancelLoading(false);
     }
@@ -107,52 +109,52 @@ export default function PendingOrderPage() {
         <div className="bg-surface border border-outline-variant rounded-2xl p-8 shadow-xl text-center relative overflow-hidden">
           <div className="absolute top-0 left-0 w-full h-1.5 bg-primary" />
           
-          <h2 className="font-sora text-2xl font-bold mb-2">Đơn hàng đang chờ thanh toán</h2>
-          <p className="text-on-surface-variant text-sm mb-6">Mã đơn: <span className="font-mono text-on-surface">{order.id}</span></p>
+          <h2 className="font-sora text-2xl font-bold mb-2">{t('pending.title')}</h2>
+          <p className="text-on-surface-variant text-sm mb-6">{t('pending.orderId')} <span className="font-mono text-on-surface">{order.id}</span></p>
 
           {order.status === 'PENDING' && !isExpired ? (
             <>
               <div className="inline-flex items-center gap-3 bg-warning/10 text-warning px-6 py-4 rounded-xl border border-warning/20 mb-8">
                 <Clock className="animate-pulse" size={24} />
                 <div className="text-left">
-                  <div className="text-xs font-bold uppercase tracking-wide">Thời gian còn lại</div>
+                  <div className="text-xs font-bold uppercase tracking-wide">{t('pending.timeLeft')}</div>
                   <div className="font-sora font-extrabold text-2xl">
                     {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
                   </div>
                 </div>
               </div>
               <p className="text-sm text-on-surface-variant mb-6 px-4">
-                Đơn hàng của bạn đã được ghi nhận. Vui lòng hoàn tất thanh toán trước khi thời gian giữ vé kết thúc để đảm bảo có vé.
+                {t('pending.instruction')}
               </p>
             </>
           ) : order.status === 'PAID' ? (
             <div className="inline-flex flex-col items-center gap-3 text-success mb-8">
               <CheckCircle size={48} />
-              <div className="font-sora text-xl font-bold">Đã thanh toán thành công</div>
+              <div className="font-sora text-xl font-bold">{t('pending.paidSuccess')}</div>
             </div>
           ) : (
              <div className="inline-flex flex-col items-center gap-3 text-error mb-8">
               <XCircle size={48} />
-              <div className="font-sora text-xl font-bold">Đã hủy / Hết hạn</div>
-              <p className="text-sm text-on-surface-variant">Thời gian giữ vé đã kết thúc.</p>
+              <div className="font-sora text-xl font-bold">{t('pending.cancelledOrExpired')}</div>
+              <p className="text-sm text-on-surface-variant">{t('pending.expiredDesc')}</p>
             </div>
           )}
 
           <div className="bg-surface-container rounded-xl p-4 text-left mb-8 border border-outline-variant">
              <div className="flex justify-between mb-2">
-               <span className="text-outline-variant font-medium">Sự kiện:</span>
+               <span className="text-outline-variant font-medium">{t('pending.event')}</span>
                <span className="font-bold text-right">{order.Concert?.title}</span>
              </div>
              <div className="flex justify-between mb-2">
-               <span className="text-outline-variant font-medium">Số lượng vé:</span>
-               <span className="font-bold text-right">{order.items?.reduce((a, b) => a + b.quantity, 0)} vé</span>
+               <span className="text-outline-variant font-medium">{t('pending.ticketCount')}</span>
+               <span className="font-bold text-right">{order.items?.reduce((a, b) => a + b.quantity, 0)} {t('cart.tickets')}</span>
              </div>
              <div className="flex justify-between mb-2">
-               <span className="text-outline-variant font-medium">Tổng tiền:</span>
+               <span className="text-outline-variant font-medium">{t('pending.totalAmount')}</span>
                <span className="font-bold text-primary-fixed-dim text-lg text-right">{formatCurrency(order.totalAmount)}</span>
              </div>
              <div className="flex justify-between mt-4 pt-4 border-t border-outline-variant">
-               <span className="text-outline-variant font-medium">Thời gian đặt:</span>
+               <span className="text-outline-variant font-medium">{t('pending.orderTime')}</span>
                <span className="font-mono text-sm text-right">{formatDateRaw(order.createdAt)}</span>
              </div>
           </div>
@@ -160,20 +162,20 @@ export default function PendingOrderPage() {
           {order.status === 'PENDING' && !isExpired && (
             <div className="space-y-4">
               <Button fullWidth size="lg" loading={payLoading} onClick={handlePay} className="shadow-[0_4px_20px_rgba(157,0,255,0.3)] text-lg">
-                Thanh toán ngay <ArrowRight size={20} className="ml-2" />
+                {t('pending.payNow')} <ArrowRight size={20} className="ml-2" />
               </Button>
               <Button fullWidth variant="outline" loading={cancelLoading} onClick={handleCancelOrder} className="text-error border-error hover:bg-error/10 hover:text-error">
-                Hủy đơn hàng
+                {t('pending.cancelOrder')}
               </Button>
               <div className="flex items-center justify-center gap-2 text-xs font-medium text-success">
-                <Shield size={14} /> Thanh toán an toàn và bảo mật
+                <Shield size={14} /> {t('pending.securePayment')}
               </div>
             </div>
           )}
           
           {(order.status === 'PAID' || isExpired) && (
             <Button variant="outline" fullWidth onClick={() => navigate('/')}>
-              Quay lại trang chủ
+              {t('pending.backHome')}
             </Button>
           )}
 
