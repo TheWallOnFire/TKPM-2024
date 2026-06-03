@@ -439,6 +439,7 @@ const vi = {
   'admin.kpi.revenue': 'Doanh thu ròng',
   'admin.kpi.tickets': 'Vé đã bán',
   'admin.kpi.avgPrice': 'Giá vé trung bình',
+  'admin.kpi.pageViews': 'Lượt truy cập',
   'admin.salesOverTime': 'Doanh số theo thời gian',
   'admin.last7Days': '7 ngày qua',
   'admin.last30Days': '30 ngày',

@@ -30,18 +30,18 @@ Implemented UI:
 - My Events table with sales progress.
 - Live monitoring/status summary.
 
-Current backend support:
+Backend support:
 
 - `GET /api/admin/dashboard` exists.
 - `GET /api/concerts` exists.
+- `GET /api/organizer/dashboard` has been added.
+- `GET /api/organizer/events` has been added.
 
-Mock/fallback still used:
+Remaining frontend fallback:
 
-- Sales-over-time currently derives from dashboard totals.
-- Top event performance is partially inferred from ticket quantities.
 - Create Event button routes to existing frontend form but backend payload should be verified.
 
-Recommended APIs:
+Implemented APIs:
 
 - `GET /api/organizer/dashboard`
   - revenue
@@ -57,12 +57,13 @@ Recommended APIs:
   - revenue
   - status
 
-Recommended seed data:
+Seed data added:
 
 - Orders with `PAID` or backend-recognized completed payment status.
 - Event ownership tied to organizer users.
 - Ticket sold counts distributed across ticket types.
 - Revenue records across multiple dates for a meaningful timeline.
+- Event traffic rows in `event_metrics`.
 
 ## Admin User Management
 
@@ -74,17 +75,19 @@ Implemented UI:
 - KPI cards for total users, organizers, and checkers.
 - User table with role update control.
 
-Current backend support:
+Backend support:
 
 - `GET /api/admin/users` exists and is restricted to `ADMIN`.
 - `PUT /api/admin/users/:id/role` exists and is restricted to `ADMIN`.
+- `GET /api/admin/users/summary` has been added.
+- `POST /api/admin/users` has been added.
+- `PATCH /api/admin/users/:id/status` has been added.
 
-Mock/fallback still used:
+Remaining frontend fallback:
 
-- Role KPI cards are calculated from the currently loaded page. For exact global counts, backend should return role summary.
 - Add User button is UI-only.
 
-Recommended APIs:
+Implemented APIs:
 
 - `GET /api/admin/users/summary`
   - total users
@@ -96,7 +99,7 @@ Recommended APIs:
 - `PATCH /api/admin/users/:id/status`
   - activate, suspend, verify
 
-Recommended seed data:
+Seed data added:
 
 - Multiple users for each role: `ADMIN`, `ORGANIZER`, `CHECKER`, `AUDIENCE`.
 - User status field, for example `ACTIVE`, `SUSPENDED`, `PENDING`.
@@ -114,20 +117,23 @@ Implemented UI:
 - Recent scan activity list.
 - Offline workflow notice.
 
-Current backend support:
+Backend support:
 
 - `POST /api/checkin/verify` exists.
 - `POST /api/checkin/sync` exists.
 - `GET /api/checkin/stats/:concertId` exists.
+- `GET /api/checkin/events` has been added.
+- `GET /api/checkin/recent?concertId=...` has been added.
+- `GET /api/checkin/offline-bundle/:concertId` has been added.
 
 Mock/fallback still used:
 
 - The web checker page currently simulates scan results locally.
 - Camera-based QR scanning is not wired in the web page.
-- Recent scan activity is mock data.
-- Offline sync is documented but not fully integrated into this web page.
+- Recent scan activity and offline bundle APIs now exist, but the web page still needs wiring.
+- Offline sync is implemented in backend but not fully integrated into this web page.
 
-Recommended APIs:
+Implemented APIs:
 
 - `GET /api/checkin/events`
   - events assigned to the checker
@@ -140,13 +146,17 @@ Recommended APIs:
 - `POST /api/checkin/sync`
   - already exists; PWA should sync offline outbox to it
 
-Recommended seed data:
+Seed data added:
 
-- Checker assignment to one or more concerts.
 - Valid tickets with QR codes.
 - Used tickets for duplicate scan testing.
-- Invalid/revoked/cancelled tickets.
 - Guest list entries for VIP/manual check-in.
+- Check-in sync rows for recent scan history.
+
+Still recommended:
+
+- Checker assignment to one or more concerts through a dedicated assignment table.
+- Invalid/revoked/cancelled tickets.
 
 ## PWA Clarification
 

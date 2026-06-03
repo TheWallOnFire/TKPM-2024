@@ -133,6 +133,10 @@ console.log('✅ [DEBUG] Route mounted: /api/tickets');
 app.use('/api/checkin', require('./modules/checkin/checkin.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/checkin');
 
+// Organizer (role-scoped dashboard and event management)
+app.use('/api/organizer', require('./modules/organizer/organizer.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/organizer');
+
 // Payments (mock-gateway, webhook, trigger-link)
 app.use('/api/payments', require('./modules/payment/payment.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/payments');

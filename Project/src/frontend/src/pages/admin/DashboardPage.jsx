@@ -3,7 +3,6 @@ import { Bar } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip } from 'chart.js';
 import { Activity, ArrowUpRight, Banknote, CalendarPlus, Eye, Radio, Ticket, TrendingUp } from 'lucide-react';
 import adminService from '../../services/adminService';
-import concertService from '../../services/concertService';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
@@ -20,13 +19,10 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([
-      adminService.getStats(),
-      concertService.getAll().then(res => res.concerts || []),
-    ])
-      .then(([statsData, concertData]) => {
+    adminService.getStats()
+      .then((statsData) => {
         setStats(statsData);
-        setEvents(concertData.slice(0, 5));
+        setEvents((statsData.events || []).slice(0, 5));
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -95,10 +91,10 @@ export default function DashboardPage() {
       bar: 'bg-secondary',
     },
     {
-      label: t('admin.kpi.avgPrice'),
-      value: stats.totalTicketsSold ? formatCurrency(stats.totalRevenue / stats.totalTicketsSold) : formatCurrency(0),
+      label: t('admin.kpi.pageViews'),
+      value: (stats.pageViews || 0).toLocaleString(),
       icon: TrendingUp,
-      change: '+2.1%',
+      change: `${(stats.conversionRate || 0).toFixed(1)}%`,
       color: 'text-primary',
       bar: 'bg-primary',
     },

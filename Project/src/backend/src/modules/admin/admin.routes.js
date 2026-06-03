@@ -86,7 +86,10 @@ router.get('/revenue-timeline', authenticateToken, authorize('ADMIN', 'ORGANIZER
  *       200:
  *         description: Danh sách users
  */
+router.get('/users/summary', authenticateToken, authorize('ADMIN'), adminController.getUserSummary);
+router.post('/users', authenticateToken, authorize('ADMIN'), adminController.createUser);
 router.get('/users', authenticateToken, authorize('ADMIN'), adminController.listUsers);
+router.patch('/users/:id/status', authenticateToken, authorize('ADMIN'), adminController.updateUserStatus);
 
 /**
  * @openapi

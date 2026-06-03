@@ -147,6 +147,7 @@ const en = {
   'admin.kpi.revenue': 'Net Revenue',
   'admin.kpi.tickets': 'Tickets Sold',
   'admin.kpi.avgPrice': 'Avg. Ticket Price',
+  'admin.kpi.pageViews': 'Page Views',
   'admin.salesOverTime': 'Sales Over Time',
   'admin.last7Days': 'Last 7 Days',
   'admin.last30Days': '30 Days',

@@ -26,6 +26,9 @@ const adminService = {
         upcomingEvents: Number(res.overview.totalConcerts || 0),
         totalUsers: Number(res.overview.totalUsers || 0),
         audienceCount: Number(res.overview.audienceCount || 0),
+        pageViews: Number(res.overview.pageViews || 0),
+        uniqueVisitors: Number(res.overview.uniqueVisitors || 0),
+        conversionRate: Number(res.overview.conversionRate || 0),
         revenueByMonth: [
           { month: 'Mon', revenue: Math.max(0, Number(res.overview.totalRevenue || 0) * 0.12) },
           { month: 'Tue', revenue: Math.max(0, Number(res.overview.totalRevenue || 0) * 0.18) },
@@ -38,8 +41,23 @@ const adminService = {
         topConcerts: mockStats.topConcerts,
         recentOrders: recentOrders.length ? recentOrders : mockStats.recentOrders,
         ordersByStatus: res.ordersByStatus || [],
+        events: res.events || [],
       };
     });
+  },
+
+  async getUserSummary() {
+    if (USE_MOCK) {
+      await new Promise(r => setTimeout(r, 300));
+      return {
+        totalUsers: 24512,
+        activeOrganizers: 1284,
+        verifiedCheckers: 432,
+        suspendedUsers: 8,
+        byRole: { ADMIN: 4, ORGANIZER: 1284, CHECKER: 432, AUDIENCE: 22796 }
+      };
+    }
+    return api.get('/admin/users/summary');
   },
 
   async uploadGuestListCsv(concertId, file) {

@@ -12,6 +12,7 @@ export default function UserListPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalUsers, setTotalUsers] = useState(0);
+  const [summary, setSummary] = useState(null);
   const [filterRole, setFilterRole] = useState('');
   const [query, setQuery] = useState('');
 
@@ -23,7 +24,9 @@ export default function UserListPage() {
     setLoading(true);
     try {
       const res = await adminService.getUsers(page, 10, filterRole);
+      const summaryRes = await adminService.getUserSummary();
       setUsers(res.users || []);
+      setSummary(summaryRes);
       setTotalPages(res.pagination?.totalPages || 1);
       setTotalUsers(res.pagination?.total || res.users?.length || 0);
     } catch (err) {
@@ -56,6 +59,14 @@ export default function UserListPage() {
   }, [query, users]);
 
   const counts = useMemo(() => {
+    if (summary) {
+      return {
+        total: summary.totalUsers || 0,
+        organizers: summary.activeOrganizers || summary.byRole?.ORGANIZER || 0,
+        checkers: summary.verifiedCheckers || summary.byRole?.CHECKER || 0,
+      };
+    }
+
     const byRole = users.reduce((acc, user) => {
       acc[user.role] = (acc[user.role] || 0) + 1;
       return acc;
