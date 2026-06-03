@@ -5,6 +5,7 @@ import Button from '../../components/Button/Button';
 import Input from '../../components/Input/Input';
 import { Mail, Lock, Ticket } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { isAdminRole } from '../../utils/user';
 
 export default function LoginPage() {
   const { t } = useLanguage();
@@ -26,7 +27,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const user = await login(form.email, form.password);
-      if (user.role === 'ORGANIZER') navigate('/admin');
+      if (isAdminRole(user.role)) navigate('/admin');
       else if (user.role === 'CHECKER') navigate('/checkin');
       else navigate(from);
     } catch (err) {

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import authService, { parseToken } from '../services/authService';
+import { normalizeUser } from '../utils/user';
 
 const AuthContext = createContext(null);
 
@@ -19,7 +20,7 @@ export function AuthProvider({ children }) {
         if (expMs > Date.now()) {
           authService.getProfile()
             .then(profile => {
-              setUser(profile);
+              setUser(normalizeUser(profile));
             })
             .catch(() => {
               localStorage.removeItem('ticketbox_token');
@@ -42,16 +43,18 @@ export function AuthProvider({ children }) {
     const result = await authService.login(email, password);
     localStorage.setItem('ticketbox_token', result.token);
     setToken(result.token);
-    setUser(result.user);
-    return result.user;
+    const normalized = normalizeUser(result.user);
+    setUser(normalized);
+    return normalized;
   }, []);
 
   const register = useCallback(async (data) => {
     const result = await authService.register(data);
     localStorage.setItem('ticketbox_token', result.token);
     setToken(result.token);
-    setUser(result.user);
-    return result.user;
+    const normalized = normalizeUser(result.user);
+    setUser(normalized);
+    return normalized;
   }, []);
 
   const logout = useCallback(() => {
@@ -61,7 +64,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const updateUser = useCallback((updatedFields) => {
-    setUser(prev => prev ? { ...prev, ...updatedFields } : prev);
+    setUser(prev => prev ? normalizeUser({ ...prev, ...updatedFields }) : prev);
   }, []);
 
   const value = {

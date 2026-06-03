@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useCart } from '../../contexts/CartContext';
 import { Ticket, Menu, X, LogOut, User, LayoutDashboard, Globe, ShoppingCart, Settings } from 'lucide-react';
+import { getUserDisplayName, isAdminRole } from '../../utils/user';
 
 export default function Navbar() {
   const { isAuthenticated, user, role, logout } = useAuth();
@@ -36,14 +37,16 @@ export default function Navbar() {
   };
 
   const isActive = (path) => location.pathname === path;
+  const displayName = getUserDisplayName(user);
 
   const getRoleBadgeClass = () => {
-    if (role === 'ORGANIZER') return 'bg-tertiary-container text-on-tertiary-container text-tertiary';
+    if (isAdminRole(role)) return 'bg-tertiary-container text-on-tertiary-container text-tertiary';
     if (role === 'CHECKER') return 'bg-secondary-container text-on-secondary-container text-secondary';
     return 'bg-primary-container/20 text-primary';
   };
 
   const getRoleLabel = () => {
+    if (role === 'ADMIN') return t('profile.role.admin');
     if (role === 'ORGANIZER') return t('profile.role.organizer');
     if (role === 'CHECKER') return t('profile.role.checker');
     return t('profile.role.audience');
@@ -116,9 +119,9 @@ export default function Navbar() {
                 onClick={() => setDropdownOpen(!dropdownOpen)}
               >
                 <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container border-primary text-primary flex items-center justify-center font-bold text-sm">
-                  {user.name?.charAt(0)?.toUpperCase()}
+                  {displayName.charAt(0)?.toUpperCase()}
                 </div>
-                <span className="hidden sm:block font-inter text-sm font-semibold text-on-surface max-w-[100px] truncate">{user.name}</span>
+                <span className="hidden sm:block font-inter text-sm font-semibold text-on-surface max-w-[100px] truncate">{displayName}</span>
                 <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${getRoleBadgeClass()}`}>
                   {getRoleLabel()}
                 </span>
@@ -132,7 +135,7 @@ export default function Navbar() {
                   </div>
                   <div className="h-px bg-[#2C2C31] my-2" />
                   
-                  {role === 'ORGANIZER' && (
+                  {isAdminRole(role) && (
                     <button
                       className="w-full px-4 py-2.5 text-sm font-medium text-on-surface flex items-center gap-3 hover:bg-surface-container-highest transition-colors"
                       onClick={() => { navigate('/admin'); setDropdownOpen(false); }}
@@ -205,7 +208,7 @@ export default function Navbar() {
           {isAuthenticated && (
             <Link to="/my-tickets" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.myTickets')}</Link>
           )}
-          {role === 'ORGANIZER' && (
+          {isAdminRole(role) && (
             <Link to="/admin" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.admin')}</Link>
           )}
           {!isAuthenticated && (

@@ -35,15 +35,23 @@ import ForbiddenPage from './pages/ForbiddenPage';
 
 function AdminGuard() {
   return (
-    <ProtectedRoute allowedRoles={['ORGANIZER']}>
+    <ProtectedRoute allowedRoles={['ADMIN', 'ORGANIZER']}>
       <AdminLayout />
+    </ProtectedRoute>
+  );
+}
+
+function AdminOnlyGuard({ children }) {
+  return (
+    <ProtectedRoute allowedRoles={['ADMIN']}>
+      {children}
     </ProtectedRoute>
   );
 }
 
 function CheckerGuard({ children }) {
   return (
-    <ProtectedRoute allowedRoles={['CHECKER', 'ORGANIZER']}>
+    <ProtectedRoute allowedRoles={['CHECKER', 'ADMIN']}>
       {children}
     </ProtectedRoute>
   );
@@ -51,7 +59,7 @@ function CheckerGuard({ children }) {
 
 function AudienceGuard({ children }) {
   return (
-    <ProtectedRoute allowedRoles={['AUDIENCE', 'ORGANIZER']}>
+    <ProtectedRoute allowedRoles={['AUDIENCE', 'ORGANIZER', 'ADMIN']}>
       {children}
     </ProtectedRoute>
   );
@@ -111,7 +119,7 @@ const router = createBrowserRouter([
       { path: 'concerts/new', element: <ConcertFormPage /> },
       { path: 'concerts/:id/edit', element: <ConcertFormPage /> },
       { path: 'guests', element: <GuestListPage /> },
-      { path: 'users', element: <UserListPage /> },
+      { path: 'users', element: <AdminOnlyGuard><UserListPage /></AdminOnlyGuard> },
       { path: 'orders', element: <OrderListPage /> },
     ],
   },
