@@ -11,6 +11,7 @@ const ticketService = {
         concertTitle: t.Order?.Concert?.title,
         concertDate: t.Order?.Concert?.eventDate,
         venue: t.Order?.Concert?.venue,
+        ticketTypeId: t.TicketType?.id || t.ticketTypeId,
         ticketType: t.TicketType?.name,
         ticketTypeName: t.TicketType?.name,
         seatInfo: t.TicketType?.zoneId || 'General',

@@ -76,7 +76,7 @@ export default function Navbar() {
             {t('nav.artists')}
           </Link>
           {isAuthenticated && (
-            <Link to="/my-tickets" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/my-tickets') ? 'text-primary' : 'text-on-surface-variant'}`}>
+            <Link to="/history" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/history') ? 'text-primary' : 'text-on-surface-variant'}`}>
               {t('nav.history')}
             </Link>
           )}
@@ -206,7 +206,10 @@ export default function Navbar() {
         <div className="flex flex-col p-4 gap-2">
           <Link to="/" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.home')}</Link>
           {isAuthenticated && (
-            <Link to="/my-tickets" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.myTickets')}</Link>
+            <>
+              <Link to="/history" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.history')}</Link>
+              <Link to="/my-tickets" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.myTickets')}</Link>
+            </>
           )}
           {isAdminRole(role) && (
             <Link to="/admin" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.admin')}</Link>

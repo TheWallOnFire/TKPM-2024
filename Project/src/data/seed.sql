@@ -169,8 +169,7 @@ CREATE TABLE IF NOT EXISTS event_metrics (
   conversion_rate DECIMAL(5,2) DEFAULT 0,
   created_at TIMESTAMP DEFAULT NOW()
 );
-<<<<<<< HEAD
-=======
+
 
 CREATE TABLE IF NOT EXISTS checker_assignments (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -218,7 +217,7 @@ ALTER TABLE ticket_types ADD COLUMN IF NOT EXISTS benefits TEXT;
 --   address TEXT,
 --   capacity INTEGER
 -- );
->>>>>>> origin/dev
+
 
 -- Create indexes for performance
 CREATE INDEX IF NOT EXISTS idx_tickets_qr_code ON tickets(qr_code);
@@ -281,7 +280,7 @@ VALUES
     'Phường Mỹ Đình 1, Quận Nam Từ Liêm, Hà Nội',
     '2025-08-15 19:00:00',
     '2025-08-15 17:00:00',
-    '/images/concert-atsh.jpg',
+    'https://images.unsplash.com/photo-1540039155733-d7696d4ebc59?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 200,500 Q 400,200 600,500" fill="none" stroke="#ec4899" stroke-width="50"/></svg>',
     'PUBLISHED',
     '2025-07-01 10:00:00',
@@ -297,7 +296,7 @@ VALUES
     '138 Đào Duy Từ, Phường 6, Quận 10, TP.HCM',
     '2025-11-10 18:00:00',
     '2025-11-10 15:30:00',
-    '/images/concert-cddgrs.jpg',
+    'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><circle cx="400" cy="300" r="200" fill="none" stroke="#f59e0b" stroke-width="40"/></svg>',
     'PUBLISHED',
     '2025-09-01 08:00:00',
@@ -313,7 +312,7 @@ VALUES
     '799 Nguyễn Văn Linh, Tân Phú, Quận 7, TP.HCM',
     '2025-10-20 19:30:00',
     '2025-10-20 17:00:00',
-    '/images/concert-rapviet.jpg',
+    'https://images.unsplash.com/photo-1493225457124-a1a2a5f56468?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><rect x="200" y="200" width="400" height="200" fill="none" stroke="#10b981" stroke-width="20"/></svg>',
     'PUBLISHED',
     '2025-09-15 10:00:00',
@@ -329,7 +328,7 @@ VALUES
     '1 Lữ Gia, Phường 15, Quận 11, TP.HCM',
     '2025-09-05 20:00:00',
     '2025-09-05 18:00:00',
-    '/images/concert-tms.jpg',
+    'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><polygon points="400,100 700,500 100,500" fill="none" stroke="#8b5cf6" stroke-width="30"/></svg>',
     'PUBLISHED',
     '2025-08-01 12:00:00',
@@ -345,7 +344,7 @@ VALUES
     'QL1A, Hoàng Liệt, Hoàng Mai, Hà Nội',
     '2025-07-20 16:00:00',
     '2025-07-20 14:00:00',
-    '/images/concert-edm.jpg',
+    'https://images.unsplash.com/photo-1470229722913-7c092b893a77?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><circle cx="400" cy="300" r="250" fill="none" stroke="#00dbe9" stroke-width="20"/></svg>',
     'PUBLISHED',
     '2025-06-01 10:00:00',
@@ -361,7 +360,7 @@ VALUES
     'Trần Hưng Đạo, Phường 10, Đà Lạt',
     '2025-08-10 19:30:00',
     '2025-08-10 18:30:00',
-    '/images/concert-lofi.jpg',
+    'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><rect x="100" y="100" width="600" height="400" fill="none" stroke="#ffade1" stroke-width="15"/></svg>',
     'PUBLISHED',
     '2025-07-15 09:00:00',
@@ -377,7 +376,7 @@ VALUES
     'Phường Mỹ Đình 1, Quận Nam Từ Liêm, Hà Nội',
     '2025-12-05 19:00:00',
     '2025-12-05 16:00:00',
-    '/images/concert-kpop.jpg',
+    'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><polygon points="400,50 750,550 50,550" fill="none" stroke="#ff30d4" stroke-width="25"/></svg>',
     'PUBLISHED',
     '2025-10-01 10:00:00',
@@ -393,7 +392,7 @@ VALUES
     '01 Tràng Tiền, Hoàn Kiếm, Hà Nội',
     '2025-09-20 20:00:00',
     '2025-09-20 19:00:00',
-    '/images/concert-jazz.jpg',
+    'https://images.unsplash.com/photo-1511192336575-5a79af67a629?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 100,300 C 300,100 500,500 700,300" fill="none" stroke="#00767e" stroke-width="20"/></svg>',
     'PUBLISHED',
     '2025-08-01 08:00:00',
@@ -409,7 +408,7 @@ VALUES
     '2 Đinh Tiên Hoàng, Đa Kao, Quận 1, TP.HCM',
     '2025-11-25 18:30:00',
     '2025-11-25 17:00:00',
-    '/images/concert-rock.jpg',
+    'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><line x1="100" y1="100" x2="700" y2="500" stroke="#ffb4ab" stroke-width="30"/><line x1="700" y1="100" x2="100" y2="500" stroke="#ffb4ab" stroke-width="30"/></svg>',
     'PUBLISHED',
     '2025-10-15 12:00:00',
@@ -425,7 +424,7 @@ VALUES
     '240 Đường 3 Tháng 2, Phường 12, Quận 10, TP.HCM',
     '2025-12-28 20:00:00',
     '2025-12-28 19:00:00',
-    '/images/concert-comedy.jpg',
+    'https://images.unsplash.com/photo-1585699324551-f6c309eedeca?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 200,400 Q 400,500 600,400" fill="none" stroke="#f1daff" stroke-width="25"/></svg>',
     'DRAFT',
     '2025-11-01 10:00:00',

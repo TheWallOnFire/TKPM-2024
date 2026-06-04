@@ -33,51 +33,28 @@ exports.handleWebhook = async (req, res) => {
       return res.json({ message: 'Order was already processed', currentStatus: order.status });
     }
 
-    if (status === 'PAID') {
-      order.status = 'PAID';
+    if (status === 'PAID' || status === 'SUCCESS') {
+      order.status = 'SUCCESS';
       order.paymentMethod = paymentMethod || process.env.PAYMENT_PROVIDER || 'ONLINE_GATEWAY';
       order.paymentRef = paymentRef;
       order.paidAt = new Date();
       await order.save({ transaction });
 
-      const ticketsCreated = [];
-      const user = order.userId ? await User.findByPk(order.userId, { transaction }) : null;
-
-      for (const item of order.items) {
-        for (let i = 0; i < item.quantity; i++) {
-          const qrCode = crypto.randomUUID();
-
-          const ticket = await Ticket.create({
-            orderId: order.id,
-            ticketTypeId: item.ticketTypeId,
-            userId: order.userId,
-            qrCode,
-            status: 'UNUSED'
-          }, { transaction });
-
-          ticketsCreated.push(ticket);
-
-          if (user) {
-            const notification = await Notification.create({
-              userId: order.userId,
-              type: 'TICKET_CONFIRMATION',
-              channel: 'EMAIL',
-              content: `Your TicketBox order is paid. Ticket QR code: ${qrCode}.`,
-              status: 'PENDING'
-            }, { transaction });
-
-            await emailQueue.add('send-ticket-email', {
-              email: user.email,
-              subject: 'Your TicketBox ticket is ready',
-              content: notification.content,
-              notificationId: notification.id
-            });
-          }
-        }
-      }
+      const { Transaction } = require('../../models');
+      await Transaction.create({
+        orderId: order.id,
+        gateway: paymentMethod || process.env.PAYMENT_PROVIDER || 'ONLINE_GATEWAY',
+        gatewayTransactionId: paymentRef || `mock_txn_${Date.now()}`,
+        amount: order.totalAmount,
+        status: 'SUCCESS',
+        payload: req.body
+      }, { transaction });
 
       await transaction.commit();
-      console.log(`[Payment Webhook] Order ${orderId} marked as PAID. Generated ${ticketsCreated.length} tickets.`);
+      console.log(`[Payment Webhook] Order ${orderId} marked as PAID. Enqueued ticket generation.`);
+
+      const { ticketQueue } = require('../../config/queue');
+      await ticketQueue.add('generate-tickets', { orderId: order.id });
 
       const io = req.app.get('io');
       if (io) {
@@ -96,8 +73,18 @@ exports.handleWebhook = async (req, res) => {
       return res.json({ success: true, message: 'Payment webhook processed successfully' });
     }
 
-    order.status = 'FAILED';
+    order.status = 'CANCEL';
     await order.save({ transaction });
+
+    const { Transaction } = require('../../models');
+    await Transaction.create({
+      orderId: order.id,
+      gateway: paymentMethod || process.env.PAYMENT_PROVIDER || 'ONLINE_GATEWAY',
+      gatewayTransactionId: paymentRef || `mock_txn_${Date.now()}`,
+      amount: order.totalAmount,
+      status: 'CANCEL',
+      payload: req.body
+    }, { transaction });
 
     for (const item of order.items) {
       await TicketType.increment({ remainingQuantity: item.quantity }, {
@@ -138,6 +125,21 @@ exports.triggerPaymentLink = async (req, res) => {
     return res.json(result);
   } catch (err) {
     console.error('[Payment Router] Payment Link trigger error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+exports.markValidating = async (req, res) => {
+  const { id } = req.params;
+  try {
+    const order = await Order.findByPk(id);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.status === 'PENDING') {
+      order.status = 'VALIDATING';
+      await order.save();
+    }
+    return res.json({ success: true, order });
+  } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 };

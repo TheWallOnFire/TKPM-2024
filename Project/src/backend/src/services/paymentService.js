@@ -39,4 +39,12 @@ breaker.on('halfOpen', () => console.log('[Payment Circuit Breaker] HALF_OPEN'))
 
 module.exports = {
   createPaymentLink: (orderId, totalAmount) => breaker.fire(orderId, totalAmount),
+  
+  // Mock query transaction status for cross-checking
+  queryTransactionStatus: async (orderId) => {
+    console.log(`[Payment Service] Querying transaction status for order ${orderId} from gateway...`);
+    // Giả lập trong môi trường Dev: Luôn trả về UNPAID
+    // Khi có VNPAY thật, đây sẽ là nơi gọi API vnpay.querydr()
+    return { status: 'UNPAID' };
+  }
 };

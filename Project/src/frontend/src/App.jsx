@@ -20,6 +20,7 @@ import PaymentResultPage from './pages/public/PaymentResultPage';
 import PendingOrderPage from './pages/public/PendingOrderPage';
 import MyTicketsPage from './pages/public/MyTicketsPage';
 import ProfilePage from './pages/public/ProfilePage';
+import TransactionHistoryPage from './pages/public/TransactionHistoryPage';
 import SettingsPage from './pages/public/SettingsPage';
 import CartPage from './pages/public/CartPage';
 import ArtistsPage from './pages/public/ArtistsPage';
@@ -113,6 +114,10 @@ const router = createBrowserRouter([
       {
         path: 'profile',
         element: <AudienceGuard><ProfilePage /></AudienceGuard>,
+      },
+      {
+        path: 'history',
+        element: <AudienceGuard><TransactionHistoryPage /></AudienceGuard>,
       },
       {
         path: 'settings',

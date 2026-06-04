@@ -39,11 +39,6 @@ const LUA_SCRIPT_RESERVE_TICKET = `
     return -2
   end
 
-  if maxPerUser > 0 and (currentPurchased + quantity) > maxPerUser then
-    return -2
-  end
-
-  redis.call('INCRBY', userLimitKey, quantity)
   redis.call('DECRBY', stockKey, quantity)
   redis.call('INCRBY', userLimitKey, quantity)
 
@@ -262,9 +257,9 @@ exports.createOrder = async (req, res) => {
 
     await transaction.commit();
 
-    // Schedule order expiry (10 minutes)
+    // Schedule order expiry (10 minutes + 30s buffer)
     await orderExpiryQueue.add('expire-order', { orderId: order.id }, {
-      delay: ORDER_EXPIRY_MS,
+      delay: ORDER_EXPIRY_MS + 30000,
       jobId: `expire-${order.id}`
     });
 
@@ -319,30 +314,41 @@ exports.createOrder = async (req, res) => {
  * Token — Danh sách đơn hàng của user hiện tại
  */
 exports.listOrders = async (req, res) => {
+  const { Op } = require('sequelize');
   const userId = req.user.id;
-  const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
-  const offset = (page - 1) * limit;
+  const cursor = req.query.cursor; // ISO timestamp string
 
   try {
-    const { count, rows } = await Order.findAndCountAll({
-      where: { userId },
+    const whereClause = { userId };
+    if (cursor) {
+      whereClause.createdAt = { [Op.lt]: new Date(cursor) };
+    }
+
+    const { Transaction } = require('../../models');
+
+    const orders = await Order.findAll({
+      where: whereClause,
       include: [
         { model: OrderItem, as: 'items' },
-        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate'] }
+        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate', 'coverImage'] },
+        { model: Transaction, as: 'transactions', attributes: ['gateway', 'gatewayTransactionId', 'amount', 'status'] }
       ],
       order: [['createdAt', 'DESC']],
-      limit,
-      offset
+      limit
     });
 
+    let nextCursor = null;
+    if (orders.length > 0) {
+      nextCursor = orders[orders.length - 1].createdAt.toISOString();
+    }
+
     return res.json({
-      orders: rows,
+      orders,
       pagination: {
-        total: count,
-        page,
+        nextCursor,
         limit,
-        totalPages: Math.ceil(count / limit)
+        hasMore: orders.length === limit
       }
     });
   } catch (err) {
@@ -452,8 +458,8 @@ exports.cancelOrder = async (req, res) => {
       return res.status(400).json({ error: `Đơn hàng đang ở trạng thái ${order.status}, không thể hủy.` });
     }
 
-    // Mark as CANCELLED
-    order.status = 'CANCELLED';
+    // Mark as CANCEL
+    order.status = 'CANCEL';
     await order.save({ transaction });
 
     // Restore Redis limits and DB limits

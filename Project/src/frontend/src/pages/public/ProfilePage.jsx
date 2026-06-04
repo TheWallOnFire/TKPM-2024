@@ -144,6 +144,12 @@ export default function ProfilePage() {
 
               <div className="w-full flex flex-col gap-3">
                 <Link 
+                  to="/history" 
+                  className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-surface-container hover:bg-surface-container-highest transition-colors text-sm font-bold text-on-surface border border-outline-variant"
+                >
+                  <Ticket size={18} className="text-secondary" /> Lịch sử giao dịch
+                </Link>
+                <Link 
                   to="/my-tickets" 
                   className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-surface-container hover:bg-surface-container-highest transition-colors text-sm font-bold text-on-surface border border-outline-variant"
                 >

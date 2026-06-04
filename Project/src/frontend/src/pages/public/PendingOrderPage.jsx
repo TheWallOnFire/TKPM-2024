@@ -30,7 +30,7 @@ export default function PendingOrderPage() {
       
       // Calculate time left based on createdAt
       const createdAt = new Date(data.order.createdAt).getTime();
-      const expiryTime = createdAt + 15 * 60 * 1000; // 15 mins
+      const expiryTime = createdAt + 10 * 60 * 1000; // 10 mins
       
       const updateTimer = () => {
         const now = Date.now();
@@ -82,7 +82,7 @@ export default function PendingOrderPage() {
     try {
       await orderService.cancelOrder(id);
       toast.success(t('pending.cancelSuccess'));
-      setOrder(prev => ({ ...prev, status: 'CANCELLED' }));
+      setOrder(prev => ({ ...prev, status: 'CANCEL' }));
       setTimeLeft(0);
       setIsExpired(true);
     } catch (err) {
@@ -125,10 +125,17 @@ export default function PendingOrderPage() {
                 {t('pending.instruction')}
               </p>
             </>
-          ) : order.status === 'PAID' ? (
+          ) : order.status === 'VALIDATING' && !isExpired ? (
+            <div className="inline-flex flex-col items-center gap-3 text-warning mb-8">
+              <Clock className="animate-spin" size={48} />
+              <div className="font-sora text-xl font-bold">Đang chờ xác thực...</div>
+              <p className="text-sm text-on-surface-variant max-w-sm">Hệ thống đang kiểm tra giao dịch của bạn với ngân hàng. Vui lòng không tắt trang này.</p>
+            </div>
+          ) : order.status === 'SUCCESS' ? (
             <div className="inline-flex flex-col items-center gap-3 text-success mb-8">
               <CheckCircle size={48} />
-              <div className="font-sora text-xl font-bold">{t('pending.paidSuccess')}</div>
+              <div className="font-sora text-xl font-bold">Thanh toán thành công!</div>
+              <p className="text-sm text-on-surface-variant max-w-sm">Hệ thống đang tiến hành xuất vé tự động. Vui lòng kiểm tra Lịch sử giao dịch hoặc Vé của tôi sau ít phút.</p>
             </div>
           ) : (
              <div className="inline-flex flex-col items-center gap-3 text-error mb-8">
@@ -171,10 +178,17 @@ export default function PendingOrderPage() {
             </div>
           )}
           
-          {(order.status === 'PAID' || isExpired) && (
-            <Button variant="outline" fullWidth onClick={() => navigate('/')}>
-              {t('pending.backHome')}
-            </Button>
+          {(order.status === 'SUCCESS' || order.status === 'VALIDATING' || isExpired) && (
+            <div className="flex gap-3">
+              {(order.status === 'SUCCESS' || order.status === 'VALIDATING') && (
+                <Button fullWidth onClick={() => navigate('/history')} className="shadow-[0_4px_20px_rgba(157,0,255,0.3)]">
+                  Lịch sử giao dịch
+                </Button>
+              )}
+              <Button variant="outline" fullWidth onClick={() => navigate('/')}>
+                {t('pending.backHome')}
+              </Button>
+            </div>
           )}
 
         </div>

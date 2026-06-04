@@ -1,74 +1,73 @@
-Quyết định tắt hoàn toàn tính năng mua vé cho khách vãng lai (Guest) là một chiến lược kỹ thuật cực kỳ chính xác đối với các sự kiện có độ "hot" cao. Việc bắt buộc phải có tài khoản không chỉ giúp triệt tiêu hoàn toàn sự rườm rà trong việc đồng bộ dữ liệu mà còn là "tấm khiên" đầu tiên chặn đứng các phần mềm tự động (Botnet) của phe vé.
+Để hiện thực hóa bước thanh toán và xuất vé điện tử (E-ticket) qua cổng VNPAY/MoMo một cách an toàn, chịu tải tốt và không xảy ra lỗi nghiêm trọng (như mất vé hoặc trừ tiền trùng lặp), quy trình kỹ thuật cần được thiết kế đồng bộ theo mô hình hướng sự kiện (Event-Driven Architecture).
 
-Dưới đây là quy trình hệ thống đã được **cập nhật và tối ưu lại**, loại bỏ hoàn toàn luồng Guest, quy về một mối quản lý bằng `user_id`.
+Dưới đây là thiết kế chi tiết từng bước cho luồng xử lý này, từ lúc khách hàng bấm nút chọn vé cho đến khi nhận được mã QR hoàn chỉnh.
 
 ---
 
-### Giai đoạn 1: Bắt buộc Đăng nhập và Kiểm tra giới hạn (Authentication & Pre-Checkout)
+### Tổng quan kiến trúc luồng Thanh toán & Sinh vé
 
-**Mục tiêu:** Xác thực danh tính tuyệt đối và ngăn chặn vượt quá số lượng vé tối đa.
+---
 
-1. **Chặn cổng (Gatekeeping):** Người dùng muốn truy cập trang chọn ghế / đặt vé bắt buộc phải trong trạng thái **Đã đăng nhập**. Nếu chưa, hệ thống chuyển hướng ngay lập tức về trang Đăng nhập / Đăng ký.
-2. **Định danh duy nhất:** Lúc này, mọi hành vi của khách hàng đều được gắn chặt với một mã `user_id` duy nhất lấy từ phiên đăng nhập (Session/JWT Token).
-3. **Tính toán Quota (Giới hạn):** Khi khách bấm "Thêm vào giỏ hàng" hoặc "Thanh toán", hệ thống truy vấn nhanh dựa trên `user_id`:
-* Số vé khách *đã thanh toán thành công* (trong Database).
-* Số vé khách *đang giữ chỗ* (trong Redis).
-* Kiểm tra: Nếu `(Đã thanh toán + Đang giữ + Mua mới) > Giới hạn` $\rightarrow$ Chặn ngay lập tức và hiển thị thông báo lỗi.
+### Bước 1: Khởi tạo Đơn hàng & Cấu hình Phòng thủ (Tại Backend)
 
+Khi khán giả chọn xong loại vé, số lượng và nhấn nút "Thanh toán", hệ thống sẽ thiết lập các lớp rào chắn bảo vệ để chống Race Condition (tranh chấp tài nguyên) và Click đúp.
 
+1. **Frontend tạo mã nhận diện:** Hệ thống sinh một chuỗi ngẫu nhiên duy nhất gửi kèm trong Header của request, gọi là `X-Idempotency-Key` (thường dùng UUIDv4).
+2. **Backend thiết lập Distributed Lock:** Sử dụng Redis để tạo một ổ khóa tạm thời dựa trên `user_id` và `order_id` trong vòng 2-3 giây. Nếu có request thứ hai gửi lên cùng lúc từ cùng một tài khoản, hệ thống sẽ lập tức chặn lại và trả về lỗi `429 Too Many Requests`.
+3. **Trừ kho nguyên tử trên RAM:** Backend thực thi một đoạn script (Redis Lua Script) để kiểm tra số lượng vé còn lại trong `Available_Stock` trên Redis. Nếu đủ, trừ trực tiếp trên RAM và tạo bản ghi giữ vé (Hold Lock) với thời gian sống (TTL) là 10 phút.
+4. **Đặt bom hẹn giờ (Delayed Queue):** Đồng thời, hệ thống đẩy một tin nhắn chứa mã đơn hàng vào Hàng đợi trễ (Delayed Message Queue) với thời gian cấu hình là **10 phút 30 giây** (thừa 30 giây dự phòng cho độ trễ mạng) nhằm phục vụ luồng xử lý quá hạn (Timeout).
+5. **Tạo link thanh toán:** Backend gọi API sang bên thứ ba (VNPAY hoặc MoMo) kèm theo mã đơn hàng, số tiền và chữ ký bảo mật (`Secure Hash`). Cổng thanh toán phản hồi một đường dẫn (`payment_url`). Hệ thống lưu đơn hàng ở trạng thái `PENDING` và trả link về cho Frontend.
 
-### Giai đoạn 2: Trừ kho và Giữ chỗ (Reservation)
+---
 
-**Mục tiêu:** Khóa vé an toàn trong 10 phút, không bán lố dù chịu tải cao.
+### Bước 2: Khách hàng thực hiện thanh toán (Redirect)
 
-1. **Trừ kho nguyên tử:** Sử dụng Redis Lua Script để kiểm tra số lượng vé khả dụng (`Available_Stock`). Nếu đủ, tiến hành trừ kho ngay lập tức tại RAM, bỏ qua Database ở bước này để tránh nghẽn.
-2. **Tạo khóa giữ chỗ (Hold Lock):** Tạo một bản ghi trên Redis gán `user_id` với số vé vừa trừ. Đặt thời gian sống (TTL - Time To Live) cho khóa này đúng 10 phút.
-3. **Hẹn giờ hủy đơn:** Bắn một tin nhắn chứa Mã đơn hàng vào Delayed Message Queue (Hàng đợi trễ). Tin nhắn này sẽ tự "thức dậy" sau 10 phút + 5 giây để kiểm tra giao dịch.
+1. Frontend nhận được `payment_url` và tự động chuyển hướng (Redirect) người dùng sang giao diện của VNPAY hoặc MoMo.
+2. Người dùng quét mã QR bằng ứng dụng ngân hàng/ví điện tử hoặc nhập thông tin thẻ để tiến hành xác thực thanh toán (OTP, mã PIN).
 
-### Giai đoạn 3: Thanh toán (Payment Integration)
+---
 
-**Mục tiêu:** Xử lý giao dịch với VNPAY/MoMo và ghi nhận nguồn chân lý.
+### Bước 3: Đón nhận kết quả từ Cổng thanh toán (Webhook / IPN Handling)
 
-1. **Chuyển hướng (Redirect):** Hệ thống tạo Payment URL chứa Mã đơn hàng và đẩy khách sang màn hình của VNPAY/MoMo.
-2. **Hiển thị UI (Return URL):** Khách thanh toán xong được chuyển về lại website. Giao diện chỉ hiển thị trạng thái "Đang xử lý giao dịch".
-3. **Xử lý nguồn chân lý (Webhook/IPN):** VNPAY/MoMo ngầm bắn API về Server của bạn.
-* Server xác thực chữ ký (Signature) để chống giả mạo.
-* Kiểm tra luỹ đẳng (Idempotency): Nếu đơn hàng đã xử lý rồi thì bỏ qua, nếu chưa thì tiến hành xuất vé.
+Đây là bước tối quan trọng, đòi hỏi sự tách biệt hoàn toàn giữa trải nghiệm giao diện người dùng và tính toàn vẹn dữ liệu.
 
-
-
-### Giai đoạn 4: Xuất vé và Xử lý hậu kỳ (Post-Payment & Ticketing)
-
-**Mục tiêu:** Sinh vé điện tử bảo mật, gán vào tài khoản và dọn dẹp hệ thống.
-
-1. **Cập nhật trạng thái:** Chuyển đơn hàng trong Database sang `PAID` (Đã thanh toán). Xóa khóa giữ chỗ của `user_id` trong Redis.
-2. **Tạo E-Ticket bảo mật:** Sinh ra các chuỗi ngẫu nhiên duy nhất (UUIDv4) tương ứng với số lượng vé, lưu vào Database với trạng thái `UNUSED` và gắn chặt với `user_id`.
-3. **Gửi và Hiển thị vé:**
-* Hiển thị trực tiếp mã QR trong mục "Vé của tôi / My Tickets" trong tài khoản của user trên website/app.
-* Đồng thời bắn sự kiện vào Message Queue để Worker ngầm tạo file PDF và gửi bản sao lưu qua Email của user.
+1. **Luồng hiển thị (Frontend - Return URL):** Sau khi hoàn tất thanh toán, VNPAY/MoMo đưa người dùng quay lại trang kết quả của website (`/payment/confirm`). Frontend lúc này chỉ hiển thị trạng thái "Hệ thống đang xử lý giao dịch", **không được phép dựa vào đây để xuất vé**.
+2. **Luồng xử lý dữ liệu (Backend - Webhook/IPN):** Máy chủ của VNPAY/MoMo gửi một request ngầm (HTTP POST) trực tiếp đến API Webhook của hệ thống Backend.
+3. **Xác thực tính chính xác của Webhook:**
+* Backend kiểm tra và giải mã chữ ký điện tử (`Checksum`) gửi kèm để đảm bảo request này thực sự đến từ VNPAY/MoMo, tránh trường hợp hacker giả mạo webhook để nhận vé miễn phí.
+* Kiểm tra tính luỹ đẳng (Idempotency Check): Hệ thống truy vấn Database xem đơn hàng này đã được cập nhật thành `PAID` trước đó chưa. Nếu đã xử lý rồi (do cổng thanh toán gửi trùng tin nhắn), Backend trả về kết quả thành công ngay lập tức cho đối tác và dừng luồng để tránh xử lý lặp lại.
 
 
-4. **Xử lý Timeout (Hết hạn):** Nếu khách không trả tiền, tin nhắn hẹn giờ (ở Giai đoạn 2) thức dậy, thấy đơn hàng vẫn `PENDING` $\rightarrow$ Hủy đơn, tự động nhả vé lại vào `Available_Stock` trong Redis cho người khác mua.
+4. **Cập nhật trạng thái:** Nếu giao dịch thành công thực sự, hệ thống cập nhật trạng thái đơn hàng trong Database thành `PAID`, giải phóng (xóa) khóa giữ chỗ tạm thời trên Redis. Sau đó, bắn một sự kiện `order.paid` vào Message Queue để chuyển giao công việc cho Worker.
 
-### Giai đoạn 5: Soát vé tại sự kiện (Check-in)
+---
 
-**Mục tiêu:** Chống vé giả, vé dùng lại và soát vé tốc độ cao.
+### Bước 4: Tạo E-Ticket Bảo mật & Gửi mã QR (Bất đồng bộ)
 
-1. **Quét mã QR:** Khán giả mở mục "Vé của tôi" trong tài khoản. Nhân viên dùng App nội bộ quét mã QR để lấy chuỗi UUID.
-2. **Đối chiếu Database:**
-* Không có UUID này trong hệ thống $\rightarrow$ Cảnh báo vé giả.
-* Có UUID, nhưng trạng thái `USED` $\rightarrow$ Cảnh báo vé đã được sử dụng.
-* Có UUID, trạng thái `UNUSED` $\rightarrow$ Cập nhật tức thì thành `USED`, cho phép qua cổng.
+Việc tạo ảnh mã QR hoặc xuất file PDF là các tác vụ tiêu tốn tài nguyên CPU và có thể gây nghẽn hệ thống nếu xử lý trực tiếp. Do đó, bước này cần chạy ngầm (Asynchronous).
+
+1. Một hệ thống Worker ngầm lắng nghe sự kiện `order.paid` từ hàng đợi.
+2. **Sinh mã định danh bảo mật cho vé:** Với mỗi tấm vé được mua thành công, Worker sinh ra một chuỗi **UUIDv4** hoàn toàn ngẫu nhiên và duy nhất để làm mã vé.
+* *Nguyên tắc an toàn:* Tuyệt đối không sử dụng ID tăng dần của Database (như 1, 2, 3...) hoặc thông tin cá nhân dạng rõ để đưa vào mã QR. Chuỗi UUIDv4 khiến kẻ xấu không thể suy đoán hoặc tự chế ra mã QR để gian lận.
+
+
+3. **Lưu kho vé sử dụng:** Lưu thông tin chuỗi UUIDv4 này vào bảng dữ liệu `tickets`, gắn chặt với `order_id`, `user_id`, hạng vé tương ứng, và đặt trạng thái ban đầu là `UNUSED` (Chưa sử dụng).
+4. **Chuyển đổi thành mã QR & Gửi vé:**
+* Worker sử dụng thư viện đồ họa để mã hóa chuỗi UUIDv4 thành hình ảnh QR Code.
+* Nhúng hình ảnh QR này vào giao diện "Vé của tôi" trực tiếp trong tài khoản của User trên hệ thống.
+* Đồng thời đóng gói mã QR vào file PDF và gọi dịch vụ Email (SendGrid/AWS SES) gửi một bản sao lưu về email của khách hàng để họ lưu trữ ngoại tuyến.
 
 
 
 ---
 
-### Bảng Tóm Tắt Công Nghệ Đề Xuất
+### Bước 5: Xử lý Đơn hàng Quá hạn (Timeout) & Cơ chế Đối soát ngược
 
-| Hạng mục | Công nghệ xử lý | Lợi ích trong mô hình bắt buộc tài khoản |
-| --- | --- | --- |
-| **Định danh & Phiên đăng nhập** | JWT (JSON Web Token) | Hệ thống không cần gọi DB liên tục để biết khách là ai, `user_id` nằm ngay trong Token. Giảm tải cực lớn cho Server. |
-| **Quản lý tồn kho & Giới hạn** | Redis + Lua Script | Xử lý hàng chục ngàn thao tác đếm/trừ vé trên RAM trong chớp mắt mà không bị "Race Condition". |
-| **Xử lý Timeout & Email** | RabbitMQ / Kafka / AWS SQS | Tách biệt các tác vụ nặng (vẽ QR, gửi Email, chờ Timeout) ra khỏi luồng mua vé chính, giúp website không bị treo. |
-| **Mã hóa Vé (E-Ticket)** | UUIDv4 | Mỗi vé là một chuỗi vô nghĩa không thể đoán trước, triệt tiêu hoàn toàn khả năng làm giả mã QR. |
+Nếu khách hàng tắt trình duyệt, đổi ý không mua nữa, hoặc số dư tài khoản không đủ dẫn đến việc ngâm đơn hàng quá 10 phút, "Quả bom hẹn giờ" đặt ở Bước 1 sẽ kích hoạt.
+
+1. Đến phút thứ 10:30, Worker nhận được tin nhắn hủy đơn quá hạn từ Delayed Queue.
+2. Worker kiểm tra trạng thái đơn hàng trong Database. Nếu đơn hàng đã chuyển thành `PAID` $\rightarrow$ Tin nhắn bị hủy bỏ, hệ thống không làm gì thêm.
+3. Nếu đơn hàng vẫn ở trạng thái `PENDING` hoặc `PROCESSING`, hệ thống **không tự ý hủy ngay** để đề phòng trường hợp khách hàng đã bị trừ tiền bên tài khoản ngân hàng nhưng Webhook bị mạng lag chưa kịp truyền về Backend.
+4. **Gọi API kiểm tra chéo (Active Polling):** Backend chủ động gửi một request đến API tra cứu giao dịch của VNPAY/MoMo để hỏi trạng thái thực tế của mã đơn hàng này.
+* **Kịch bản A (Khách chưa trả tiền thật):** Cổng thanh toán xác nhận chưa nhận được tiền. Backend lập tức đổi trạng thái đơn hàng trong Database thành `CANCELED`, đồng thời gọi lệnh Redis cộng trả lại số lượng vé vào `Available_Stock` để giải phóng kho cho người khác mua.
+* **Kịch bản B (Tiền đã trừ nhưng Webhook bị nghẽn):** Cổng thanh toán báo giao dịch đã thành công. Backend lập tức "quay xe", cập nhật đơn hàng thành `PAID` và tiếp tục chạy luồng sinh mã QR ở Bước 4 để đảm bảo quyền lợi cho khách hàng.

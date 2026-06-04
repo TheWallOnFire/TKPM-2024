@@ -51,7 +51,7 @@ export default function PaymentResultPage() {
         
         <p className="text-sm font-medium text-on-surface-variant leading-relaxed mb-6 px-4">
           {isSuccess
-            ? t('payment.successDesc', { quantity: data.quantity, ticketTypeName: data.ticketTypeName, concertTitle: data.concertTitle })
+            ? 'Thanh toán thành công! Hệ thống đang tiến hành xuất vé tự động. Vui lòng kiểm tra Lịch sử giao dịch hoặc Vé của tôi sau ít phút.'
             : data.message || t('payment.defaultError')}
         </p>
         
@@ -64,11 +64,18 @@ export default function PaymentResultPage() {
         
         <div className="flex flex-col gap-3">
           {isSuccess && (
-            <Link to="/my-tickets">
-              <Button fullWidth size="lg" className="shadow-lg">
-                <Ticket size={18} className="mr-2" /> {t('payment.viewTickets')}
-              </Button>
-            </Link>
+            <div className="flex gap-3">
+              <Link to="/history" className="flex-1">
+                <Button fullWidth size="lg" className="shadow-lg">
+                  <Ticket size={18} className="mr-2" /> Lịch sử GD
+                </Button>
+              </Link>
+              <Link to="/my-tickets" className="flex-1">
+                <Button variant="outline" fullWidth size="lg" className="shadow-lg">
+                  Vé của tôi
+                </Button>
+              </Link>
+            </div>
           )}
           <Link to="/">
             <Button variant={isSuccess ? "ghost" : "primary"} fullWidth size="lg">

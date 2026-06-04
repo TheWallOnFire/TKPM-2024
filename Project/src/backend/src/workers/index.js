@@ -375,28 +375,50 @@ const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {
       transaction
     });
 
-    if (order && order.status === 'PENDING') {
-      order.status = 'EXPIRED';
-      await order.save({ transaction });
+    if (order && (order.status === 'PENDING' || order.status === 'VALIDATING')) {
+      // 1. Cross-check with Payment Gateway
+      const { queryTransactionStatus } = require('../services/paymentService');
+      const gatewayStatus = await queryTransactionStatus(order.id);
 
-      // Revert stock in DB
-      for (const item of order.items) {
-        await TicketType.increment({ remainingQuantity: item.quantity }, {
-          where: { id: item.ticketTypeId },
-          transaction
-        });
+      if (gatewayStatus.status === 'PAID') {
+        // Trường hợp B: Giao dịch đã thanh toán nhưng rớt Webhook
+        console.log(`[Order Expiry Worker] Cross-check found order ${orderId} is PAID on gateway. Completing order instead of expiry...`);
+        order.status = 'SUCCESS';
+        order.paymentMethod = process.env.PAYMENT_PROVIDER || 'ONLINE_GATEWAY';
+        order.paidAt = new Date();
+        await order.save({ transaction });
 
-        // Revert stock on Redis
-        const redisKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
-        await redis.incrby(redisKey, item.quantity);
+        const { ticketQueue } = require('../config/queue');
+        await ticketQueue.add('generate-tickets', { orderId: order.id });
         
-        // Revert user limit on Redis
-        const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
-        await redis.decrby(userLimitKey, item.quantity);
+        console.log(`[Order Expiry Worker] Order ${orderId} recovered. Enqueued ticket generation.`);
+      } else {
+        // Trường hợp A: Thực sự chưa trả tiền
+        console.log(`[Order Expiry Worker] Cross-check confirmed order ${orderId} is UNPAID. Expiring order...`);
+        order.status = 'CANCEL';
+        await order.save({ transaction });
 
-        console.log(`[Order Expiry Worker] Restored Redis stock and user limit for ticket type ${item.ticketTypeId} by ${item.quantity}`);
+        // Revert stock in DB
+        for (const item of order.items) {
+          await TicketType.increment({ remainingQuantity: item.quantity }, {
+            where: { id: item.ticketTypeId },
+            transaction
+          });
+
+          // Revert stock on Redis
+          const redisKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
+          await redis.incrby(redisKey, item.quantity);
+          
+          // Revert user limit on Redis
+          if (order.userId) {
+            const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
+            await redis.decrby(userLimitKey, item.quantity);
+          }
+
+          console.log(`[Order Expiry Worker] Restored Redis stock and user limit for ticket type ${item.ticketTypeId} by ${item.quantity}`);
+        }
+        console.log(`[Order Expiry Worker] Order ${orderId} has expired. Stock reverted.`);
       }
-      console.log(`[Order Expiry Worker] Order ${orderId} has expired. Stock reverted.`);
     }
 
     await transaction.commit();
@@ -413,6 +435,71 @@ emailWorker.on('failed', (job, err) => console.error(`Job ${job.id} on email-que
 csvWorker.on('failed', (job, err) => console.error(`Job ${job.id} on csv-import-queue failed:`, err));
 aiWorker.on('failed', (job, err) => console.error(`Job ${job.id} on ai-bio-queue failed:`, err));
 orderExpiryWorker.on('failed', (job, err) => console.error(`Job ${job.id} on order-expiry-queue failed:`, err));
+
+// 5. Worker for Ticket Generation (Async)
+const ticketWorker = new Worker('ticket-generation-queue', async (job) => {
+  const { orderId } = job.data;
+  console.log(`[Ticket Worker] Processing ticket generation for order ${orderId}...`);
+
+  const transaction = await sequelize.transaction();
+  try {
+    const order = await Order.findByPk(orderId, {
+      include: [{ model: OrderItem, as: 'items' }],
+      transaction
+    });
+
+    if (!order || order.status !== 'PAID') {
+      await transaction.rollback();
+      return { success: false, message: 'Order is not PAID or does not exist.' };
+    }
+
+    const crypto = require('crypto');
+    const ticketsCreated = [];
+    const user = order.userId ? await User.findByPk(order.userId, { transaction }) : null;
+
+    for (const item of order.items) {
+      for (let i = 0; i < item.quantity; i++) {
+        const qrCode = crypto.randomUUID();
+        const ticket = await Ticket.create({
+          orderId: order.id,
+          ticketTypeId: item.ticketTypeId,
+          userId: order.userId,
+          qrCode,
+          status: 'UNUSED'
+        }, { transaction });
+        ticketsCreated.push(ticket);
+
+        if (user) {
+          const notification = await Notification.create({
+            userId: order.userId,
+            type: 'TICKET_CONFIRMATION',
+            channel: 'EMAIL',
+            content: `Your TicketBox order is paid. Ticket QR code: ${qrCode}.`,
+            status: 'PENDING'
+          }, { transaction });
+
+          const { emailQueue } = require('../config/queue');
+          await emailQueue.add('send-ticket-email', {
+            email: user.email,
+            subject: 'Your TicketBox ticket is ready',
+            content: notification.content,
+            notificationId: notification.id
+          });
+        }
+      }
+    }
+
+    await transaction.commit();
+    console.log(`[Ticket Worker] Successfully generated ${ticketsCreated.length} tickets for order ${orderId}.`);
+    return { success: true, count: ticketsCreated.length };
+  } catch (err) {
+    await transaction.rollback();
+    console.error(`[Ticket Worker] Error generating tickets for order ${orderId}:`, err);
+    throw err;
+  }
+}, { connection });
+
+ticketWorker.on('failed', (job, err) => console.error(`Job ${job.id} on ticket-generation-queue failed:`, err));
 
 // Schedule repeatable reminder job every hour on startup
 (async () => {

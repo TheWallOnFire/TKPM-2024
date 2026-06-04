@@ -48,7 +48,7 @@ npm run dev
 
 ### Bước 4: Mở trình duyệt
 
-Truy cập: **http://localhost:5173**
+Truy cập: **http://localhost:3000**
 
 > ⚡ Theo cấu hình hiện tại trong `src/utils/constants.js`, frontend đang dùng API thật (`USE_MOCK = false`) và gọi backend tại `http://localhost:5000/api`. Nếu chỉ chạy riêng frontend, hãy đảm bảo backend cũng đang chạy hoặc đổi cấu hình mock trong code.
 

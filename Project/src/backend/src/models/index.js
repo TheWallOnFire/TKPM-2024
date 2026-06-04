@@ -644,6 +644,10 @@ Review.belongsTo(User, { foreignKey: 'userId', as: 'reviewer' });
 User.hasMany(Review, { foreignKey: 'organizerId', as: 'organizerReviews' });
 Review.belongsTo(User, { foreignKey: 'organizerId', as: 'organizer' });
 
+const Transaction = require('./transaction.model');
+Order.hasMany(Transaction, { foreignKey: 'orderId', as: 'transactions' });
+Transaction.belongsTo(Order, { foreignKey: 'orderId' });
+
 module.exports = {
   sequelize,
   User,
@@ -657,5 +661,6 @@ module.exports = {
   Notification,
   EventMetric,
   CheckerAssignment,
-  Review
+  Review,
+  Transaction
 };

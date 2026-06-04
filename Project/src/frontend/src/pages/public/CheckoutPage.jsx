@@ -22,7 +22,7 @@ export default function CheckoutPage() {
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
   const [guestFacebook, setGuestFacebook] = useState(user?.facebookLink || '');
   const [loading, setLoading] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(15 * 60); // 15 min local countdown
+  const [timeLeft, setTimeLeft] = useState(10 * 60); // 10 min local countdown
 
   useEffect(() => {
     if (!order) { navigate('/'); return; }
