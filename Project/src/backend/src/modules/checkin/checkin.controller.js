@@ -1,4 +1,4 @@
-const { Ticket, GuestList, CheckInSync, TicketType, Order, Concert, User, sequelize } = require('../../models');
+const { Ticket, GuestList, CheckInSync, TicketType, Order, Concert, User, CheckerAssignment, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,6 +13,22 @@ function paidOrderWhere(concertId) {
 
 function toNumber(value) {
   return Number(value || 0);
+}
+
+async function getAllowedConcertIds(req) {
+  if (req.user?.role === 'ADMIN') return null;
+  const assignments = await CheckerAssignment.findAll({
+    where: { checkerId: req.user.id },
+    attributes: ['concertId'],
+    raw: true
+  });
+  return assignments.map(assignment => assignment.concertId);
+}
+
+async function canCheckConcert(req, concertId) {
+  if (req.user?.role === 'ADMIN') return true;
+  const count = await CheckerAssignment.count({ where: { checkerId: req.user.id, concertId } });
+  return count > 0;
 }
 
 async function buildConcertCheckinSummary(concert) {
@@ -49,8 +65,13 @@ async function buildConcertCheckinSummary(concert) {
  */
 exports.listCheckinEvents = async (req, res) => {
   try {
+    const allowedConcertIds = await getAllowedConcertIds(req);
+    const concertWhere = { status: { [Op.in]: ['PUBLISHED', 'DRAFT'] } };
+    if (Array.isArray(allowedConcertIds)) {
+      concertWhere.id = { [Op.in]: allowedConcertIds.length ? allowedConcertIds : [null] };
+    }
     const concerts = await Concert.findAll({
-      where: { status: { [Op.in]: ['PUBLISHED', 'DRAFT'] } },
+      where: concertWhere,
       order: [['eventDate', 'ASC']]
     });
     const events = await Promise.all(concerts.map(buildConcertCheckinSummary));
@@ -97,6 +118,11 @@ exports.verifyCheckin = async (req, res) => {
       if (ticket.Order && !paidStatuses.includes(ticket.Order.status)) {
         await transaction.rollback();
         return res.status(400).json({ error: 'The order for this ticket is not paid.' });
+      }
+
+      if (!(await canCheckConcert(req, ticket.Order.concertId))) {
+        await transaction.rollback();
+        return res.status(403).json({ error: 'You are not assigned to check in this concert.' });
       }
 
       if (ticket.status === 'USED') {
@@ -163,6 +189,11 @@ exports.verifyCheckin = async (req, res) => {
       return res.status(404).json({ error: 'Guest not found.' });
     }
 
+    if (!(await canCheckConcert(req, guest.concertId))) {
+      await transaction.rollback();
+      return res.status(403).json({ error: 'You are not assigned to check in this concert.' });
+    }
+
     if (guest.status === 'CHECKED_IN') {
       await transaction.rollback();
       return res.status(409).json({
@@ -226,7 +257,7 @@ exports.syncOfflineCheckins = async (req, res) => {
       if (qrCode) {
         const ticket = await Ticket.findOne({
           where: { qrCode },
-          include: [{ model: Order, attributes: ['status'] }],
+          include: [{ model: Order, attributes: ['concertId', 'status'] }],
           transaction
         });
 
@@ -239,6 +270,12 @@ exports.syncOfflineCheckins = async (req, res) => {
         if (ticket.Order && !paidStatuses.includes(ticket.Order.status)) {
           await transaction.rollback();
           results.push({ qrCode, status: 'ERROR', message: 'Order is not paid.' });
+          continue;
+        }
+
+        if (!(await canCheckConcert(req, ticket.Order.concertId))) {
+          await transaction.rollback();
+          results.push({ qrCode, status: 'ERROR', message: 'Checker is not assigned to this concert.' });
           continue;
         }
 
@@ -270,6 +307,12 @@ exports.syncOfflineCheckins = async (req, res) => {
         if (!guest) {
           await transaction.rollback();
           results.push({ guestId, status: 'ERROR', message: 'Guest not found.' });
+          continue;
+        }
+
+        if (!(await canCheckConcert(req, guest.concertId))) {
+          await transaction.rollback();
+          results.push({ guestId, status: 'ERROR', message: 'Checker is not assigned to this concert.' });
           continue;
         }
 
@@ -330,6 +373,9 @@ exports.getCheckinStats = async (req, res) => {
     const concert = await Concert.findByPk(concertId);
     if (!concert) {
       return res.status(404).json({ error: 'Concert not found.' });
+    }
+    if (!(await canCheckConcert(req, concertId))) {
+      return res.status(403).json({ error: 'You are not assigned to this concert.' });
     }
 
     const totalTickets = await Ticket.count({
@@ -402,6 +448,10 @@ exports.getRecentScans = async (req, res) => {
   }
 
   try {
+    if (concertId && !(await canCheckConcert(req, concertId))) {
+      return res.status(403).json({ error: 'You are not assigned to this concert.' });
+    }
+    const allowedConcertIds = await getAllowedConcertIds(req);
     const records = await CheckInSync.findAll({
       include: [
         {
@@ -420,6 +470,11 @@ exports.getRecentScans = async (req, res) => {
 
     const scans = records
       .filter(record => {
+        if (Array.isArray(allowedConcertIds)) {
+          const ticketConcertId = record.Ticket?.Order?.Concert?.id;
+          const guestConcertId = record.GuestList?.Concert?.id;
+          if (!allowedConcertIds.includes(ticketConcertId) && !allowedConcertIds.includes(guestConcertId)) return false;
+        }
         if (!concertId) return true;
         const ticketConcertId = record.Ticket?.Order?.Concert?.id;
         const guestConcertId = record.GuestList?.Concert?.id;
@@ -467,6 +522,9 @@ exports.getOfflineBundle = async (req, res) => {
     });
     if (!concert) {
       return res.status(404).json({ error: 'Concert not found.' });
+    }
+    if (!(await canCheckConcert(req, concertId))) {
+      return res.status(403).json({ error: 'You are not assigned to this concert.' });
     }
 
     const tickets = await Ticket.findAll({

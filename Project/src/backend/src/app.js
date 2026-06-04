@@ -17,6 +17,7 @@ console.log(`🔧 [DEBUG] REDIS_PORT  = ${process.env.REDIS_PORT || 6379}`);
 console.log('==========================================');
 
 const { sequelize } = require('./models');
+const { ensureRuntimeSchema } = require('./config/schemaMigrations');
 console.log('✅ [DEBUG] Sequelize models loaded.');
 
 const app = express();
@@ -137,13 +138,16 @@ console.log('✅ [DEBUG] Route mounted: /api/checkin');
 app.use('/api/organizer', require('./modules/organizer/organizer.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/organizer');
 
-// Payments (mock-gateway, webhook, trigger-link)
+// Payments (provider webhook, trigger-link)
 app.use('/api/payments', require('./modules/payment/payment.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/payments');
 
 // Notifications (list, mark-read)
 app.use('/api/notifications', require('./modules/notification/notification.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/notifications');
+
+app.use('/api/reviews', require('./modules/review/review.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/reviews');
 
 // Admin (dashboard, revenue, users)
 app.use('/api/admin', require('./modules/admin/admin.routes'));
@@ -210,6 +214,8 @@ async function startServer() {
 
     // Sync database schema (create tables if not exist)
     await sequelize.sync({ alter: false });
+    await ensureRuntimeSchema(sequelize);
+    console.log('Runtime schema migrations applied.');
     console.log('🟢 [DEBUG] Database schema synchronized.');
     
     server.listen(PORT, '0.0.0.0', () => {

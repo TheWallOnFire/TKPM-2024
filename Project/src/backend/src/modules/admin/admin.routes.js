@@ -60,6 +60,9 @@ router.get('/concerts/:id/revenue', authenticateToken, authorize('ADMIN', 'ORGAN
  */
 router.get('/revenue-timeline', authenticateToken, authorize('ADMIN', 'ORGANIZER'), adminController.getRevenueTimeline);
 
+router.get('/concerts/pending', authenticateToken, authorize('ADMIN'), adminController.listPendingConcerts);
+router.patch('/concerts/:id/approval', authenticateToken, authorize('ADMIN'), adminController.updateConcertApproval);
+
 /**
  * @openapi
  * /api/admin/users:

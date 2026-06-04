@@ -1,25 +1,72 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import concertService from '../../services/concertService';
+import { Link, useSearchParams } from 'react-router-dom';
+import adminService from '../../services/adminService';
 import Button from '../../components/Button/Button';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
-import { Plus, Edit, Trash2, Eye, MapPin, Calendar, Users } from 'lucide-react';
+import { Plus, Edit, MapPin, Calendar, Users } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useAuth } from '../../contexts/AuthContext';
+import toast from 'react-hot-toast';
 
 export default function ConcertListPage() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [concerts, setConcerts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [approvingId, setApprovingId] = useState(null);
+  const search = searchParams.get('search') || '';
+  const isAdmin = user?.role === 'ADMIN';
+
+  const loadConcerts = () => {
+    setLoading(true);
+    adminService.getManagedConcerts()
+      .then(d => {
+        const rows = d.events || [];
+        const normalizedSearch = search.trim().toLowerCase();
+        setConcerts(normalizedSearch
+          ? rows.filter(c => `${c.title} ${c.venue} ${c.status}`.toLowerCase().includes(normalizedSearch))
+          : rows);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    concertService.getAll().then(d => setConcerts(d.concerts)).catch(console.error).finally(() => setLoading(false));
-  }, []);
+    loadConcerts();
+  }, [search]);
 
-  const statusLabel = { DRAFT:t('admin.status.draft'), PUBLISHED:t('admin.status.published'), ON_SALE:t('admin.status.onSale'), SOLD_OUT:t('admin.status.soldOut'), COMPLETED:t('admin.status.completed'), CANCELLED:t('admin.status.cancelled') };
+  const handleApproval = async (concertId, status) => {
+    setApprovingId(concertId);
+    try {
+      await adminService.updateConcertApproval(concertId, status);
+      toast.success(status === 'REJECTED' ? 'Concert rejected' : 'Concert updated');
+      loadConcerts();
+    } catch (err) {
+      toast.error(err.message || 'Cannot update approval');
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const statusLabel = {
+    DRAFT:t('admin.status.draft'),
+    PENDING_REVIEW: t('admin.status.pendingReview'),
+    APPROVED: t('admin.status.approved'),
+    REJECTED: t('admin.status.rejected'),
+    PUBLISHED:t('admin.status.published'),
+    ON_SALE:t('admin.status.onSale'),
+    SOLD_OUT:t('admin.status.soldOut'),
+    COMPLETED:t('admin.status.completed'),
+    CANCELLED:t('admin.status.cancelled')
+  };
   const statusCls = { 
     DRAFT: 'bg-surface-container text-on-surface-variant border-outline-variant/30', 
+    PENDING_REVIEW: 'bg-warning/10 text-warning border-warning/20',
+    APPROVED: 'bg-secondary/10 text-secondary border-secondary/20',
+    REJECTED: 'bg-error-container text-error border-error/20',
     PUBLISHED: 'bg-primary-container text-on-primary-container border-primary text-primary border-primary/20', 
     ON_SALE: 'bg-secondary/10 text-secondary border-secondary/20', 
     SOLD_OUT: 'bg-error-container text-on-error-container text-error border-error/20', 
@@ -54,8 +101,9 @@ export default function ConcertListPage() {
             </thead>
             <tbody className="divide-y divide-[#2C2C31]/50">
               {concerts.map(c => {
-                const sold = c.ticketTypes.reduce((s, t) => s + (t.totalQuantity - t.remainingQuantity), 0);
-                const total = c.ticketTypes.reduce((s, t) => s + t.totalQuantity, 0);
+                const ticketTypes = c.ticketTypes || [];
+                const sold = ticketTypes.reduce((s, t) => s + (Number(t.totalQuantity || 0) - Number(t.remainingQuantity || 0)), 0);
+                const total = ticketTypes.reduce((s, t) => s + Number(t.totalQuantity || 0), 0);
                 const percentSold = total > 0 ? (sold / total) * 100 : 0;
                 
                 return (
@@ -63,9 +111,9 @@ export default function ConcertListPage() {
                     <td className="py-4 px-6">
                       <div className="font-sora font-bold text-on-surface text-base mb-1">{c.title}</div>
                       <div className="flex flex-col gap-1 text-xs font-medium text-on-surface-variant">
-                        <span className="flex items-center gap-1"><Calendar size={12} /> {formatDate(c.date)}</span>
+                        <span className="flex items-center gap-1"><Calendar size={12} /> {formatDate(c.eventDate || c.date)}</span>
                         <span className="flex items-center gap-1"><MapPin size={12} /> {c.venue}</span>
-                        <span className="flex items-center gap-1 text-primary"><Users size={12} /> {c.organizer}</span>
+                        <span className="flex items-center gap-1 text-primary"><Users size={12} /> {c.creator?.fullName || c.organizer || 'TicketBox'}</span>
                       </div>
                     </td>
                     <td className="py-4 px-6">
@@ -86,16 +134,31 @@ export default function ConcertListPage() {
                     </td>
                     <td className="py-4 px-6">
                       <div className="flex justify-end gap-2">
-                        <Link to={`/concerts/${c.id}`}>
-                          <button className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-primary-container text-on-primary-container border-primary transition-colors border border-transparent hover:border-primary/20" title={t('admin.concert.viewWeb')}>
-                            <Eye size={16} />
-                          </button>
-                        </Link>
                         <Link to={`/admin/concerts/${c.id}/edit`}>
                           <button className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-secondary hover:bg-secondary/10 transition-colors border border-transparent hover:border-secondary/20" title={t('admin.concert.edit')}>
                             <Edit size={16} />
                           </button>
                         </Link>
+                        {isAdmin && c.status === 'PENDING_REVIEW' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={approvingId === c.id}
+                              onClick={() => handleApproval(c.id, 'PUBLISHED')}
+                              className="px-3 h-8 rounded-lg bg-success/10 text-success text-xs font-bold border border-success/20 hover:bg-success/20 disabled:opacity-60"
+                            >
+                              Publish
+                            </button>
+                            <button
+                              type="button"
+                              disabled={approvingId === c.id}
+                              onClick={() => handleApproval(c.id, 'REJECTED')}
+                              className="px-3 h-8 rounded-lg bg-error-container text-error text-xs font-bold border border-error/20 hover:bg-error-container/70 disabled:opacity-60"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -115,6 +115,10 @@ const Concert = sequelize.define('Concert', {
     type: DataTypes.TEXT,
     field: 'seat_map_svg'
   },
+  seatMapConfig: {
+    type: DataTypes.JSONB,
+    field: 'seat_map_config'
+  },
   status: {
     type: DataTypes.STRING(50),
     defaultValue: 'DRAFT'
@@ -189,6 +193,9 @@ const TicketType = sequelize.define('TicketType', {
     type: DataTypes.STRING(50),
     allowNull: false,
     field: 'zone_id'
+  },
+  benefits: {
+    type: DataTypes.TEXT
   }
 }, {
   tableName: 'ticket_types'
@@ -504,6 +511,78 @@ const EventMetric = sequelize.define('EventMetric', {
   timestamps: false
 });
 
+const CheckerAssignment = sequelize.define('CheckerAssignment', {
+  id: {
+    type: DataTypes.UUID,
+    primaryKey: true,
+    defaultValue: DataTypes.UUIDV4
+  },
+  checkerId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    field: 'checker_id'
+  },
+  concertId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    field: 'concert_id'
+  },
+  assignedBy: {
+    type: DataTypes.UUID,
+    field: 'assigned_by'
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    defaultValue: DataTypes.NOW,
+    field: 'created_at'
+  }
+}, {
+  tableName: 'checker_assignments',
+  timestamps: false
+});
+
+const Review = sequelize.define('Review', {
+  id: {
+    type: DataTypes.UUID,
+    primaryKey: true,
+    defaultValue: DataTypes.UUIDV4
+  },
+  concertId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    field: 'concert_id'
+  },
+  organizerId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    field: 'organizer_id'
+  },
+  userId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    field: 'user_id'
+  },
+  rating: {
+    type: DataTypes.INTEGER,
+    allowNull: false
+  },
+  comment: {
+    type: DataTypes.TEXT
+  },
+  status: {
+    type: DataTypes.STRING(50),
+    defaultValue: 'PUBLISHED'
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    defaultValue: DataTypes.NOW,
+    field: 'created_at'
+  }
+}, {
+  tableName: 'reviews',
+  timestamps: false
+});
+
 // Associations
 User.hasMany(Concert, { foreignKey: 'createdBy' });
 Concert.belongsTo(User, { foreignKey: 'createdBy', as: 'creator' });
@@ -552,6 +631,19 @@ Notification.belongsTo(User, { foreignKey: 'userId' });
 Concert.hasMany(EventMetric, { foreignKey: 'concertId', as: 'metrics' });
 EventMetric.belongsTo(Concert, { foreignKey: 'concertId' });
 
+User.hasMany(CheckerAssignment, { foreignKey: 'checkerId', as: 'checkerAssignments' });
+CheckerAssignment.belongsTo(User, { foreignKey: 'checkerId', as: 'checker' });
+Concert.hasMany(CheckerAssignment, { foreignKey: 'concertId', as: 'checkerAssignments' });
+CheckerAssignment.belongsTo(Concert, { foreignKey: 'concertId' });
+User.hasMany(CheckerAssignment, { foreignKey: 'assignedBy', as: 'createdCheckerAssignments' });
+
+Concert.hasMany(Review, { foreignKey: 'concertId', as: 'reviews' });
+Review.belongsTo(Concert, { foreignKey: 'concertId' });
+User.hasMany(Review, { foreignKey: 'userId', as: 'reviews' });
+Review.belongsTo(User, { foreignKey: 'userId', as: 'reviewer' });
+User.hasMany(Review, { foreignKey: 'organizerId', as: 'organizerReviews' });
+Review.belongsTo(User, { foreignKey: 'organizerId', as: 'organizer' });
+
 module.exports = {
   sequelize,
   User,
@@ -563,5 +655,7 @@ module.exports = {
   GuestList,
   CheckInSync,
   Notification,
-  EventMetric
+  EventMetric,
+  CheckerAssignment,
+  Review
 };

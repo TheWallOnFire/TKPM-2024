@@ -1,86 +1,157 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, Bolt, CheckCircle, History, Keyboard, QrCode, Radio, ScanLine, TicketCheck, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Bolt, CheckCircle, Download, History, Keyboard, QrCode, Radio, RefreshCw, ScanLine, TicketCheck, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import Button from '../../components/Button/Button';
 import { getUserDisplayName } from '../../utils/user';
+import checkinService from '../../services/checkinService';
 
-const initialScans = [
-  { id: 'TX-90210-BK', type: 'General Admission', time: '2m ago', status: 'SUCCESS' },
-  { id: 'TX-44582-LO', type: 'Already scanned', time: '5m ago', status: 'DUPLICATE' },
-  { id: 'VIP-11200-XX', type: 'VIP Backstage', time: '8m ago', status: 'SUCCESS' },
-  { id: 'INVALID-001', type: 'Invalid format', time: '15m ago', status: 'ERROR' },
-];
+function getDeviceId() {
+  const key = 'ticketbox_checker_device_id';
+  const existing = localStorage.getItem(key);
+  if (existing) return existing;
+  const id = `checker-web-${crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
+  localStorage.setItem(key, id);
+  return id;
+}
+
+function normalizeScan(scan) {
+  return {
+    id: scan.code || scan.id,
+    type: scan.label || scan.type || 'Ticket',
+    time: scan.checkedAt ? new Date(scan.checkedAt).toLocaleTimeString() : '',
+    status: scan.status || 'SUCCESS',
+  };
+}
 
 export default function CheckinPage() {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const [events, setEvents] = useState([]);
+  const [selectedEventId, setSelectedEventId] = useState('');
+  const [stats, setStats] = useState(null);
   const [ticketCode, setTicketCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(true);
   const [lastScanned, setLastScanned] = useState(null);
-  const [recentScans, setRecentScans] = useState(initialScans);
+  const [recentScans, setRecentScans] = useState([]);
 
   const displayName = getUserDisplayName(user);
 
-  const summary = useMemo(() => ({
-    valid: recentScans.filter(scan => scan.status === 'SUCCESS').length + 1280,
-    invalid: recentScans.filter(scan => scan.status !== 'SUCCESS').length + 10,
-  }), [recentScans]);
+  const selectedEvent = events.find(event => event.id === selectedEventId);
 
-  const handleScan = (event) => {
+  const loadCheckinData = async (eventId = selectedEventId) => {
+    if (!eventId) return;
+    try {
+      const [statsRes, scans] = await Promise.all([
+        checkinService.getStats(eventId),
+        checkinService.getRecentScans(eventId),
+      ]);
+      setStats(statsRes);
+      setRecentScans(scans.map(normalizeScan));
+    } catch (err) {
+      toast.error(err.message || t('checker.invalid'));
+    }
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    checkinService.getEvents()
+      .then(data => {
+        if (!mounted) return;
+        setEvents(data);
+        const firstEvent = data[0]?.id || '';
+        setSelectedEventId(firstEvent);
+        return firstEvent ? loadCheckinData(firstEvent) : null;
+      })
+      .catch(err => toast.error(err.message || t('checker.invalid')))
+      .finally(() => {
+        if (mounted) setPageLoading(false);
+      });
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    if (selectedEventId) loadCheckinData(selectedEventId);
+  }, [selectedEventId]);
+
+  const summary = useMemo(() => {
+    const totalValid = (stats?.tickets?.checkedIn || 0) + (stats?.guests?.checkedIn || 0);
+    const invalidOrDuplicate = recentScans.filter(scan => scan.status !== 'SUCCESS').length;
+    return { valid: totalValid, invalid: invalidOrDuplicate };
+  }, [recentScans, stats]);
+
+  const handleScan = async (event) => {
     event.preventDefault();
-    if (!ticketCode.trim()) return;
+    const code = ticketCode.trim();
+    if (!code || !selectedEventId) return;
 
     setLoading(true);
-    setTimeout(() => {
-      const code = ticketCode.trim().toUpperCase();
-      const duplicate = recentScans.some(scan => scan.id === code);
-      const invalid = code.includes('INVALID') || code.length < 6;
-      const status = invalid ? 'ERROR' : duplicate ? 'DUPLICATE' : 'SUCCESS';
-      const message = status === 'SUCCESS'
-        ? t('checker.success')
-        : status === 'DUPLICATE'
-          ? t('checker.duplicate')
-          : t('checker.invalid');
-
+    try {
+      const result = await checkinService.verify({
+        qrCode: code,
+        deviceId: getDeviceId(),
+      });
+      const scan = {
+        id: result.ticket?.qrCode || code,
+        type: result.ticket?.zone || result.ticket?.zoneId || selectedEvent?.title || 'Ticket',
+        time: t('checker.justNow'),
+        status: 'SUCCESS',
+      };
+      setLastScanned(scan);
+      setRecentScans(prev => [scan, ...prev].slice(0, 10));
+      setTicketCode('');
+      toast.success(result.message || t('checker.success'));
+      await loadCheckinData(selectedEventId);
+    } catch (err) {
+      const status = err.status === 409 ? 'DUPLICATE' : 'ERROR';
       const scan = {
         id: code,
-        type: status === 'SUCCESS' ? 'General Admission' : message,
+        type: err.data?.error || err.message || t('checker.invalid'),
         time: t('checker.justNow'),
         status,
       };
-
       setLastScanned(scan);
-      setRecentScans(prev => [scan, ...prev].slice(0, 6));
-      setTicketCode('');
+      setRecentScans(prev => [scan, ...prev].slice(0, 10));
+      toast.error(status === 'DUPLICATE' ? t('checker.duplicate') : (err.data?.error || err.message || t('checker.invalid')));
+    } finally {
       setLoading(false);
+    }
+  };
 
-      if (status === 'SUCCESS') toast.success(message);
-      else toast.error(message);
-    }, 500);
+  const downloadOfflineBundle = async () => {
+    if (!selectedEventId) return;
+    try {
+      const bundle = await checkinService.getOfflineBundle(selectedEventId);
+      localStorage.setItem(`ticketbox_offline_bundle_${selectedEventId}`, JSON.stringify(bundle));
+      toast.success('Offline bundle saved');
+    } catch (err) {
+      toast.error(err.message || 'Cannot load offline bundle');
+    }
   };
 
   const statusStyles = {
     SUCCESS: {
       icon: CheckCircle,
       badge: 'bg-success/15 text-success',
-      row: 'text-success',
       label: t('checker.statusSuccess'),
     },
     DUPLICATE: {
       icon: XCircle,
       badge: 'bg-error/15 text-error',
-      row: 'text-error',
       label: t('checker.statusDuplicate'),
     },
     ERROR: {
       icon: AlertTriangle,
       badge: 'bg-error/15 text-error',
-      row: 'text-error',
       label: t('checker.statusError'),
     },
   };
+
+  if (pageLoading) {
+    return <div className="min-h-screen bg-background px-4 py-10 text-on-surface">{t('common.loading')}</div>;
+  }
 
   return (
     <div className="min-h-screen bg-background px-4 py-10 text-on-surface sm:px-6 lg:px-[64px]">
@@ -97,16 +168,22 @@ export default function CheckinPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-outline-variant bg-surface p-5 text-center shadow-xl lg:min-w-[260px]">
-            <QrCode className="mx-auto mb-3 text-outline-variant" size={28} />
-            <div className="font-sora text-xl font-extrabold uppercase tracking-wide text-on-surface">
-              {lastScanned ? lastScanned.id : t('checker.waiting')}
-            </div>
-            {lastScanned && (
-              <div className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold uppercase ${statusStyles[lastScanned.status].badge}`}>
-                {statusStyles[lastScanned.status].label}
-              </div>
-            )}
+          <div className="grid gap-3 sm:grid-cols-[280px_auto_auto]">
+            <select
+              value={selectedEventId}
+              onChange={event => setSelectedEventId(event.target.value)}
+              className="h-12 rounded-xl border border-outline-variant bg-surface-container px-4 text-sm font-bold text-on-surface outline-none focus:border-tertiary"
+            >
+              {events.map(event => <option key={event.id} value={event.id}>{event.title}</option>)}
+            </select>
+            <Button variant="outline" onClick={() => loadCheckinData(selectedEventId)}>
+              <RefreshCw size={17} className="mr-2" />
+              Refresh
+            </Button>
+            <Button variant="outline" onClick={downloadOfflineBundle}>
+              <Download size={17} className="mr-2" />
+              Offline
+            </Button>
           </div>
         </section>
 
@@ -125,7 +202,7 @@ export default function CheckinPage() {
                   </div>
                 </div>
                 <p className="mt-6 max-w-md text-center text-sm font-medium text-on-surface-variant">
-                  {t('checker.scanHint')}
+                  {selectedEvent?.title || t('checker.scanHint')}
                 </p>
               </div>
             </div>
@@ -142,7 +219,7 @@ export default function CheckinPage() {
                   placeholder="TBOX-ATSH-001-CAT1-A12-2025"
                   className="h-14 rounded-xl border border-outline-variant bg-surface-container px-4 font-mono text-sm text-on-surface outline-none transition-colors focus:border-tertiary"
                 />
-                <Button type="submit" fullWidth loading={loading} disabled={!ticketCode.trim()} className="h-14 bg-gradient-to-r from-tertiary-container to-tertiary text-on-tertiary">
+                <Button type="submit" fullWidth loading={loading} disabled={!ticketCode.trim() || !selectedEventId} className="h-14 bg-gradient-to-r from-tertiary-container to-tertiary text-on-tertiary">
                   <Bolt size={18} className="mr-2" />
                   {t('checker.validate')}
                 </Button>
@@ -151,6 +228,18 @@ export default function CheckinPage() {
           </div>
 
           <aside className="space-y-6">
+            <div className="rounded-2xl border border-outline-variant bg-surface p-5 text-center shadow-xl">
+              <QrCode className="mx-auto mb-3 text-outline-variant" size={28} />
+              <div className="font-sora text-xl font-extrabold uppercase tracking-wide text-on-surface">
+                {lastScanned ? lastScanned.id : t('checker.waiting')}
+              </div>
+              {lastScanned && (
+                <div className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold uppercase ${statusStyles[lastScanned.status].badge}`}>
+                  {statusStyles[lastScanned.status].label}
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="rounded-2xl border border-outline-variant bg-surface p-5 shadow-xl">
                 <div className="text-xs font-bold uppercase tracking-widest text-outline-variant">{t('checker.totalValid')}</div>
@@ -171,8 +260,10 @@ export default function CheckinPage() {
                 <div className="text-xs font-bold text-outline-variant">{t('checker.lastActivities')}</div>
               </div>
               <div className="divide-y divide-outline-variant/60">
-                {recentScans.map(scan => {
-                  const style = statusStyles[scan.status];
+                {recentScans.length === 0 ? (
+                  <div className="px-5 py-8 text-center text-sm text-on-surface-variant">{t('common.noData')}</div>
+                ) : recentScans.map(scan => {
+                  const style = statusStyles[scan.status] || statusStyles.ERROR;
                   const Icon = style.icon;
                   return (
                     <div key={`${scan.id}-${scan.time}`} className="flex items-center gap-4 px-5 py-4 hover:bg-surface-container/40">
@@ -190,7 +281,7 @@ export default function CheckinPage() {
                   );
                 })}
               </div>
-              <button className="w-full border-t border-outline-variant px-5 py-4 text-sm font-extrabold uppercase tracking-widest text-tertiary hover:bg-tertiary/10">
+              <button onClick={() => loadCheckinData(selectedEventId)} className="w-full border-t border-outline-variant px-5 py-4 text-sm font-extrabold uppercase tracking-widest text-tertiary hover:bg-tertiary/10">
                 {t('checker.viewHistory')}
               </button>
             </div>

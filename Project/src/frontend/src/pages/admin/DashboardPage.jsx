@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bar } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip } from 'chart.js';
-import { Activity, ArrowUpRight, Banknote, CalendarPlus, Eye, Radio, Ticket, TrendingUp } from 'lucide-react';
+import { Activity, Banknote, CalendarPlus, Eye, Radio, Ticket, TrendingUp } from 'lucide-react';
 import adminService from '../../services/adminService';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -14,6 +15,7 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
 export default function DashboardPage() {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,10 +38,12 @@ export default function DashboardPage() {
     return <div className="text-center text-error p-8">{t('common.noData')}</div>;
   }
 
+  const revenueSeries = stats.revenueByMonth?.length ? stats.revenueByMonth : [{ month: '-', revenue: 0, orderCount: 0 }];
+
   const chartData = {
-    labels: stats.revenueByMonth.map(item => item.month),
+    labels: revenueSeries.map(item => item.month),
     datasets: [{
-      data: stats.revenueByMonth.map(item => item.revenue),
+      data: revenueSeries.map(item => item.revenue),
       backgroundColor: 'rgba(0, 219, 233, 0.7)',
       borderRadius: 10,
       barThickness: 28,
@@ -78,7 +82,7 @@ export default function DashboardPage() {
       label: t('admin.kpi.revenue'),
       value: formatCurrency(stats.totalRevenue),
       icon: Banknote,
-      change: '+12.4%',
+      meta: formatCurrency(stats.avgDailyRevenue || 0),
       color: 'text-tertiary',
       bar: 'bg-tertiary',
     },
@@ -86,7 +90,7 @@ export default function DashboardPage() {
       label: t('admin.kpi.tickets'),
       value: stats.totalTicketsSold.toLocaleString(),
       icon: Ticket,
-      change: '+5.4%',
+      meta: `${(stats.periodOrders || 0).toLocaleString()} orders`,
       color: 'text-secondary',
       bar: 'bg-secondary',
     },
@@ -94,7 +98,7 @@ export default function DashboardPage() {
       label: t('admin.kpi.pageViews'),
       value: (stats.pageViews || 0).toLocaleString(),
       icon: TrendingUp,
-      change: `${(stats.conversionRate || 0).toFixed(1)}%`,
+      meta: `${(stats.conversionRate || 0).toFixed(1)}% conversion`,
       color: 'text-primary',
       bar: 'bg-primary',
     },
@@ -114,7 +118,7 @@ export default function DashboardPage() {
           <p className="mt-2 text-on-surface-variant">{t('admin.welcomeSubtitle')}</p>
         </div>
 
-        <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-container to-secondary-container px-5 text-sm font-bold text-white shadow-[0_0_24px_rgba(157,0,255,0.25)]">
+        <button onClick={() => navigate('/admin/concerts/new')} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-container to-secondary-container px-5 text-sm font-bold text-white shadow-[0_0_24px_rgba(157,0,255,0.25)]">
           <CalendarPlus size={18} />
           {t('admin.createEvent')}
         </button>
@@ -127,10 +131,7 @@ export default function DashboardPage() {
             <div className="text-xs font-extrabold uppercase tracking-widest text-outline-variant">{item.label}</div>
             <div className="mt-3 flex items-end gap-3">
               <span className="font-sora text-3xl font-extrabold text-on-surface">{item.value}</span>
-              <span className={`mb-1 inline-flex items-center gap-1 text-xs font-bold ${item.color}`}>
-                <ArrowUpRight size={14} />
-                {item.change}
-              </span>
+              <span className={`mb-1 text-xs font-bold ${item.color}`}>{item.meta}</span>
             </div>
             <div className="mt-5 h-1.5 rounded-full bg-surface-container-high">
               <div className={`h-full w-2/3 rounded-full ${item.bar}`} />
@@ -155,8 +156,8 @@ export default function DashboardPage() {
       <section className="rounded-2xl border border-outline-variant bg-surface shadow-xl">
         <div className="flex items-center justify-between border-b border-outline-variant px-6 py-5">
           <h2 className="font-sora text-xl font-bold text-on-surface">{t('admin.myEvents')}</h2>
-          <button className="inline-flex items-center gap-2 text-sm font-bold text-primary">
-            {t('admin.viewAll')} <ArrowUpRight size={16} />
+          <button onClick={() => navigate('/admin/concerts')} className="inline-flex items-center gap-2 text-sm font-bold text-primary">
+            {t('admin.viewAll')}
           </button>
         </div>
 

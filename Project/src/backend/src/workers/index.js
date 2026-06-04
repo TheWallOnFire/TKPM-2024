@@ -118,17 +118,19 @@ const emailWorker = new Worker('email-queue', async (job) => {
   console.log(`[Email Worker] Processing job ${job.id}: Send email to ${email}`);
 
   try {
-    // Write mock email details to a log file inside src/backend/uploads
-    const logDir = path.join(__dirname, '../../uploads');
-    if (!fs.existsSync(logDir)) {
-      fs.mkdirSync(logDir, { recursive: true });
+    if (!process.env.EMAIL_WEBHOOK_URL) {
+      throw new Error('EMAIL_WEBHOOK_URL is not configured.');
     }
-    const mailLogPath = path.join(logDir, 'sent_emails.log');
-    const logEntry = `[${new Date().toISOString()}] Job ${job.id} | TO: ${email} | SUBJECT: ${subject}\nCONTENT:\n${content}\n----------------------------------------\n`;
-    fs.appendFileSync(mailLogPath, logEntry, 'utf8');
 
-    // Simulate network delay
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    const response = await fetch(process.env.EMAIL_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, subject, content, notificationId })
+    });
+
+    if (!response.ok) {
+      throw new Error(`Email provider returned HTTP ${response.status}`);
+    }
 
     // Update Notification status in DB
     if (notificationId) {
@@ -326,12 +328,11 @@ const aiWorker = new Worker('ai-bio-queue', async (job) => {
           throw new Error('Invalid Gemini API response structure');
         }
       } catch (geminiErr) {
-        console.error('[AI Worker] Gemini API call failed. Falling back to mock bio.', geminiErr.message);
-        artistBio = generateFallbackBio(concert, cleanText);
+        console.error('[AI Worker] Gemini API call failed.', geminiErr.message);
+        throw geminiErr;
       }
     } else {
-      console.log('[AI Worker] GEMINI_API_KEY not set. Generating mock bio.');
-      artistBio = generateFallbackBio(concert, cleanText);
+      throw new Error('GEMINI_API_KEY is not configured.');
     }
 
     // 3.2 Update Concert artist_bio

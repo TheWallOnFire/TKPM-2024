@@ -1,11 +1,13 @@
 const bcrypt = require('bcrypt');
-const { Order, OrderItem, Concert, TicketType, Ticket, User, EventMetric, sequelize } = require('../../models');
+const { Order, OrderItem, Concert, TicketType, Ticket, User, EventMetric, Notification, sequelize } = require('../../models');
 const { Op } = require('sequelize');
+const { redis, deleteCache, deleteCachePattern } = require('../../config/redis');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const paidStatuses = ['PAID', 'COMPLETED'];
 const userRoles = ['ADMIN', 'CHECKER', 'AUDIENCE', 'ORGANIZER'];
 const userStatuses = ['ACTIVE', 'SUSPENDED', 'PENDING'];
+const approvalStatuses = ['APPROVED', 'PUBLISHED', 'REJECTED'];
 
 const adminService = require('../../services/admin.service');
 
@@ -197,6 +199,79 @@ exports.getRevenueTimeline = async (req, res) => {
   } catch (err) {
     console.error('[Admin] Revenue timeline error:', err);
     return res.status(500).json({ error: 'Server error while loading revenue timeline.' });
+  }
+};
+
+exports.listPendingConcerts = async (req, res) => {
+  try {
+    const concerts = await Concert.findAll({
+      where: { status: 'PENDING_REVIEW' },
+      include: [
+        { model: TicketType, as: 'ticketTypes' },
+        { model: User, as: 'creator', attributes: ['id', 'email', 'fullName', 'isVerified', 'status'] }
+      ],
+      order: [['updatedAt', 'ASC'], ['createdAt', 'ASC']]
+    });
+
+    return res.json({ concerts });
+  } catch (err) {
+    console.error('[Admin] Pending concerts error:', err);
+    return res.status(500).json({ error: 'Server error while loading pending concerts.' });
+  }
+};
+
+exports.updateConcertApproval = async (req, res) => {
+  const { id } = req.params;
+  const { status, reason } = req.body;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'Invalid concert id.' });
+  }
+  if (!approvalStatuses.includes(status)) {
+    return res.status(400).json({ error: 'Invalid approval status.' });
+  }
+
+  try {
+    const concert = await Concert.findByPk(id, {
+      include: [{ model: TicketType, as: 'ticketTypes' }]
+    });
+    if (!concert) {
+      return res.status(404).json({ error: 'Concert not found.' });
+    }
+
+    concert.status = status;
+    concert.updatedAt = new Date();
+    await concert.save();
+
+    if (status === 'PUBLISHED') {
+      for (const ticketType of concert.ticketTypes || []) {
+        await redis.set(`concert:${concert.id}:ticket:${ticketType.id}:stock`, ticketType.remainingQuantity);
+      }
+    }
+
+    if (concert.createdBy) {
+      await Notification.create({
+        userId: concert.createdBy,
+        type: 'CONCERT_APPROVAL',
+        channel: 'IN_APP',
+        content: JSON.stringify({
+          concertId: concert.id,
+          title: concert.title,
+          status,
+          reason: reason || null
+        }),
+        status: 'SENT',
+        sentAt: new Date()
+      });
+    }
+
+    await deleteCache(`concerts:detail:${concert.id}`);
+    await deleteCachePattern('concerts:list:*');
+
+    return res.json({ message: 'Concert approval updated.', concert });
+  } catch (err) {
+    console.error('[Admin] Concert approval error:', err);
+    return res.status(500).json({ error: 'Server error while updating concert approval.' });
   }
 };
 
