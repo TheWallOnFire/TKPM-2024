@@ -167,6 +167,29 @@ CREATE TABLE IF NOT EXISTS event_metrics (
   conversion_rate DECIMAL(5,2) DEFAULT 0,
   created_at TIMESTAMP DEFAULT NOW()
 );
+-- -- Create an artists table
+-- CREATE TABLE artists (
+--   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+--   name VARCHAR(255) NOT NULL,
+--   bio TEXT,
+--   social_links JSONB
+-- );
+
+-- -- Join table for multiple artists per concert (Lineups)
+-- CREATE TABLE concert_artists (
+--   concert_id UUID REFERENCES concerts(id),
+--   artist_id UUID REFERENCES artists(id),
+--   is_headliner BOOLEAN DEFAULT FALSE,
+--   PRIMARY KEY (concert_id, artist_id)
+-- );
+
+-- -- Create a venues table
+-- CREATE TABLE venues (
+--   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+--   name VARCHAR(255) NOT NULL,
+--   address TEXT,
+--   capacity INTEGER
+-- );
 
 -- Create indexes for performance
 CREATE INDEX IF NOT EXISTS idx_tickets_qr_code ON tickets(qr_code);
