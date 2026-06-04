@@ -42,7 +42,7 @@ const { authenticateToken, optionalAuthenticateToken } = require('../../middlewa
  *       400:
  *         description: Lỗi validation hoặc hết vé
  */
-router.post('/', optionalAuthenticateToken, orderController.createOrder);
+router.post('/', authenticateToken, orderController.createOrder);
 
 /**
  * @openapi
