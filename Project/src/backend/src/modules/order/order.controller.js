@@ -6,7 +6,7 @@ const { createPaymentLink } = require('../../services/paymentService');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ORDER_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
+const ORDER_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 
 const LUA_SCRIPT_RESERVE_TICKET = `
   local stockKey = KEYS[1]
@@ -28,19 +28,6 @@ const LUA_SCRIPT_RESERVE_TICKET = `
     return -1
   end
 
-  if userLimitKey ~= "GUEST" then
-    local userPurchased = redis.call('GET', userLimitKey)
-    if userPurchased == false then
-      userPurchased = 0
-    else
-      userPurchased = tonumber(userPurchased)
-    end
-
-    if (userPurchased + quantity) > maxPerUser then
-      return -2
-    end
-
-    redis.call('INCRBY', userLimitKey, quantity)
   end
 
   redis.call('DECRBY', stockKey, quantity)
@@ -59,9 +46,9 @@ exports.createOrder = async (req, res) => {
   const { concertId, items, idempotencyKey, guestName, guestEmail, guestPhone, guestFacebook } = req.body;
   const userId = req.user ? req.user.id : null;
 
-  if (!userId && (!guestName || !guestEmail || !guestPhone)) {
-    return res.status(400).json({ error: 'Khách vãng lai cần cung cấp họ tên, email và số điện thoại.' });
-  }
+if (!userId) {
+  return res.status(400).json({ error: 'Bắt buộc phải đăng nhập để tạo đơn hàng.' });
+}
 
   if (!concertId || !items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Thiếu thông tin: concertId và items (mảng [{ticketTypeId, quantity}]).' });
@@ -106,7 +93,38 @@ exports.createOrder = async (req, res) => {
     let totalAmount = 0;
     const orderItems = [];
 
-    for (const item of items) {
+      // Pre‑validation: ensure total requested quantity per ticket type does not exceed maxPerUser
+      const requestedMap = {};
+      for (const { ticketTypeId, quantity } of items) {
+        if (!requestedMap[ticketTypeId]) requestedMap[ticketTypeId] = 0;
+        requestedMap[ticketTypeId] += quantity;
+      }
+
+      for (const [ticketTypeId, totalQty] of Object.entries(requestedMap)) {
+        const ticketType = await TicketType.findOne({
+          where: { id: ticketTypeId, concertId },
+          transaction
+        });
+        if (!ticketType) {
+          throw { status: 404, message: `Loại vé ${ticketTypeId} không tồn tại cho concert này.` };
+        }
+        const maxPerUser = ticketType.maxPerUser;
+        if (maxPerUser && maxPerUser > 0) {
+          const userLimitKey = userId
+            ? `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`
+            : `guest:${guestEmail}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
+          const existing = await redis.get(userLimitKey);
+          const existingCount = existing ? parseInt(existing, 10) : 0;
+          if (existingCount + totalQty > maxPerUser) {
+            throw {
+              status: 400,
+              message: `Bạn đã vượt giới hạn tối đa ${maxPerUser} vé/tài khoản cho loại "${ticketType.name}".`
+            };
+          }
+        }
+      }
+
+      for (const item of items) {
       const { ticketTypeId, quantity } = item;
       if (!ticketTypeId || !quantity || quantity < 1) {
         throw { status: 400, message: 'Mỗi item cần có ticketTypeId và quantity >= 1.' };
@@ -153,7 +171,7 @@ exports.createOrder = async (req, res) => {
         stockKey,
         userLimitKey,
         quantity,
-        ticketType.maxPerUser,
+        ticketType.maxPerUser || 0,
         ticketType.remainingQuantity
       );
 
