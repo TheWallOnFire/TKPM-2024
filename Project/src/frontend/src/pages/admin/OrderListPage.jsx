@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import adminService from '../../services/adminService';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { ShoppingBag, Search, Eye } from 'lucide-react';
@@ -12,18 +13,25 @@ export default function OrderListPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [filterStatus, setFilterStatus] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusParam = searchParams.get('status') || '';
+  const [filterStatus, setFilterStatus] = useState(statusParam);
 
   useEffect(() => {
     loadOrders();
   }, [page, filterStatus]);
 
+  useEffect(() => {
+    setFilterStatus(statusParam);
+    setPage(1);
+  }, [statusParam]);
+
   const loadOrders = async () => {
     setLoading(true);
     try {
       const res = await adminService.getOrders(page, 20, filterStatus);
-      setOrders(res.orders);
-      setTotalPages(res.pagination.totalPages || 1);
+      setOrders(res.orders || []);
+      setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
       toast.error('Không thể tải danh sách đơn hàng');
     } finally {
@@ -33,9 +41,12 @@ export default function OrderListPage() {
 
   const getStatusBadge = (status) => {
     switch(status) {
+      case 'PAID': return <span className="bg-success/10 text-success border border-success/20 px-2 py-1 rounded text-xs font-bold">PAID</span>;
       case 'COMPLETED': return <span className="bg-success/10 text-success border border-success/20 px-2 py-1 rounded text-xs font-bold">{t('admin.status.completed')}</span>;
       case 'PENDING': return <span className="bg-warning/10 text-warning border border-warning/20 px-2 py-1 rounded text-xs font-bold">{t('admin.status.pending')}</span>;
       case 'FAILED': return <span className="bg-error-container text-on-error-container text-error border border-error/20 px-2 py-1 rounded text-xs font-bold">{t('admin.status.failed')}</span>;
+      case 'EXPIRED': return <span className="bg-surface-container text-on-surface-variant border border-outline-variant px-2 py-1 rounded text-xs font-bold">EXPIRED</span>;
+      case 'CANCELLED': return <span className="bg-error-container text-on-error-container text-error border border-error/20 px-2 py-1 rounded text-xs font-bold">{t('admin.status.cancelled')}</span>;
       default: return <span className="bg-surface-container text-on-surface px-2 py-1 rounded text-xs font-bold">{status}</span>;
     }
   };
@@ -52,14 +63,21 @@ export default function OrderListPage() {
         <div className="flex gap-3">
           <select
             value={filterStatus}
-            onChange={e => { setFilterStatus(e.target.value); setPage(1); }}
+            onChange={e => {
+              const value = e.target.value;
+              setFilterStatus(value);
+              setPage(1);
+              setSearchParams(value ? { status: value } : {});
+            }}
             className="bg-surface-container text-on-surface border border-outline-variant rounded-xl px-4 py-2 focus:outline-none focus:border-secondary transition-colors cursor-pointer text-sm font-semibold"
           >
             <option value="">Tất cả trạng thái</option>
+            <option value="PAID">Đã thanh toán (PAID)</option>
             <option value="COMPLETED">Đã thanh toán (COMPLETED)</option>
             <option value="PENDING">Chờ xử lý (PENDING)</option>
             <option value="FAILED">Thất bại (FAILED)</option>
             <option value="CANCELLED">Đã hủy (CANCELLED)</option>
+            <option value="EXPIRED">Hết hạn (EXPIRED)</option>
           </select>
         </div>
       </div>
@@ -91,8 +109,8 @@ export default function OrderListPage() {
                       </div>
                     </td>
                     <td className="py-4 px-6">
-                      <div className="text-sm font-bold text-on-surface">{o.User?.fullName}</div>
-                      <div className="text-xs text-on-surface-variant">{o.User?.email}</div>
+                      <div className="text-sm font-bold text-on-surface">{o.User?.fullName || o.guestName || 'Guest customer'}</div>
+                      <div className="text-xs text-on-surface-variant">{o.User?.email || o.guestEmail || o.guestPhone || '-'}</div>
                     </td>
                     <td className="py-4 px-6 text-sm text-on-surface-variant max-w-[200px] truncate" title={o.Concert?.title}>
                       {o.Concert?.title}

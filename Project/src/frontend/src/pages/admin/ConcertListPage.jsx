@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import concertService from '../../services/concertService';
 import Button from '../../components/Button/Button';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
@@ -10,12 +10,18 @@ import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function ConcertListPage() {
   const { t } = useLanguage();
+  const [searchParams] = useSearchParams();
   const [concerts, setConcerts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const search = searchParams.get('search') || '';
 
   useEffect(() => {
-    concertService.getAll().then(d => setConcerts(d.concerts)).catch(console.error).finally(() => setLoading(false));
-  }, []);
+    setLoading(true);
+    concertService.getAll(search ? { search } : {})
+      .then(d => setConcerts(d.concerts || []))
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [search]);
 
   const statusLabel = { DRAFT:t('admin.status.draft'), PUBLISHED:t('admin.status.published'), ON_SALE:t('admin.status.onSale'), SOLD_OUT:t('admin.status.soldOut'), COMPLETED:t('admin.status.completed'), CANCELLED:t('admin.status.cancelled') };
   const statusCls = { 
@@ -54,8 +60,9 @@ export default function ConcertListPage() {
             </thead>
             <tbody className="divide-y divide-[#2C2C31]/50">
               {concerts.map(c => {
-                const sold = c.ticketTypes.reduce((s, t) => s + (t.totalQuantity - t.remainingQuantity), 0);
-                const total = c.ticketTypes.reduce((s, t) => s + t.totalQuantity, 0);
+                const ticketTypes = c.ticketTypes || [];
+                const sold = ticketTypes.reduce((s, t) => s + (Number(t.totalQuantity || 0) - Number(t.remainingQuantity || 0)), 0);
+                const total = ticketTypes.reduce((s, t) => s + Number(t.totalQuantity || 0), 0);
                 const percentSold = total > 0 ? (sold / total) * 100 : 0;
                 
                 return (
@@ -63,9 +70,9 @@ export default function ConcertListPage() {
                     <td className="py-4 px-6">
                       <div className="font-sora font-bold text-on-surface text-base mb-1">{c.title}</div>
                       <div className="flex flex-col gap-1 text-xs font-medium text-on-surface-variant">
-                        <span className="flex items-center gap-1"><Calendar size={12} /> {formatDate(c.date)}</span>
+                        <span className="flex items-center gap-1"><Calendar size={12} /> {formatDate(c.eventDate || c.date)}</span>
                         <span className="flex items-center gap-1"><MapPin size={12} /> {c.venue}</span>
-                        <span className="flex items-center gap-1 text-primary"><Users size={12} /> {c.organizer}</span>
+                        <span className="flex items-center gap-1 text-primary"><Users size={12} /> {c.creator?.fullName || c.organizer || 'TicketBox'}</span>
                       </div>
                     </td>
                     <td className="py-4 px-6">

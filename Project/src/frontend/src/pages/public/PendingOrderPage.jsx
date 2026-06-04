@@ -63,11 +63,9 @@ export default function PendingOrderPage() {
     try {
       const result = await orderService.payOrder(id);
       if (result.payment && result.payment.paymentUrl) {
-        window.location.href = result.payment.paymentUrl; // Redirect to VNPAY
+        window.location.href = result.payment.paymentUrl;
       } else {
-        // Fallback for mocked payment
-        await orderService.confirmPayment(id);
-        navigate('/payment-result', { state: { status: 'success', orderId: id } });
+        toast.error(result.payment?.message || t('pending.error.paymentFailed'));
       }
     } catch (err) {
       toast.error(t(err.message) || t('pending.error.paymentFailed'));

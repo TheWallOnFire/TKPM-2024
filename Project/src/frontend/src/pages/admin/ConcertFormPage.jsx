@@ -10,6 +10,41 @@ import { useLanguage } from '../../contexts/LanguageContext';
 
 const emptyTicket = { type:'GA', name:'', price:'', totalQuantity:'', maxPerUser:4 };
 
+function toDateTimeLocal(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const offsetDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return offsetDate.toISOString().slice(0, 16);
+}
+
+function normalizeConcertForm(concert) {
+  return {
+    title: concert.title || '',
+    subtitle: '',
+    description: concert.description || '',
+    date: toDateTimeLocal(concert.eventDate),
+    saleStartDate: toDateTimeLocal(concert.saleStartDate),
+    venue: concert.venue || '',
+    venueAddress: concert.address || '',
+    city: concert.city || 'Ha Noi',
+    totalCapacity: concert.ticketTypes?.reduce((sum, ticketType) => sum + Number(ticketType.totalQuantity || 0), 0) || '',
+    organizer: concert.creator?.fullName || '',
+    artists: [{ name: concert.artistName || '', bio: concert.artistBio || '' }],
+    ticketTypes: concert.ticketTypes?.length
+      ? concert.ticketTypes.map(ticketType => ({
+        id: ticketType.id,
+        type: ticketType.zoneId || 'GA',
+        name: ticketType.name || '',
+        price: ticketType.price || '',
+        totalQuantity: ticketType.totalQuantity || '',
+        maxPerUser: ticketType.maxPerUser || 4,
+        zoneId: ticketType.zoneId || 'GA'
+      }))
+      : [{ ...emptyTicket }],
+  };
+}
+
 export default function ConcertFormPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -26,7 +61,7 @@ export default function ConcertFormPage() {
     if (id) {
       setLoading(true);
       concertService.getById(id).then(data => {
-        if (data) setForm(data);
+        if (data) setForm(normalizeConcertForm(data));
       }).catch(err => toast.error(t('admin.concert.errorLoad')))
       .finally(() => setLoading(false));
     }
@@ -41,7 +76,10 @@ export default function ConcertFormPage() {
   const removeArtist = (i) => setForm(p => ({ ...p, artists: p.artists.filter((_, j) => j !== i) }));
 
   const setTicket = (i, k) => (e) => {
-    const t = [...form.ticketTypes]; t[i] = { ...t[i], [k]: e.target.value }; setForm(p => ({ ...p, ticketTypes: t }));
+    const tickets = [...form.ticketTypes];
+    const value = e.target.value;
+    tickets[i] = { ...tickets[i], [k]: value, ...(k === 'type' ? { zoneId: value } : {}) };
+    setForm(p => ({ ...p, ticketTypes: tickets }));
   };
   const addTicket = () => setForm(p => ({ ...p, ticketTypes: [...p.ticketTypes, { ...emptyTicket }] }));
   const removeTicket = (i) => setForm(p => ({ ...p, ticketTypes: p.ticketTypes.filter((_, j) => j !== i) }));
@@ -59,10 +97,24 @@ export default function ConcertFormPage() {
 
     setLoading(true);
     try {
-      const data = { ...form, totalCapacity: Number(form.totalCapacity),
-        ticketTypes: form.ticketTypes.map(t => ({
-          ...t, price: Number(t.price), totalQuantity: Number(t.totalQuantity),
-          maxPerUser: Number(t.maxPerUser), color: TICKET_TYPES[t.type]?.color || '#8b5cf6',
+      const primaryArtist = form.artists[0] || {};
+      const data = {
+        title: form.title,
+        description: form.description,
+        artistName: primaryArtist.name || null,
+        artistBio: primaryArtist.bio || null,
+        venue: form.venue,
+        address: form.venueAddress || form.city || null,
+        eventDate: form.date,
+        saleStartDate: form.saleStartDate,
+        status: 'PUBLISHED',
+        ticketTypes: form.ticketTypes.map(ticket => ({
+          id: ticket.id,
+          name: ticket.name,
+          price: Number(ticket.price),
+          totalQuantity: Number(ticket.totalQuantity),
+          maxPerUser: Number(ticket.maxPerUser),
+          zoneId: ticket.zoneId || ticket.type || 'GA',
         })),
       };
       
@@ -153,23 +205,23 @@ export default function ConcertFormPage() {
             </Button>
           </div>
           <div className="p-6 space-y-4">
-            {form.ticketTypes.map((t, i) => (
-              <div key={i} className="flex flex-wrap md:flex-nowrap items-end gap-4 p-4 bg-surface-container rounded-xl border border-outline-variant">
+            {form.ticketTypes.map((ticket, i) => (
+              <div key={ticket.id || i} className="flex flex-wrap md:flex-nowrap items-end gap-4 p-4 bg-surface-container rounded-xl border border-outline-variant">
                 <div className="w-full md:w-32">
-                  <Input label={t('admin.concert.ticketZone')} select value={t.type} onChange={setTicket(i, 'type')}
+                  <Input label={t('admin.concert.ticketZone')} select value={ticket.type} onChange={setTicket(i, 'type')}
                     options={Object.keys(TICKET_TYPES).map(k => ({ value:k, label:TICKET_TYPES[k].label }))} />
                 </div>
                 <div className="flex-1 min-w-[150px]">
-                  <Input label={t('admin.concert.ticketName')} value={t.name} onChange={setTicket(i, 'name')} placeholder="SVIP - Sân khấu" />
+                  <Input label={t('admin.concert.ticketName')} value={ticket.name} onChange={setTicket(i, 'name')} placeholder="SVIP - Sân khấu" />
                 </div>
                 <div className="w-[120px]">
-                  <Input label={t('admin.concert.ticketPrice')} type="number" value={t.price} onChange={setTicket(i, 'price')} placeholder="5500000" />
+                  <Input label={t('admin.concert.ticketPrice')} type="number" value={ticket.price} onChange={setTicket(i, 'price')} placeholder="5500000" />
                 </div>
                 <div className="w-[100px]">
-                  <Input label={t('admin.concert.ticketQty')} type="number" value={t.totalQuantity} onChange={setTicket(i, 'totalQuantity')} placeholder="200" />
+                  <Input label={t('admin.concert.ticketQty')} type="number" value={ticket.totalQuantity} onChange={setTicket(i, 'totalQuantity')} placeholder="200" />
                 </div>
                 <div className="w-[100px]">
-                  <Input label={t('admin.concert.ticketMax')} type="number" value={t.maxPerUser} onChange={setTicket(i, 'maxPerUser')} placeholder="2" />
+                  <Input label={t('admin.concert.ticketMax')} type="number" value={ticket.maxPerUser} onChange={setTicket(i, 'maxPerUser')} placeholder="2" />
                 </div>
                 {form.ticketTypes.length > 1 && (
                   <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container text-on-error-container text-error hover:bg-error-container/40 transition-colors border border-error" onClick={() => removeTicket(i)} title={t('admin.concert.removeTicket')}>

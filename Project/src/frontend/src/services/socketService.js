@@ -1,19 +1,14 @@
 import { io } from 'socket.io-client';
-import { SOCKET_URL, USE_MOCK } from '../utils/constants';
+import { SOCKET_URL } from '../utils/constants';
 
 class SocketService {
   constructor() {
     this.socket = null;
     this.listeners = new Map();
-    this.mockIntervals = [];
   }
 
   connect() {
-    if (USE_MOCK) {
-      console.log('[Socket Mock] Connected');
-      this.startMockUpdates();
-      return;
-    }
+    if (this.socket?.connected) return;
 
     this.socket = io(SOCKET_URL, {
       transports: ['websocket'],
@@ -31,33 +26,13 @@ class SocketService {
       console.log('[Socket] Disconnected:', reason);
     });
 
-    this.socket.on('ticket:update', (data) => {
-      this.emit('ticket:update', data);
+    this.socket.on('ticketUpdate', (data) => {
+      this.emit('ticketUpdate', data);
     });
 
-    this.socket.on('concert:update', (data) => {
-      this.emit('concert:update', data);
+    this.socket.on('checkinUpdate', (data) => {
+      this.emit('checkinUpdate', data);
     });
-  }
-
-  startMockUpdates() {
-    // Simulate real-time ticket decrements every 3-8 seconds
-    const interval = setInterval(() => {
-      const concertIds = ['concert-001', 'concert-002', 'concert-004'];
-      const randomConcertId = concertIds[Math.floor(Math.random() * concertIds.length)];
-      const ticketTypes = ['SVIP', 'VIP', 'CAT1', 'CAT2', 'GA'];
-      const randomType = ticketTypes[Math.floor(Math.random() * ticketTypes.length)];
-      const decrement = Math.floor(Math.random() * 3) + 1;
-
-      this.emit('ticket:update', {
-        concertId: randomConcertId,
-        ticketType: randomType,
-        decrement,
-        timestamp: Date.now(),
-      });
-    }, Math.random() * 5000 + 3000);
-
-    this.mockIntervals.push(interval);
   }
 
   on(event, callback) {
@@ -66,9 +41,7 @@ class SocketService {
     }
     this.listeners.get(event).push(callback);
 
-    if (this.socket && !USE_MOCK) {
-      this.socket.on(event, callback);
-    }
+    // Socket events are normalized by the handlers registered in connect().
   }
 
   off(event, callback) {
@@ -78,9 +51,6 @@ class SocketService {
       if (index > -1) callbacks.splice(index, 1);
     }
 
-    if (this.socket && !USE_MOCK) {
-      this.socket.off(event, callback);
-    }
   }
 
   emit(event, data) {
@@ -91,13 +61,13 @@ class SocketService {
   }
 
   joinConcert(concertId) {
-    if (this.socket && !USE_MOCK) {
+    if (this.socket) {
       this.socket.emit('join:concert', concertId);
     }
   }
 
   leaveConcert(concertId) {
-    if (this.socket && !USE_MOCK) {
+    if (this.socket) {
       this.socket.emit('leave:concert', concertId);
     }
   }
@@ -107,13 +77,10 @@ class SocketService {
       this.socket.disconnect();
       this.socket = null;
     }
-    this.mockIntervals.forEach(id => clearInterval(id));
-    this.mockIntervals = [];
     this.listeners.clear();
   }
 
   isConnected() {
-    if (USE_MOCK) return true;
     return this.socket?.connected || false;
   }
 }

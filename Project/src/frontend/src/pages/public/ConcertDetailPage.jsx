@@ -66,7 +66,7 @@ export default function ConcertDetailPage() {
       const update = ticketUpdates[key];
       if (update) {
         changed = true;
-        return { ...tt, remainingQuantity: Math.max(0, tt.remainingQuantity - update.decrement) };
+        return { ...tt, remainingQuantity: Math.max(0, Number(update.remainingQuantity || 0)) };
       }
       return tt;
     });

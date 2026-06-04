@@ -137,7 +137,7 @@ console.log('✅ [DEBUG] Route mounted: /api/checkin');
 app.use('/api/organizer', require('./modules/organizer/organizer.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/organizer');
 
-// Payments (mock-gateway, webhook, trigger-link)
+// Payments (provider webhook, trigger-link)
 app.use('/api/payments', require('./modules/payment/payment.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/payments');
 

@@ -63,7 +63,11 @@ CREATE TABLE IF NOT EXISTS ticket_types (
 -- 4. Orders
 CREATE TABLE IF NOT EXISTS orders (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id UUID NOT NULL REFERENCES users(id),
+  user_id UUID REFERENCES users(id),
+  guest_name VARCHAR(255),
+  guest_email VARCHAR(255),
+  guest_phone VARCHAR(50),
+  guest_facebook VARCHAR(255),
   concert_id UUID NOT NULL REFERENCES concerts(id),
   total_amount DECIMAL(12,2) NOT NULL,
   status VARCHAR(50) DEFAULT 'PENDING',
@@ -74,6 +78,12 @@ CREATE TABLE IF NOT EXISTS orders (
   paid_at TIMESTAMP,
   "updatedAt" TIMESTAMP DEFAULT NOW()
 );
+
+ALTER TABLE orders ALTER COLUMN user_id DROP NOT NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_name VARCHAR(255);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_email VARCHAR(255);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_phone VARCHAR(50);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_facebook VARCHAR(255);
 
 -- 5. Order Items
 CREATE TABLE IF NOT EXISTS order_items (

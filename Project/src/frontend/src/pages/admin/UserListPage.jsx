@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Edit3, Filter, Search, Shield, ShieldCheck, TicketCheck, UserPlus, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit3, Filter, Search, Shield, ShieldCheck, TicketCheck, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import adminService from '../../services/adminService';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -93,10 +93,6 @@ export default function UserListPage() {
           <h1 className="font-sora text-4xl font-extrabold text-on-surface">{t('admin.users.title')}</h1>
           <p className="mt-2 text-sm text-on-surface-variant">{t('admin.users.subtitle')}</p>
         </div>
-        <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-container to-secondary-container px-5 text-sm font-bold text-white shadow-[0_0_24px_rgba(157,0,255,0.25)]">
-          <UserPlus size={18} />
-          {t('admin.users.addUser')}
-        </button>
       </section>
 
       <section className="grid grid-cols-1 gap-5 md:grid-cols-3">

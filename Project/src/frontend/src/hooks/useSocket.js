@@ -16,33 +16,33 @@ export function useSocket(concertId) {
     const handleUpdate = (data) => {
       setTicketUpdates(prev => ({
         ...prev,
-        [`${data.concertId}-${data.ticketType}`]: {
-          decrement: data.decrement,
+        [`${data.concertId}-${data.ticketTypeId}`]: {
+          remainingQuantity: data.remainingQuantity,
           timestamp: data.timestamp,
         },
       }));
     };
 
-    socketService.on('ticket:update', handleUpdate);
+    socketService.on('ticketUpdate', handleUpdate);
 
     if (concertId) {
       socketService.joinConcert(concertId);
     }
 
     return () => {
-      socketService.off('ticket:update', handleUpdate);
+      socketService.off('ticketUpdate', handleUpdate);
       if (concertId) {
         socketService.leaveConcert(concertId);
       }
     };
   }, [concertId]);
 
-  const getDecrement = useCallback((cId, ticketType) => {
-    const key = `${cId}-${ticketType}`;
-    return ticketUpdates[key]?.decrement || 0;
+  const getRemainingQuantity = useCallback((cId, ticketTypeId) => {
+    const key = `${cId}-${ticketTypeId}`;
+    return ticketUpdates[key]?.remainingQuantity;
   }, [ticketUpdates]);
 
-  return { ticketUpdates, isConnected, getDecrement };
+  return { ticketUpdates, isConnected, getRemainingQuantity };
 }
 
 export default useSocket;
