@@ -1,46 +1,128 @@
-const { Order, OrderItem, Concert, TicketType, Ticket, User, CheckInSync, sequelize } = require('../../models');
+const bcrypt = require('bcrypt');
+const { Order, OrderItem, Concert, TicketType, Ticket, User, EventMetric, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const paidStatuses = ['PAID', 'COMPLETED'];
+const userRoles = ['ADMIN', 'CHECKER', 'AUDIENCE', 'ORGANIZER'];
+const userStatuses = ['ACTIVE', 'SUSPENDED', 'PENDING'];
 
 const adminService = require('../../services/admin.service');
 
+function getScopedConcertWhere(req) {
+  if (req.user?.role === 'ORGANIZER') {
+    return { createdBy: req.user.id };
+  }
+  return {};
+}
+
+function getScopedOrderWhere(concertIds = null) {
+  const where = { status: { [Op.in]: paidStatuses } };
+  if (Array.isArray(concertIds)) {
+    where.concertId = { [Op.in]: concertIds.length ? concertIds : [null] };
+  }
+  return where;
+}
+
+function toNumber(value) {
+  return Number(value || 0);
+}
+
+async function buildEventSummaries(concerts) {
+  return Promise.all(concerts.map(async concert => {
+    const ticketTypes = concert.ticketTypes || [];
+    const totalCapacity = ticketTypes.reduce((sum, type) => sum + toNumber(type.totalQuantity), 0);
+    const remaining = ticketTypes.reduce((sum, type) => sum + toNumber(type.remainingQuantity), 0);
+    const soldFromInventory = Math.max(0, totalCapacity - remaining);
+
+    const revenue = await Order.sum('totalAmount', {
+      where: { concertId: concert.id, status: { [Op.in]: paidStatuses } }
+    }) || 0;
+
+    const latestTraffic = await EventMetric.findOne({
+      where: { concertId: concert.id },
+      attributes: [
+        [sequelize.fn('SUM', sequelize.col('page_views')), 'pageViews'],
+        [sequelize.fn('SUM', sequelize.col('unique_visitors')), 'uniqueVisitors'],
+        [sequelize.fn('AVG', sequelize.col('conversion_rate')), 'conversionRate']
+      ],
+      raw: true
+    });
+
+    return {
+      id: concert.id,
+      title: concert.title,
+      venue: concert.venue,
+      eventDate: concert.eventDate,
+      status: concert.status,
+      totalCapacity,
+      sold: soldFromInventory,
+      remaining,
+      revenue: toNumber(revenue),
+      fillPercent: totalCapacity > 0 ? Math.round((soldFromInventory / totalCapacity) * 100) : 0,
+      pageViews: toNumber(latestTraffic?.pageViews),
+      uniqueVisitors: toNumber(latestTraffic?.uniqueVisitors),
+      conversionRate: toNumber(latestTraffic?.conversionRate),
+      ticketTypes
+    };
+  }));
+}
+
 /**
  * GET /api/admin/dashboard
- * ADMIN — Thống kê tổng quan hệ thống
+ * ADMIN gets global metrics, ORGANIZER gets only own event metrics.
  */
 exports.getDashboard = async (req, res) => {
   try {
-    // Total revenue from PAID orders
-    const totalRevenue = await Order.sum('totalAmount', {
-      where: { status: 'PAID' }
-    }) || 0;
+    const concertWhere = getScopedConcertWhere(req);
+    const scopedConcerts = await Concert.findAll({
+      where: concertWhere,
+      include: [{ model: TicketType, as: 'ticketTypes' }],
+      order: [['eventDate', 'ASC']]
+    });
+    const concertIds = scopedConcerts.map(concert => concert.id);
+    const scopedIds = req.user?.role === 'ORGANIZER' ? concertIds : null;
+    const orderWhere = getScopedOrderWhere(scopedIds);
 
-    // Total tickets sold
+    const totalRevenue = await Order.sum('totalAmount', { where: orderWhere }) || 0;
+
     const totalTicketsSold = await Ticket.count({
-      where: { status: { [Op.ne]: 'CANCELLED' } }
+      where: { status: { [Op.ne]: 'CANCELLED' } },
+      include: [{
+        model: Order,
+        where: orderWhere,
+        attributes: []
+      }]
     });
 
-    // Total concerts
-    const totalConcerts = await Concert.count();
-    const publishedConcerts = await Concert.count({ where: { status: 'PUBLISHED' } });
+    const totalConcerts = await Concert.count({ where: concertWhere });
+    const publishedConcerts = await Concert.count({ where: { ...concertWhere, status: 'PUBLISHED' } });
+    const totalUsers = req.user?.role === 'ADMIN' ? await User.count() : 0;
+    const audienceCount = req.user?.role === 'ADMIN' ? await User.count({ where: { role: 'AUDIENCE' } }) : 0;
 
-    // Total users
-    const totalUsers = await User.count();
-    const audienceCount = await User.count({ where: { role: 'AUDIENCE' } });
+    const metricWhere = scopedIds ? { concertId: { [Op.in]: scopedIds.length ? scopedIds : [null] } } : {};
+    const traffic = await EventMetric.findOne({
+      where: metricWhere,
+      attributes: [
+        [sequelize.fn('SUM', sequelize.col('page_views')), 'pageViews'],
+        [sequelize.fn('SUM', sequelize.col('unique_visitors')), 'uniqueVisitors'],
+        [sequelize.fn('AVG', sequelize.col('conversion_rate')), 'conversionRate']
+      ],
+      raw: true
+    });
 
-    // Total orders by status
     const ordersByStatus = await Order.findAll({
       attributes: [
         'status',
         [sequelize.fn('COUNT', sequelize.col('id')), 'count']
       ],
+      where: scopedIds ? { concertId: { [Op.in]: scopedIds.length ? scopedIds : [null] } } : {},
       group: ['status'],
       raw: true
     });
 
-    // Recent orders (last 10)
     const recentOrders = await Order.findAll({
+      where: scopedIds ? { concertId: { [Op.in]: scopedIds.length ? scopedIds : [null] } } : {},
       include: [
         { model: User, attributes: ['fullName', 'email'] },
         { model: Concert, attributes: ['title'] }
@@ -49,82 +131,128 @@ exports.getDashboard = async (req, res) => {
       limit: 10
     });
 
+    const events = await buildEventSummaries(scopedConcerts.slice(0, 8));
+
     return res.json({
       overview: {
-        totalRevenue: parseFloat(totalRevenue),
+        totalRevenue: toNumber(totalRevenue),
         totalTicketsSold,
         totalConcerts,
         publishedConcerts,
         totalUsers,
-        audienceCount
+        audienceCount,
+        pageViews: toNumber(traffic?.pageViews),
+        uniqueVisitors: toNumber(traffic?.uniqueVisitors),
+        conversionRate: toNumber(traffic?.conversionRate)
       },
       ordersByStatus,
-      recentOrders
+      recentOrders,
+      events
     });
   } catch (err) {
     console.error('[Admin] Dashboard error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi lấy thống kê.' });
+    return res.status(500).json({ error: 'Server error while loading dashboard metrics.' });
   }
 };
 
 /**
  * GET /api/admin/concerts/:id/revenue
- * ADMIN — Chi tiết doanh thu theo concert
  */
 exports.getConcertRevenue = async (req, res) => {
   const { id } = req.params;
 
   if (!uuidRegex.test(id)) {
-    return res.status(400).json({ error: 'ID concert không hợp lệ.' });
+    return res.status(400).json({ error: 'Invalid concert id.' });
   }
 
   try {
+    if (req.user?.role === 'ORGANIZER') {
+      const concert = await Concert.findOne({ where: { id, createdBy: req.user.id } });
+      if (!concert) {
+        return res.status(404).json({ error: 'Concert not found for this organizer.' });
+      }
+    }
+
     const stats = await adminService.getConcertRevenueStats(id);
     return res.json(stats);
   } catch (err) {
     console.error('[Admin] Concert revenue error:', err);
-    if (err.message === 'Concert không tồn tại.') {
+    if (err.message === 'Concert khong ton tai.' || err.message.includes('tá»“n táº¡i')) {
       return res.status(404).json({ error: err.message });
     }
-    return res.status(500).json({ error: 'Lỗi server khi lấy doanh thu concert.' });
+    return res.status(500).json({ error: 'Server error while loading concert revenue.' });
   }
 };
 
 /**
  * GET /api/admin/revenue-timeline
- * ADMIN — Doanh thu theo ngày (30 ngày gần nhất)
  */
 exports.getRevenueTimeline = async (req, res) => {
-  const days = parseInt(req.query.days) || 30;
+  const days = parseInt(req.query.days, 10) || 30;
 
   try {
-    const stats = await adminService.getRevenueTimelineStats(days);
+    const scope = req.user?.role === 'ORGANIZER' ? { createdBy: req.user.id } : {};
+    const stats = await adminService.getRevenueTimelineStats(days, scope);
     return res.json(stats);
   } catch (err) {
     console.error('[Admin] Revenue timeline error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi lấy thống kê doanh thu.' });
+    return res.status(500).json({ error: 'Server error while loading revenue timeline.' });
+  }
+};
+
+/**
+ * GET /api/admin/users/summary
+ */
+exports.getUserSummary = async (req, res) => {
+  try {
+    const grouped = await User.findAll({
+      attributes: [
+        'role',
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+      ],
+      group: ['role'],
+      raw: true
+    });
+
+    const byRole = grouped.reduce((acc, item) => {
+      acc[item.role] = toNumber(item.count);
+      return acc;
+    }, {});
+
+    const totalUsers = await User.count();
+    const suspendedUsers = await User.count({ where: { status: 'SUSPENDED' } });
+    const verifiedCheckers = await User.count({ where: { role: 'CHECKER', isVerified: true } });
+
+    return res.json({
+      totalUsers,
+      activeOrganizers: byRole.ORGANIZER || 0,
+      verifiedCheckers,
+      suspendedUsers,
+      byRole
+    });
+  } catch (err) {
+    console.error('[Admin] User summary error:', err);
+    return res.status(500).json({ error: 'Server error while loading user summary.' });
   }
 };
 
 /**
  * GET /api/admin/users
- * ADMIN — Danh sách users
  */
 exports.listUsers = async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 20;
+  const page = parseInt(req.query.page, 10) || 1;
+  const limit = parseInt(req.query.limit, 10) || 20;
   const offset = (page - 1) * limit;
-  const role = req.query.role;
+  const { role, status } = req.query;
 
   try {
     const whereClause = {};
-    if (role) {
-      whereClause.role = role;
-    }
+    if (role) whereClause.role = role;
+    if (status) whereClause.status = status;
 
     const { count, rows } = await User.findAndCountAll({
       where: whereClause,
-      attributes: ['id', 'email', 'fullName', 'phone', 'role', 'createdAt'],
+      attributes: ['id', 'email', 'fullName', 'phone', 'role', 'status', 'lastActivityAt', 'isVerified', 'createdAt'],
       order: [['createdAt', 'DESC']],
       limit,
       offset
@@ -141,49 +269,137 @@ exports.listUsers = async (req, res) => {
     });
   } catch (err) {
     console.error('[Admin] List users error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi lấy danh sách users.' });
+    return res.status(500).json({ error: 'Server error while loading users.' });
+  }
+};
+
+/**
+ * POST /api/admin/users
+ */
+exports.createUser = async (req, res) => {
+  const { email, password, fullName, phone, role = 'AUDIENCE', status = 'ACTIVE', isVerified = false } = req.body;
+
+  if (!email || !password || !fullName) {
+    return res.status(400).json({ error: 'email, password and fullName are required.' });
+  }
+
+  if (!userRoles.includes(role) || !userStatuses.includes(status)) {
+    return res.status(400).json({ error: 'Invalid role or status.' });
+  }
+
+  try {
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      email,
+      passwordHash,
+      fullName,
+      phone,
+      role,
+      status,
+      isVerified,
+      lastActivityAt: new Date()
+    });
+
+    return res.status(201).json({
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        phone: user.phone,
+        role: user.role,
+        status: user.status,
+        isVerified: user.isVerified
+      }
+    });
+  } catch (err) {
+    console.error('[Admin] Create user error:', err);
+    if (err.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({ error: 'Email already exists.' });
+    }
+    return res.status(500).json({ error: 'Server error while creating user.' });
   }
 };
 
 /**
  * PUT /api/admin/users/:id/role
- * ADMIN — Thay đổi quyền của user
  */
 exports.updateUserRole = async (req, res) => {
   const { id } = req.params;
   const { role } = req.body;
 
   if (!uuidRegex.test(id)) {
-    return res.status(400).json({ error: 'ID user không hợp lệ.' });
+    return res.status(400).json({ error: 'Invalid user id.' });
   }
 
-  if (!['ADMIN', 'CHECKER', 'AUDIENCE', 'ORGANIZER'].includes(role)) {
-    return res.status(400).json({ error: 'Role không hợp lệ.' });
+  if (!userRoles.includes(role)) {
+    return res.status(400).json({ error: 'Invalid role.' });
   }
 
   try {
     const user = await User.findByPk(id);
     if (!user) {
-      return res.status(404).json({ error: 'User không tồn tại.' });
+      return res.status(404).json({ error: 'User not found.' });
     }
 
     user.role = role;
+    user.lastActivityAt = new Date();
     await user.save();
 
-    return res.json({ message: 'Cập nhật phân quyền thành công.', user: { id: user.id, email: user.email, role: user.role } });
+    return res.json({ message: 'Role updated successfully.', user: { id: user.id, email: user.email, role: user.role } });
   } catch (err) {
     console.error('[Admin] Update user role error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi cập nhật quyền.' });
+    return res.status(500).json({ error: 'Server error while updating role.' });
+  }
+};
+
+/**
+ * PATCH /api/admin/users/:id/status
+ */
+exports.updateUserStatus = async (req, res) => {
+  const { id } = req.params;
+  const { status, isVerified } = req.body;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'Invalid user id.' });
+  }
+
+  if (status && !userStatuses.includes(status)) {
+    return res.status(400).json({ error: 'Invalid status.' });
+  }
+
+  try {
+    const user = await User.findByPk(id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+
+    if (status) user.status = status;
+    if (typeof isVerified === 'boolean') user.isVerified = isVerified;
+    user.lastActivityAt = new Date();
+    await user.save();
+
+    return res.json({
+      message: 'User status updated successfully.',
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        isVerified: user.isVerified
+      }
+    });
+  } catch (err) {
+    console.error('[Admin] Update user status error:', err);
+    return res.status(500).json({ error: 'Server error while updating user status.' });
   }
 };
 
 /**
  * GET /api/admin/orders
- * ADMIN — Xem toàn bộ đơn hàng trong hệ thống
  */
 exports.listOrders = async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 20;
+  const page = parseInt(req.query.page, 10) || 1;
+  const limit = parseInt(req.query.limit, 10) || 20;
   const offset = (page - 1) * limit;
   const { status, concertId } = req.query;
 
@@ -191,6 +407,12 @@ exports.listOrders = async (req, res) => {
     const whereClause = {};
     if (status) whereClause.status = status;
     if (concertId) whereClause.concertId = concertId;
+
+    if (req.user?.role === 'ORGANIZER') {
+      const concerts = await Concert.findAll({ where: { createdBy: req.user.id }, attributes: ['id'], raw: true });
+      const concertIds = concerts.map(concert => concert.id);
+      whereClause.concertId = { [Op.in]: concertIds.length ? concertIds : [null] };
+    }
 
     const { count, rows } = await Order.findAndCountAll({
       where: whereClause,
@@ -214,46 +436,48 @@ exports.listOrders = async (req, res) => {
     });
   } catch (err) {
     console.error('[Admin] List orders error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi lấy danh sách đơn hàng.' });
+    return res.status(500).json({ error: 'Server error while loading orders.' });
   }
 };
 
 /**
  * GET /api/admin/orders/:id
- * ADMIN — Xem chi tiết một đơn hàng
  */
 exports.getOrderDetails = async (req, res) => {
   const { id } = req.params;
 
   if (!uuidRegex.test(id)) {
-    return res.status(400).json({ error: 'ID đơn hàng không hợp lệ.' });
+    return res.status(400).json({ error: 'Invalid order id.' });
   }
 
   try {
     const order = await Order.findByPk(id, {
       include: [
         { model: User, attributes: ['id', 'email', 'fullName', 'phone'] },
-        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate'] },
+        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate', 'createdBy'] },
         {
           model: OrderItem,
           as: 'items',
-          include: [{ model: TicketType, as: 'ticketType', attributes: ['name', 'zoneId'] }]
+          include: [{ model: TicketType, attributes: ['name', 'zoneId'] }]
         },
         {
           model: Ticket,
-          as: 'tickets',
-          attributes: ['id', 'code', 'status', 'seatCode']
+          attributes: ['id', 'qrCode', 'status']
         }
       ]
     });
 
     if (!order) {
-      return res.status(404).json({ error: 'Đơn hàng không tồn tại.' });
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    if (req.user?.role === 'ORGANIZER' && order.Concert?.createdBy !== req.user.id) {
+      return res.status(404).json({ error: 'Order not found for this organizer.' });
     }
 
     return res.json({ order });
   } catch (err) {
     console.error('[Admin] Get order details error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi lấy chi tiết đơn hàng.' });
+    return res.status(500).json({ error: 'Server error while loading order details.' });
   }
 };

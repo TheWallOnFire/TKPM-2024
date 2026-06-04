@@ -111,7 +111,7 @@ export default function ArtistsPage() {
                   {artist.name}
                 </h3>
                 <p className="text-sm text-on-surface-variant font-medium mb-6 line-clamp-3">
-                  {artist.bio || 'Chưa có thông tin giới thiệu.'}
+                  {artist.bio || t('artist.noBio')}
                 </p>
                 
                 <div className="mt-auto pt-4 border-t border-outline-variant text-left">
@@ -125,7 +125,7 @@ export default function ArtistsPage() {
                       </Link>
                     ))}
                     {artist.concerts.length > 2 && (
-                      <span className="text-xs text-outline-variant italic">+{artist.concerts.length - 2} sự kiện khác</span>
+                      <span className="text-xs text-outline-variant italic">+{artist.concerts.length - 2} {t('artist.moreEvents')}</span>
                     )}
                   </div>
                 </div>

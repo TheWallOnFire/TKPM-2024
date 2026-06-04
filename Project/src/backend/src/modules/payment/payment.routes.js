@@ -7,7 +7,6 @@ const paymentController = require('./payment.controller');
  * tags: [System - Payment]
  */
 
-router.get('/mock-gateway', paymentController.renderMockGateway);
 router.post('/webhook', paymentController.handleWebhook);
 router.post('/trigger-link', paymentController.triggerPaymentLink);
 

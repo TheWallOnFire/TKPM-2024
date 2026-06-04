@@ -11,6 +11,31 @@ import { formatDate, formatTime, getCountdown } from '../../utils/formatDate';
 import { useCart } from '../../contexts/CartContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { ShoppingCart, Calendar, MapPin, Clock, Users, Minus, Plus, Ticket, AlertCircle, Wifi } from 'lucide-react';
+import ConcertVisual from '../../components/ConcertVisual/ConcertVisual';
+
+const TICKET_COLORS = {
+  SVIP: '#ec4899',
+  VVIP: '#ec4899',
+  VIP: '#f59e0b',
+  CAT1: '#06b6d4',
+  CAT2: '#10b981',
+  GA: '#8b5cf6',
+};
+
+function normalizeZone(value = '') {
+  const normalized = String(value).toUpperCase().replace(/^ZONE_/, '').replace(/[^A-Z0-9]/g, '');
+  if (normalized.includes('SVIP') || normalized.includes('VVIP')) return 'SVIP';
+  if (normalized.includes('VIP')) return 'VIP';
+  if (normalized.includes('CAT1')) return 'CAT1';
+  if (normalized.includes('CAT2')) return 'CAT2';
+  if (normalized.includes('GA')) return 'GA';
+  return normalized;
+}
+
+function getTicketColor(ticketType) {
+  const zone = normalizeZone(ticketType?.zoneId || ticketType?.type || ticketType?.name);
+  return ticketType?.color || TICKET_COLORS[zone] || '#9d00ff';
+}
 
 export default function ConcertDetailPage() {
   const { id } = useParams();
@@ -65,7 +90,7 @@ export default function ConcertDetailPage() {
       const update = ticketUpdates[key];
       if (update) {
         changed = true;
-        return { ...tt, remainingQuantity: Math.max(0, tt.remainingQuantity - update.decrement) };
+        return { ...tt, remainingQuantity: Math.max(0, Number(update.remainingQuantity || 0)) };
       }
       return tt;
     });
@@ -91,7 +116,7 @@ export default function ConcertDetailPage() {
       concertId: concert.id, concertTitle: concert.title, concertDate: concert.eventDate || concert.date,
       venue: concert.venue, ticketTypeId: selectedTicket.id, ticketType: selectedTicket.type,
       ticketTypeName: selectedTicket.name, unitPrice: selectedTicket.price,
-      quantity, totalAmount: selectedTicket.price * quantity, color: selectedTicket.color,
+      quantity, totalAmount: selectedTicket.price * quantity, color: getTicketColor(selectedTicket),
     }});
   };
 
@@ -100,11 +125,12 @@ export default function ConcertDetailPage() {
       {/* Hero Banner */}
       <div className="relative pt-[72px]">
         <div className="absolute inset-0 h-[500px] overflow-hidden -z-10">
-          {concert.coverImage || concert.bannerUrl ? (
-             <img src={concert.coverImage || concert.bannerUrl} alt={concert.title} className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm" />
-          ) : (
-             <div className="absolute inset-0 bg-surface flex items-center justify-center opacity-30 text-9xl">🎵</div>
-          )}
+          <ConcertVisual
+            src={concert.coverImage || concert.bannerUrl}
+            title={concert.title}
+            className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm"
+            overlay={false}
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/80 to-transparent" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-primary-container text-on-primary-container border-primary rounded-full blur-[100px]" />
         </div>
@@ -217,7 +243,7 @@ export default function ConcertDetailPage() {
                             ${isSelected ? 'border-primary shadow-[0_0_20px_rgba(157,0,255,0.15)] bg-surface-container-highest' : 'border-outline-variant hover:border-outline-variant'} 
                             ${isSoldOut ? 'opacity-50 grayscale cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
                           onClick={() => !isSoldOut && handleSelectZone(tt.id)}>
-                          <div className="w-full sm:w-3 h-2 sm:h-auto shrink-0" style={{ background: tt.color }} />
+                          <div className="w-full sm:w-3 h-2 sm:h-auto shrink-0" style={{ background: getTicketColor(tt) }} />
                           <div className="p-5 flex-1 flex flex-col justify-center">
                             <div className="font-sora text-lg font-bold text-on-surface mb-1">{tt.name}</div>
                             <div className="flex gap-4 text-xs font-medium uppercase tracking-wider">
@@ -263,7 +289,7 @@ export default function ConcertDetailPage() {
               {isSaleOpen && selectedTicket ? (
                 <>
                   <div className="bg-surface-container p-4 rounded-xl border border-outline-variant mb-6 flex gap-3 items-center">
-                    <div className="w-3 h-10 rounded-full" style={{ background: selectedTicket.color }} />
+                    <div className="w-3 h-10 rounded-full" style={{ background: getTicketColor(selectedTicket) }} />
                     <div>
                       <div className="font-sora font-bold text-on-surface">{selectedTicket.name}</div>
                       <div className="text-sm font-medium text-primary-fixed-dim">{formatCurrency(selectedTicket.price)} / vé</div>
@@ -286,11 +312,11 @@ export default function ConcertDetailPage() {
                     <strong className="font-sora text-2xl text-secondary">{formatCurrency(selectedTicket.price * quantity)}</strong>
                   </div>
 
-                  <div className="flex flex-col 2xl:flex-row gap-4">
-                    <Button fullWidth size="lg" variant="outline" onClick={() => addToCart(selectedTicket, quantity, concert.id)} className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                    <Button fullWidth size="lg" variant="outline" onClick={() => addToCart({ ...selectedTicket, color: getTicketColor(selectedTicket) }, quantity, concert.id)} className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
                       <ShoppingCart size={20} className="mr-2" /> {t('concert.addCart')}
                     </Button>
-                    <Button fullWidth size="lg" onClick={handleBuy} id="buy-ticket-btn" className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
+                    <Button fullWidth size="lg" onClick={handleBuy} id="buy-ticket-btn" className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
                       <Ticket size={20} className="mr-2" /> {t('concert.buyTicket')}
                     </Button>
                   </div>

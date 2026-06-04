@@ -3,6 +3,10 @@ const router = express.Router();
 const checkinController = require('./checkin.controller');
 const { authenticateToken, authorize } = require('../../middleware/auth.middleware');
 
+router.get('/events', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.listCheckinEvents);
+router.get('/recent', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.getRecentScans);
+router.get('/offline-bundle/:concertId', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.getOfflineBundle);
+
 /**
  * @openapi
  * /api/checkin/verify:

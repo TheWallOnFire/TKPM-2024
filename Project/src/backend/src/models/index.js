@@ -47,6 +47,19 @@ const User = sequelize.define('User', {
   bio: {
     type: DataTypes.TEXT
   },
+  status: {
+    type: DataTypes.STRING(50),
+    defaultValue: 'ACTIVE'
+  },
+  lastActivityAt: {
+    type: DataTypes.DATE,
+    field: 'last_activity_at'
+  },
+  isVerified: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false,
+    field: 'is_verified'
+  },
   createdAt: {
     type: DataTypes.DATE,
     defaultValue: DataTypes.NOW,
@@ -449,6 +462,48 @@ const Notification = sequelize.define('Notification', {
   tableName: 'notifications'
 });
 
+// 10. EventMetric Model
+const EventMetric = sequelize.define('EventMetric', {
+  id: {
+    type: DataTypes.UUID,
+    primaryKey: true,
+    defaultValue: DataTypes.UUIDV4
+  },
+  concertId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    field: 'concert_id'
+  },
+  metricDate: {
+    type: DataTypes.DATEONLY,
+    allowNull: false,
+    field: 'metric_date'
+  },
+  pageViews: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
+    field: 'page_views'
+  },
+  uniqueVisitors: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
+    field: 'unique_visitors'
+  },
+  conversionRate: {
+    type: DataTypes.DECIMAL(5, 2),
+    defaultValue: 0,
+    field: 'conversion_rate'
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    defaultValue: DataTypes.NOW,
+    field: 'created_at'
+  }
+}, {
+  tableName: 'event_metrics',
+  timestamps: false
+});
+
 // Associations
 User.hasMany(Concert, { foreignKey: 'createdBy' });
 Concert.belongsTo(User, { foreignKey: 'createdBy', as: 'creator' });
@@ -494,6 +549,9 @@ CheckInSync.belongsTo(User, { foreignKey: 'checkerId', as: 'checker' });
 User.hasMany(Notification, { foreignKey: 'userId' });
 Notification.belongsTo(User, { foreignKey: 'userId' });
 
+Concert.hasMany(EventMetric, { foreignKey: 'concertId', as: 'metrics' });
+EventMetric.belongsTo(Concert, { foreignKey: 'concertId' });
+
 module.exports = {
   sequelize,
   User,
@@ -504,5 +562,6 @@ module.exports = {
   Ticket,
   GuestList,
   CheckInSync,
-  Notification
+  Notification,
+  EventMetric
 };

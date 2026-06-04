@@ -124,9 +124,9 @@ Dữ liệu mẫu khởi tạo sẵn trong `data/seed.sql` bao gồm các concer
 ---
 
 ## 🛠️ Công Cụ Kiểm Tra Chất Lượng Code (ESLint)
-ESLint được cấu hình riêng biệt cho từng thành phần trong `src/` để kiểm soát chất lượng code và phong cách lập trình thống nhất.
+ESLint hiện được cấu hình cho backend và PWA. Frontend hiện có các script `dev`, `build`, `preview`; chưa có script `lint` trong `src/frontend/package.json`.
 
-Để chạy kiểm tra lỗi cú pháp và chất lượng code:
+Các lệnh kiểm tra/build hiện có:
 - **Backend**:
   ```bash
   cd backend
@@ -142,7 +142,7 @@ ESLint được cấu hình riêng biệt cho từng thành phần trong `src/` 
 - **Frontend**:
   ```bash
   cd frontend
-  npm run lint
+  npm run build
   ```
 - **PWA Soát vé**:
   ```bash

@@ -1,7 +1,8 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const { User } = require('../../models');
+const { User, Notification } = require('../../models');
 const { redis } = require('../../config/redis');
+const { emailQueue } = require('../../config/queue');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_ticketbox_2024';
 const JWT_EXPIRES_IN = '7d';
@@ -320,15 +321,31 @@ exports.forgotPassword = async (req, res) => {
     // Generate a reset token valid for 15 minutes
     const resetToken = jwt.sign({ id: user.id, type: 'password_reset' }, JWT_SECRET, { expiresIn: '15m' });
 
-    // Store in redis or db (for simplicity, we just use the stateless JWT approach here, but in a real app we'd email it)
-    console.log(`[Auth] Cấp token khôi phục mật khẩu cho ${email}: ${resetToken}`);
+    if (!process.env.EMAIL_WEBHOOK_URL && !process.env.SMTP_HOST) {
+      return res.status(503).json({ error: 'Password reset email provider is not configured.' });
+    }
 
-    // In a real application, send this token via email.
-    // For now, we mock the email sending process.
-    return res.json({ 
-      message: 'Nếu email tồn tại trong hệ thống, hướng dẫn khôi phục mật khẩu sẽ được gửi đến hộp thư của bạn.',
-      _mockToken: resetToken // Expose for testing purposes
+    const resetBaseUrl = process.env.RESET_PASSWORD_URL || `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password`;
+    const resetUrl = `${resetBaseUrl}?token=${encodeURIComponent(resetToken)}`;
+    const notification = await Notification.create({
+      userId: user.id,
+      type: 'PASSWORD_RESET',
+      channel: 'EMAIL',
+      content: `Password reset requested. Open this link to set a new password: ${resetUrl}`,
+      status: 'PENDING'
     });
+
+    await emailQueue.add('send-password-reset-email', {
+      email: user.email,
+      subject: 'TicketBox password reset',
+      content: notification.content,
+      notificationId: notification.id
+    });
+
+    return res.json({
+      message: 'If the email exists in the system, password reset instructions will be sent.'
+    });
+
   } catch (err) {
     console.error('[Auth] Forgot Password error:', err);
     return res.status(500).json({ error: 'Lỗi server khi xử lý yêu cầu khôi phục mật khẩu.' });
