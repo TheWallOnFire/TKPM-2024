@@ -221,6 +221,7 @@ export default function ConcertDetailPage() {
                     ticketTypes={concert.ticketTypes}
                     selectedType={selectedType}
                     onSelectZone={handleSelectZone}
+                    seatMapConfig={concert.seatMapConfig}
                   />
                 </div>
               )}
@@ -252,6 +253,11 @@ export default function ConcertDetailPage() {
                                 {isSoldOut ? t('concert.detail.soldOut') : t('concert.detail.available', { count: tt.remainingQuantity.toLocaleString() })}
                               </span>
                             </div>
+                            {tt.benefits && (
+                              <div className="mt-2 text-xs text-on-surface-variant leading-relaxed">
+                                {tt.benefits}
+                              </div>
+                            )}
                           </div>
                           <div className="p-5 sm:border-l border-outline-variant flex flex-row sm:flex-col items-center justify-between sm:justify-center bg-surface-container min-w-[160px]">
                             <div className="font-sora text-xl font-bold text-primary-fixed-dim">{formatCurrency(tt.price)}</div>

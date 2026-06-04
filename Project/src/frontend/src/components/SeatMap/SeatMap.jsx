@@ -28,9 +28,31 @@ function formatCurrency(value) {
   }).format(Number(value || 0));
 }
 
-export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone }) {
+function buildConfiguredZones(config) {
+  const zones = Array.isArray(config?.zones) && config.zones.length ? config.zones : ZONES;
+  return zones.map((zone, index) => {
+    const fallback = ZONES[index] || ZONES[ZONES.length - 1];
+    const width = Math.max(180, 520 - index * 70);
+    const y = 140 + index * 62;
+    const left = 400 - width / 2;
+    const right = 400 + width / 2;
+    const inset = zone.side === 'left-right' ? 32 : 18;
+    return {
+      ...fallback,
+      ...zone,
+      id: normalizeZone(zone.id || zone.label || fallback.id),
+      label: zone.label || zone.id || fallback.label,
+      color: zone.color || fallback.color,
+      d: zone.d || `M ${left + inset} ${y} L ${right - inset} ${y} L ${right} ${y + 52} L ${left} ${y + 52} Z`,
+      textY: zone.textY || y + 32
+    };
+  });
+}
+
+export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, seatMapConfig = null }) {
   const [hoveredZone, setHoveredZone] = useState(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
+  const zones = buildConfiguredZones(seatMapConfig);
 
   const getZoneInfo = (zoneId) => {
     return ticketTypes.find(tt => normalizeZone(tt.zoneId || tt.type || tt.name) === zoneId);
@@ -57,7 +79,7 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone }
               <stop offset="0%" stopColor="#1a1a1e" />
               <stop offset="100%" stopColor="#0a0a0f" />
             </radialGradient>
-            {ZONES.map(z => (
+            {zones.map(z => (
               <linearGradient key={`grad-${z.id}`} id={`grad-${z.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor={z.color} stopOpacity="0.6" />
                 <stop offset="100%" stopColor={z.color} stopOpacity="0.3" />
@@ -74,12 +96,12 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone }
           <path d={STAGE_PATH} fill="url(#grad-SVIP)" stroke="#ec4899" strokeWidth="2" filter="url(#glow)" />
           <text x="400" y="78" textAnchor="middle" fill="white" fontSize="14" fontWeight="800" fontFamily="Inter, sans-serif" letterSpacing="3">SAN KHAU</text>
 
-          {ZONES.map(zone => {
+          {zones.map(zone => {
             const info = getZoneInfo(zone.id);
             const isUnavailable = !info || Number(info.remainingQuantity || 0) === 0;
             const isSelected = selectedType === info?.id;
             const isHovered = hoveredZone === zone.id;
-            const y = zone.id === 'SVIP' ? 160 : zone.id === 'VIP' ? 218 : zone.id === 'CAT1' ? 288 : zone.id === 'CAT2' ? 368 : 443;
+            const y = zone.textY || (zone.id === 'SVIP' ? 160 : zone.id === 'VIP' ? 218 : zone.id === 'CAT1' ? 288 : zone.id === 'CAT2' ? 368 : 443);
 
             return (
               <g
@@ -129,7 +151,7 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone }
           >
             {(() => {
               const info = getZoneInfo(hoveredZone);
-              const zone = ZONES.find(z => z.id === hoveredZone);
+              const zone = zones.find(z => z.id === hoveredZone);
               return (
                 <>
                   <div className="font-sora font-bold text-sm mb-2 pb-2 border-b border-outline-variant pl-2 border-l-4" style={{ borderLeftColor: zone.color }}>
@@ -145,6 +167,11 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone }
                         <span>Con lai:</span>
                         <strong className="text-on-surface">{Number(info.remainingQuantity || 0).toLocaleString()}/{Number(info.totalQuantity || 0).toLocaleString()}</strong>
                       </div>
+                      {info.benefits && (
+                        <div className="pt-1 text-on-surface">
+                          {info.benefits}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="text-xs text-on-surface-variant">Khong co hang ve cho khu vuc nay.</div>
@@ -157,7 +184,7 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone }
       </div>
 
       <div className="flex flex-wrap justify-center gap-3">
-        {ZONES.map(zone => {
+        {zones.map(zone => {
           const info = getZoneInfo(zone.id);
           const isUnavailable = !info || Number(info.remainingQuantity || 0) === 0;
           const isSelected = selectedType === info?.id;

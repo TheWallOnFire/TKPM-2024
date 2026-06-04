@@ -71,6 +71,21 @@ const adminService = {
     return api.get(`/admin/concerts/${concertId}/revenue`);
   },
 
+  async getManagedConcerts() {
+    return api.get('/organizer/events');
+  },
+
+  async getPendingConcerts() {
+    return api.get('/admin/concerts/pending');
+  },
+
+  async updateConcertApproval(concertId, status, reason = '') {
+    return api.request(`/admin/concerts/${concertId}/approval`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, reason }),
+    });
+  },
+
   async getUsers(page = 1, limit = 20, role = '') {
     const params = new URLSearchParams({ page, limit });
     if (role) params.append('role', role);

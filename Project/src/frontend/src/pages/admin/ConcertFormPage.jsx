@@ -7,8 +7,19 @@ import { TICKET_TYPES } from '../../utils/constants';
 import { Plus, Trash2, Save, ArrowLeft, Info, Users, Ticket as TicketIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useAuth } from '../../contexts/AuthContext';
 
-const emptyTicket = { type:'GA', name:'', price:'', totalQuantity:'', maxPerUser:4 };
+const defaultSeatMapConfig = JSON.stringify({
+  zones: [
+    { id: 'SVIP', label: 'SVIP', side: 'center', level: 'floor', color: '#ec4899' },
+    { id: 'VIP', label: 'VIP', side: 'center', level: 'floor', color: '#f59e0b' },
+    { id: 'CAT1', label: 'CAT 1', side: 'left-right', level: 'lower', color: '#06b6d4' },
+    { id: 'CAT2', label: 'CAT 2', side: 'left-right', level: 'upper', color: '#10b981' },
+    { id: 'GA', label: 'GA', side: 'rear', level: 'upper', color: '#8b5cf6' }
+  ]
+}, null, 2);
+
+const emptyTicket = { type:'GA', name:'', price:'', totalQuantity:'', maxPerUser:4, benefits:'' };
 
 function toDateTimeLocal(value) {
   if (!value) return '';
@@ -28,6 +39,7 @@ function normalizeConcertForm(concert) {
     venue: concert.venue || '',
     venueAddress: concert.address || '',
     city: concert.city || 'Ha Noi',
+    seatMapConfig: concert.seatMapConfig ? JSON.stringify(concert.seatMapConfig, null, 2) : defaultSeatMapConfig,
     totalCapacity: concert.ticketTypes?.reduce((sum, ticketType) => sum + Number(ticketType.totalQuantity || 0), 0) || '',
     organizer: concert.creator?.fullName || '',
     artists: [{ name: concert.artistName || '', bio: concert.artistBio || '' }],
@@ -39,7 +51,8 @@ function normalizeConcertForm(concert) {
         price: ticketType.price || '',
         totalQuantity: ticketType.totalQuantity || '',
         maxPerUser: ticketType.maxPerUser || 4,
-        zoneId: ticketType.zoneId || 'GA'
+        zoneId: ticketType.zoneId || 'GA',
+        benefits: ticketType.benefits || ''
       }))
       : [{ ...emptyTicket }],
   };
@@ -47,6 +60,7 @@ function normalizeConcertForm(concert) {
 
 export default function ConcertFormPage() {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { id } = useParams();
   const [loading, setLoading] = useState(false);
@@ -94,6 +108,14 @@ export default function ConcertFormPage() {
     if (form.ticketTypes.length === 0) {
       return toast.error(t('admin.concert.errorMinTicket'));
     }
+    let seatMapConfig = null;
+    if ((form.seatMapConfig || '').trim()) {
+      try {
+        seatMapConfig = JSON.parse(form.seatMapConfig);
+      } catch (err) {
+        return toast.error('Seat map config must be valid JSON');
+      }
+    }
 
     setLoading(true);
     try {
@@ -107,7 +129,8 @@ export default function ConcertFormPage() {
         address: form.venueAddress || form.city || null,
         eventDate: form.date,
         saleStartDate: form.saleStartDate,
-        status: 'PUBLISHED',
+        seatMapConfig,
+        status: user?.role === 'ADMIN' ? 'PUBLISHED' : 'PENDING_REVIEW',
         ticketTypes: form.ticketTypes.map(ticket => ({
           id: ticket.id,
           name: ticket.name,
@@ -115,6 +138,7 @@ export default function ConcertFormPage() {
           totalQuantity: Number(ticket.totalQuantity),
           maxPerUser: Number(ticket.maxPerUser),
           zoneId: ticket.zoneId || ticket.type || 'GA',
+          benefits: ticket.benefits || null,
         })),
       };
       
@@ -164,6 +188,16 @@ export default function ConcertFormPage() {
               <Input label={t('admin.concert.form.organizer')} id="concert-organizer" value={form.organizer} onChange={set('organizer')} placeholder="Công ty XYZ" />
             </div>
             <Input label={t('admin.concert.form.desc')} textarea id="concert-desc" value={form.description} onChange={set('description')} placeholder={t('admin.concert.form.descPlaceholder')} />
+            <div className="mt-6">
+              <Input
+                label={t('admin.concert.form.seatMapConfig')}
+                textarea
+                id="concert-seat-map-config"
+                value={form.seatMapConfig || defaultSeatMapConfig}
+                onChange={set('seatMapConfig')}
+                placeholder={defaultSeatMapConfig}
+              />
+            </div>
           </div>
         </div>
 
@@ -222,6 +256,9 @@ export default function ConcertFormPage() {
                 </div>
                 <div className="w-[100px]">
                   <Input label={t('admin.concert.ticketMax')} type="number" value={ticket.maxPerUser} onChange={setTicket(i, 'maxPerUser')} placeholder="2" />
+                </div>
+                <div className="flex-[1.5] min-w-[180px]">
+                  <Input label={t('admin.concert.ticketBenefits')} value={ticket.benefits || ''} onChange={setTicket(i, 'benefits')} placeholder="VIP lounge, priority gate, fruit" />
                 </div>
                 {form.ticketTypes.length > 1 && (
                   <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container text-on-error-container text-error hover:bg-error-container/40 transition-colors border border-error" onClick={() => removeTicket(i)} title={t('admin.concert.removeTicket')}>

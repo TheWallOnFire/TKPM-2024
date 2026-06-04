@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS concerts (
   doors_open TIMESTAMP,
   cover_image VARCHAR(255),
   seat_map_svg TEXT,
+  seat_map_config JSONB,
   status VARCHAR(50) DEFAULT 'DRAFT',
   sale_start_date TIMESTAMP NOT NULL,
   created_by UUID REFERENCES users(id),
@@ -56,6 +57,7 @@ CREATE TABLE IF NOT EXISTS ticket_types (
   sale_start TIMESTAMP,
   sale_end TIMESTAMP,
   zone_id VARCHAR(50) NOT NULL,
+  benefits TEXT,
   "createdAt" TIMESTAMP DEFAULT NOW(),
   "updatedAt" TIMESTAMP DEFAULT NOW()
 );
@@ -167,6 +169,30 @@ CREATE TABLE IF NOT EXISTS event_metrics (
   conversion_rate DECIMAL(5,2) DEFAULT 0,
   created_at TIMESTAMP DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS checker_assignments (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  checker_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  concert_id UUID NOT NULL REFERENCES concerts(id) ON DELETE CASCADE,
+  assigned_by UUID REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(checker_id, concert_id)
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  concert_id UUID NOT NULL REFERENCES concerts(id) ON DELETE CASCADE,
+  organizer_id UUID NOT NULL REFERENCES users(id),
+  user_id UUID NOT NULL REFERENCES users(id),
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT,
+  status VARCHAR(50) DEFAULT 'PUBLISHED',
+  created_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(concert_id, user_id)
+);
+
+ALTER TABLE concerts ADD COLUMN IF NOT EXISTS seat_map_config JSONB;
+ALTER TABLE ticket_types ADD COLUMN IF NOT EXISTS benefits TEXT;
 -- -- Create an artists table
 -- CREATE TABLE artists (
 --   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -201,13 +227,15 @@ CREATE INDEX IF NOT EXISTS idx_ticket_types_concert_id ON ticket_types(concert_i
 CREATE INDEX IF NOT EXISTS idx_guest_list_concert_id ON guest_list(concert_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
 CREATE INDEX IF NOT EXISTS idx_event_metrics_concert_date ON event_metrics(concert_id, metric_date);
+CREATE INDEX IF NOT EXISTS idx_checker_assignments_checker ON checker_assignments(checker_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_organizer ON reviews(organizer_id);
 
 -- =============================================
 -- SEED DATA
 -- =============================================
 
 -- Clear existing data
-TRUNCATE TABLE event_metrics, check_in_sync, notifications, guest_list, tickets, order_items, orders, ticket_types, concerts, users RESTART IDENTITY CASCADE;
+TRUNCATE TABLE reviews, checker_assignments, event_metrics, check_in_sync, notifications, guest_list, tickets, order_items, orders, ticket_types, concerts, users RESTART IDENTITY CASCADE;
 
 -- 1. Users (Admin, Checker, Organizers, Audiences)
 -- Password for all is '123456Aa' (bcrypt hash generated via bcrypt.hash('123456Aa', 10))
@@ -456,6 +484,28 @@ VALUES
   ('d0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000010', 'Normal', 800000.00, 1500, 1500, 6, 'ZONE_NORMAL')
 ON CONFLICT (id) DO NOTHING;
 
+UPDATE concerts
+SET seat_map_config = '{
+  "zones": [
+    {"id":"SVIP","label":"SVIP","side":"center","level":"floor","color":"#ec4899"},
+    {"id":"VIP","label":"VIP","side":"center","level":"floor","color":"#f59e0b"},
+    {"id":"CAT1","label":"CAT 1","side":"left-right","level":"lower","color":"#06b6d4"},
+    {"id":"CAT2","label":"CAT 2","side":"left-right","level":"upper","color":"#10b981"},
+    {"id":"GA","label":"GA","side":"rear","level":"upper","color":"#8b5cf6"}
+  ]
+}'::jsonb
+WHERE seat_map_config IS NULL;
+
+UPDATE ticket_types
+SET benefits = CASE
+  WHEN zone_id ILIKE '%SVIP%' OR zone_id ILIKE '%VVIP%' THEN 'VIP lounge, priority gate, welcome fruit, dedicated photo area, premium gift'
+  WHEN zone_id ILIKE '%VIP%' OR zone_id ILIKE '%DIAMOND%' OR zone_id ILIKE '%PLAT%' THEN 'Priority gate, better viewing area, welcome drink, event gift'
+  WHEN zone_id ILIKE '%CAT1%' OR zone_id ILIKE '%FAN%' THEN 'Near-stage viewing area, priority merchandise queue'
+  WHEN zone_id ILIKE '%CAT2%' THEN 'Reserved upper/lower tier zone, standard entry'
+  ELSE 'Standard entry'
+END
+WHERE benefits IS NULL;
+
 -- 4. Orders
 INSERT INTO orders (id, user_id, concert_id, total_amount, status, idempotency_key, payment_method, payment_ref, created_at, paid_at)
 VALUES
@@ -563,5 +613,22 @@ VALUES
   ('e0000000-0000-0000-0000-000000000002', '2026-05-29', 10100, 5600, 4.05),
   ('e0000000-0000-0000-0000-000000000003', '2026-06-02', 8700, 4900, 3.75),
   ('e0000000-0000-0000-0000-000000000007', '2026-06-03', 15500, 8800, 4.90);
+
+INSERT INTO checker_assignments (checker_id, concert_id, assigned_by)
+VALUES
+  ('c0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000001')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO reviews (concert_id, organizer_id, user_id, rating, comment, status, created_at)
+VALUES
+  ('e0000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 5, 'Check-in smooth, stage production was professional, and SVIP benefits matched the description.', 'PUBLISHED', '2026-06-03 10:00:00'),
+  ('e0000000-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000003', 4, 'Good show and clear seating zones. Food counter queue could be improved.', 'PUBLISHED', '2026-06-03 10:10:00'),
+  ('e0000000-0000-0000-0000-000000000005', '11111111-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000004', 5, 'Fast entry, strong lighting, and the organizer handled crowd flow well.', 'PUBLISHED', '2026-06-03 10:20:00'),
+  ('e0000000-0000-0000-0000-000000000009', '11111111-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000003', 4, 'Sound quality was solid and fan zone placement was easy to understand.', 'PUBLISHED', '2026-06-03 10:30:00')
+ON CONFLICT DO NOTHING;
 
 SELECT 'TicketBox seed data loaded successfully!' AS status;

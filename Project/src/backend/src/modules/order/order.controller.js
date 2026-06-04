@@ -28,8 +28,18 @@ const LUA_SCRIPT_RESERVE_TICKET = `
     return -1
   end
 
+  local currentPurchased = redis.call('GET', userLimitKey)
+  if currentPurchased == false then
+    currentPurchased = 0
+  else
+    currentPurchased = tonumber(currentPurchased)
   end
 
+  if maxPerUser > 0 and (currentPurchased + quantity) > maxPerUser then
+    return -2
+  end
+
+  redis.call('INCRBY', userLimitKey, quantity)
   redis.call('DECRBY', stockKey, quantity)
 
   return 1
