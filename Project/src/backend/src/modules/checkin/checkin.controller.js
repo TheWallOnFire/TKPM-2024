@@ -470,7 +470,7 @@ exports.getOfflineBundle = async (req, res) => {
     }
 
     const tickets = await Ticket.findAll({
-      where: { status: { [Op.in]: ['VALID', 'USED'] } },
+      where: { status: { [Op.in]: ['UNUSED', 'USED'] } },
       include: [
         { model: TicketType, where: { concertId }, attributes: ['id', 'name', 'zoneId'] },
         { model: Order, where: paidOrderWhere(concertId), attributes: ['id', 'status'] }

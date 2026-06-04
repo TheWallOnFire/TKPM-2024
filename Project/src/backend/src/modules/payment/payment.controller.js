@@ -1,6 +1,7 @@
 const { Order, OrderItem, TicketType, Ticket, User, Notification, sequelize } = require('../../models');
 const { emailQueue } = require('../../config/queue');
 const Redis = require('ioredis');
+const crypto = require('crypto');
 
 const redisHost = process.env.REDIS_HOST || 'localhost';
 const redisPort = parseInt(process.env.REDIS_PORT || '6379', 10);
@@ -122,14 +123,14 @@ exports.handleWebhook = async (req, res) => {
       // 2. Generate Tickets for each OrderItem
       for (const item of order.items) {
         for (let i = 0; i < item.quantity; i++) {
-          const qrCode = `TK-${order.id.slice(0, 8)}-${item.ticketTypeId.slice(0, 4)}-${i}-${Math.random().toString(36).substr(2, 5)}`;
+          const qrCode = crypto.randomUUID();
           
           const ticket = await Ticket.create({
             orderId: order.id,
             ticketTypeId: item.ticketTypeId,
             userId: order.userId,
             qrCode,
-            status: 'VALID'
+            status: 'UNUSED'
           }, { transaction });
 
           ticketsCreated.push(ticket);

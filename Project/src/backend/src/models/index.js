@@ -322,7 +322,7 @@ const Ticket = sequelize.define('Ticket', {
   },
   status: {
     type: DataTypes.STRING(50),
-    defaultValue: 'VALID'
+    defaultValue: 'UNUSED'
   },
   checkedInAt: {
     type: DataTypes.DATE,
