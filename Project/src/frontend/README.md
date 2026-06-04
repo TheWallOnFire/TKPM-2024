@@ -31,7 +31,7 @@ Nền tảng bán vé concert trực tuyến số 1 Việt Nam. Hệ thống s�
 
 ```bash
 git clone <repository-url>
-cd ticketbox-frontend
+cd Project/src/frontend
 ```
 
 ### Bước 2: Cài đặt dependencies
@@ -50,7 +50,7 @@ npm run dev
 
 Truy cập: **http://localhost:5173**
 
-> ⚡ Ứng dụng hiện đang chạy ở chế độ **Mock Data** — toàn bộ dữ liệu được giả lập sẵn, không cần backend. Khi backend sẵn sàng, chỉ cần thay đổi biến môi trường (xem mục [Cấu hình môi trường](#-cấu-hình-môi-trường)).
+> ⚡ Theo cấu hình hiện tại trong `src/utils/constants.js`, frontend đang dùng API thật (`USE_MOCK = false`) và gọi backend tại `http://localhost:5000/api`. Nếu chỉ chạy riêng frontend, hãy đảm bảo backend cũng đang chạy hoặc đổi cấu hình mock trong code.
 
 ### Build Production
 
@@ -58,6 +58,16 @@ Truy cập: **http://localhost:5173**
 npm run build
 npm run preview    # Xem bản build tại http://localhost:4173
 ```
+
+### Scripts hiện có
+
+```bash
+npm run dev      # chạy Vite dev server
+npm run build    # build production
+npm run preview  # xem bản build
+```
+
+> Frontend hiện chưa có script `npm run lint` trong `package.json`.
 
 ---
 
@@ -165,9 +175,9 @@ src/
 |------------|-----------|
 | Build Tool | Vite 8 |
 | UI Framework | React 18 |
-| Routing | React Router v6 (createBrowserRouter) |
-| State | React Context + useReducer |
-| Styling | Vanilla CSS + CSS Modules |
+| Routing | React Router v7 (createBrowserRouter) |
+| State | React Context |
+| Styling | Tailwind CSS + CSS global |
 | Icons | Lucide React |
 | Charts | Chart.js + react-chartjs-2 |
 | QR Code | qrcode (npm) |
@@ -179,20 +189,20 @@ src/
 
 ## ⚙ Cấu hình môi trường
 
-Tạo file `.env` tại thư mục gốc (tùy chọn — mặc định chạy mock):
+Tạo file `.env` tại thư mục `src/frontend` nếu muốn ghi đè URL backend:
 
 ```env
-# API Backend URL (khi DEV 1 hoàn thành)
-VITE_API_URL=http://localhost:3001/api
+# API Backend URL
+VITE_API_URL=http://localhost:5000/api
 
-# Socket.IO Server URL (khi DEV 1 hoàn thành)
-VITE_SOCKET_URL=http://localhost:3001
+# Socket.IO Server URL
+VITE_SOCKET_URL=http://localhost:5000
 
-# Tắt mock data để dùng API thật (mặc định: true)
+# Lưu ý: code hiện tại đặt USE_MOCK = false trực tiếp trong src/utils/constants.js
 VITE_USE_MOCK=false
 ```
 
-> **Lưu ý**: Khi `VITE_USE_MOCK` không được set hoặc khác `"false"`, ứng dụng sẽ tự động dùng mock data. Không cần backend để chạy và test frontend.
+> **Lưu ý**: `VITE_USE_MOCK` hiện chưa điều khiển được mock mode vì `USE_MOCK` đang được gán cứng là `false` trong `src/utils/constants.js`.
 
 ---
 

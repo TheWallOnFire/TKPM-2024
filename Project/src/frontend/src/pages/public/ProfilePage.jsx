@@ -5,6 +5,7 @@ import authService from '../../services/authService';
 import { User, Mail, Phone, ShieldCheck, Ticket, MapPin, Pencil, Save, X, Lock, CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { getUserDisplayName, isAdminRole } from '../../utils/user';
 
 export default function ProfilePage() {
   const { user, role, updateUser } = useAuth();
@@ -21,12 +22,13 @@ export default function ProfilePage() {
   const [pwSaving, setPwSaving] = useState(false);
 
   const getRoleBadgeClass = () => {
-    if (role === 'ORGANIZER') return 'bg-tertiary-container text-on-tertiary-container text-tertiary border-tertiary';
+    if (isAdminRole(role)) return 'bg-tertiary-container text-on-tertiary-container text-tertiary border-tertiary';
     if (role === 'CHECKER') return 'bg-secondary-container text-on-secondary-container text-secondary border-secondary';
     return 'bg-primary-container/20 text-primary border-primary';
   };
 
   const getRoleLabel = () => {
+    if (role === 'ADMIN') return t('profile.role.admin');
     if (role === 'ORGANIZER') return t('profile.role.organizer');
     if (role === 'CHECKER') return t('profile.role.checker');
     return t('profile.role.audience');
@@ -53,9 +55,8 @@ export default function ProfilePage() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const result = await authService.updateProfile(form);
+      await authService.updateProfile(form);
       updateUser({
-        name: form.fullName,
         fullName: form.fullName,
         phone: form.phone,
         address: form.address,
@@ -67,7 +68,7 @@ export default function ProfilePage() {
       setEditing(false);
       toast.success(t('profile.success'));
     } catch (err) {
-      toast.error(err.message || t('profile.error'));
+      toast.error(t(err.message) || t('profile.error'));
     } finally {
       setSaving(false);
     }
@@ -88,7 +89,7 @@ export default function ProfilePage() {
       setShowPasswordForm(false);
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } catch (err) {
-      toast.error(err.message || t('profile.passwordError'));
+      toast.error(t(err.message) || t('profile.passwordError'));
     } finally {
       setPwSaving(false);
     }
@@ -96,7 +97,7 @@ export default function ProfilePage() {
 
   if (!user) return null;
 
-  const displayName = user.fullName || user.name || '';
+  const displayName = getUserDisplayName(user);
 
   return (
     <div className="min-h-screen bg-background pt-24 pb-20">
@@ -148,7 +149,7 @@ export default function ProfilePage() {
                 >
                   <Ticket size={18} className="text-secondary" /> {t('profile.viewTickets')}
                 </Link>
-                {role === 'ORGANIZER' && (
+                {isAdminRole(role) && (
                   <Link 
                     to="/admin" 
                     className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-primary hover:bg-primary-hover transition-colors text-sm font-bold text-on-primary"

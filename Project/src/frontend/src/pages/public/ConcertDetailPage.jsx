@@ -11,6 +11,7 @@ import { formatDate, formatTime, getCountdown } from '../../utils/formatDate';
 import { useCart } from '../../contexts/CartContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { ShoppingCart, Calendar, MapPin, Clock, Users, Minus, Plus, Ticket, AlertCircle, Wifi } from 'lucide-react';
+import ConcertVisual from '../../components/ConcertVisual/ConcertVisual';
 
 export default function ConcertDetailPage() {
   const { id } = useParams();
@@ -100,11 +101,12 @@ export default function ConcertDetailPage() {
       {/* Hero Banner */}
       <div className="relative pt-[72px]">
         <div className="absolute inset-0 h-[500px] overflow-hidden -z-10">
-          {concert.coverImage || concert.bannerUrl ? (
-             <img src={concert.coverImage || concert.bannerUrl} alt={concert.title} className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm" />
-          ) : (
-             <div className="absolute inset-0 bg-surface flex items-center justify-center opacity-30 text-9xl">🎵</div>
-          )}
+          <ConcertVisual
+            src={concert.coverImage || concert.bannerUrl}
+            title={concert.title}
+            className="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm"
+            overlay={false}
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-[#050505] via-[#050505]/80 to-transparent" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-primary-container text-on-primary-container border-primary rounded-full blur-[100px]" />
         </div>
@@ -286,11 +288,11 @@ export default function ConcertDetailPage() {
                     <strong className="font-sora text-2xl text-secondary">{formatCurrency(selectedTicket.price * quantity)}</strong>
                   </div>
 
-                  <div className="flex flex-col 2xl:flex-row gap-4">
-                    <Button fullWidth size="lg" variant="outline" onClick={() => addToCart(selectedTicket, quantity, concert.id)} className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
+                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                    <Button fullWidth size="lg" variant="outline" onClick={() => addToCart(selectedTicket, quantity, concert.id)} className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
                       <ShoppingCart size={20} className="mr-2" /> {t('concert.addCart')}
                     </Button>
-                    <Button fullWidth size="lg" onClick={handleBuy} id="buy-ticket-btn" className="flex-1 shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
+                    <Button fullWidth size="lg" onClick={handleBuy} id="buy-ticket-btn" className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
                       <Ticket size={20} className="mr-2" /> {t('concert.buyTicket')}
                     </Button>
                   </div>

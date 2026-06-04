@@ -1,6 +1,8 @@
 const { Order, OrderItem, Concert, TicketType, Ticket, sequelize } = require('../models');
 const { Op } = require('sequelize');
 
+const paidStatuses = ['PAID', 'COMPLETED'];
+
 class AdminService {
   /**
    * Get detailed revenue and check-in stats for a specific concert.
@@ -27,7 +29,7 @@ class AdminService {
       ],
       include: [{
         model: Order,
-        where: { concertId: concertId, status: 'PAID' },
+        where: { concertId: concertId, status: { [Op.in]: paidStatuses } },
         attributes: []
       }],
       group: ['ticketTypeId'],
@@ -53,7 +55,7 @@ class AdminService {
     const totalSold = breakdown.reduce((sum, b) => sum + b.totalSold, 0);
 
     // Order count
-    const orderCount = await Order.count({ where: { concertId: concertId, status: 'PAID' } });
+    const orderCount = await Order.count({ where: { concertId: concertId, status: { [Op.in]: paidStatuses } } });
 
     // Fill rate per zone
     const fillRate = concert.ticketTypes.map(tt => {
@@ -115,12 +117,18 @@ class AdminService {
   /**
    * Get daily revenue timeline over a period of days.
    */
-  async getRevenueTimelineStats(days) {
+  async getRevenueTimelineStats(days, concertScope = {}) {
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - days);
     startDate.setHours(0, 0, 0, 0);
 
-    // Daily revenue from PAID orders
+    const scopedConcerts = Object.keys(concertScope).length
+      ? await Concert.findAll({ where: concertScope, attributes: ['id'], raw: true })
+      : null;
+    const concertIds = scopedConcerts ? scopedConcerts.map(concert => concert.id) : null;
+    const scopedConcertFilter = concertIds ? { concertId: { [Op.in]: concertIds.length ? concertIds : [null] } } : {};
+
+    // Daily revenue from paid orders
     const dailyRevenue = await Order.findAll({
       attributes: [
         [sequelize.fn('DATE', sequelize.col('paid_at')), 'date'],
@@ -128,7 +136,8 @@ class AdminService {
         [sequelize.fn('COUNT', sequelize.col('id')), 'orderCount']
       ],
       where: {
-        status: 'PAID',
+        ...scopedConcertFilter,
+        status: { [Op.in]: paidStatuses },
         paidAt: { [Op.gte]: startDate }
       },
       group: [sequelize.fn('DATE', sequelize.col('paid_at'))],
@@ -144,7 +153,7 @@ class AdminService {
       ],
       include: [{
         model: Order,
-        where: { status: 'PAID', paidAt: { [Op.gte]: startDate } },
+        where: { ...scopedConcertFilter, status: { [Op.in]: paidStatuses }, paidAt: { [Op.gte]: startDate } },
         attributes: []
       }],
       group: [sequelize.fn('DATE', sequelize.col('Ticket.createdAt'))],
@@ -159,7 +168,7 @@ class AdminService {
         [sequelize.fn('SUM', sequelize.col('total_amount')), 'revenue'],
         [sequelize.fn('COUNT', sequelize.col('Order.id')), 'orderCount']
       ],
-      where: { status: 'PAID' },
+      where: { ...scopedConcertFilter, status: { [Op.in]: paidStatuses } },
       include: [{ model: Concert, attributes: ['title', 'eventDate', 'venue'] }],
       group: ['concertId', 'Concert.id'],
       order: [[sequelize.fn('SUM', sequelize.col('total_amount')), 'DESC']],

@@ -5,6 +5,7 @@ export const USE_MOCK = false;
 
 // Roles
 export const ROLES = {
+  ADMIN: 'ADMIN',
   AUDIENCE: 'AUDIENCE',
   ORGANIZER: 'ORGANIZER',
   CHECKER: 'CHECKER',

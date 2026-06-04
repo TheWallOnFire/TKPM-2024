@@ -31,7 +31,7 @@ const concertService = {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 400));
       const concert = mockConcerts.find(c => c.id === id);
-      if (!concert) throw new Error('Concert không tồn tại');
+      if (!concert) throw new Error('order.error.concertNotFound');
       return concert;
     }
     return api.get(`/concerts/${id}`).then(res => res.concert);
@@ -60,7 +60,7 @@ const concertService = {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 600));
       const index = mockConcerts.findIndex(c => c.id === id);
-      if (index === -1) throw new Error('Concert không tồn tại');
+      if (index === -1) throw new Error('order.error.concertNotFound');
       mockConcerts[index] = { ...mockConcerts[index], ...data };
       return mockConcerts[index];
     }
@@ -71,7 +71,7 @@ const concertService = {
     if (USE_MOCK) {
       await new Promise(r => setTimeout(r, 500));
       const index = mockConcerts.findIndex(c => c.id === id);
-      if (index === -1) throw new Error('Concert không tồn tại');
+      if (index === -1) throw new Error('order.error.concertNotFound');
       mockConcerts[index].status = 'CANCELLED';
       return { success: true };
     }

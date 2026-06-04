@@ -3,6 +3,7 @@ import Button from '../../components/Button/Button';
 import { CheckCircle, XCircle, Ticket, Home } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { useEffect, useState } from 'react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 function Confetti() {
   const [pieces] = useState(() =>
@@ -27,6 +28,7 @@ function Confetti() {
 }
 
 export default function PaymentResultPage() {
+  const { t } = useLanguage();
   const location = useLocation();
   const data = location.state || {};
   const isSuccess = data.status === 'success';
@@ -44,18 +46,18 @@ export default function PaymentResultPage() {
         </div>
         
         <h2 className="font-sora text-2xl font-extrabold mb-3 text-on-surface">
-          {isSuccess ? 'Mua vé thành công!' : 'Thanh toán thất bại'}
+          {isSuccess ? t('payment.successTitle') : t('payment.failedTitle')}
         </h2>
         
         <p className="text-sm font-medium text-on-surface-variant leading-relaxed mb-6 px-4">
           {isSuccess
-            ? `Bạn đã mua thành công ${data.quantity} vé ${data.ticketTypeName} cho đêm diễn ${data.concertTitle}`
-            : data.message || 'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại.'}
+            ? t('payment.successDesc', { quantity: data.quantity, ticketTypeName: data.ticketTypeName, concertTitle: data.concertTitle })
+            : data.message || t('payment.defaultError')}
         </p>
         
         {isSuccess && data.totalAmount && (
           <div className="bg-surface-container border border-outline-variant rounded-xl p-4 mb-8">
-            <span className="text-xs font-semibold text-outline-variant uppercase tracking-wider block mb-1">Tổng thanh toán</span>
+            <span className="text-xs font-semibold text-outline-variant uppercase tracking-wider block mb-1">{t('checkout.totalAmount')}</span>
             <span className="font-sora text-2xl font-bold text-primary-fixed-dim">{formatCurrency(data.totalAmount)}</span>
           </div>
         )}
@@ -64,13 +66,13 @@ export default function PaymentResultPage() {
           {isSuccess && (
             <Link to="/my-tickets">
               <Button fullWidth size="lg" className="shadow-lg">
-                <Ticket size={18} className="mr-2" /> Xem vé của tôi
+                <Ticket size={18} className="mr-2" /> {t('payment.viewTickets')}
               </Button>
             </Link>
           )}
           <Link to="/">
             <Button variant={isSuccess ? "ghost" : "primary"} fullWidth size="lg">
-              <Home size={18} className="mr-2" /> Về trang chủ
+              <Home size={18} className="mr-2" /> {t('payment.home')}
             </Button>
           </Link>
         </div>

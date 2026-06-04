@@ -6,10 +6,12 @@ import Input from '../../components/Input/Input';
 import { TICKET_TYPES } from '../../utils/constants';
 import { Plus, Trash2, Save, ArrowLeft, Info, Users, Ticket as TicketIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 const emptyTicket = { type:'GA', name:'', price:'', totalQuantity:'', maxPerUser:4 };
 
 export default function ConcertFormPage() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { id } = useParams();
   const [loading, setLoading] = useState(false);
@@ -25,7 +27,7 @@ export default function ConcertFormPage() {
       setLoading(true);
       concertService.getById(id).then(data => {
         if (data) setForm(data);
-      }).catch(err => toast.error('Không thể tải dữ liệu'))
+      }).catch(err => toast.error(t('admin.concert.errorLoad')))
       .finally(() => setLoading(false));
     }
   }, [id]);
@@ -49,10 +51,10 @@ export default function ConcertFormPage() {
     
     // Custom Validations
     if (new Date(form.saleStartDate) >= new Date(form.date)) {
-      return toast.error('Ngày mở bán phải diễn ra trước ngày sự kiện');
+      return toast.error(t('admin.concert.errorSaleDate'));
     }
     if (form.ticketTypes.length === 0) {
-      return toast.error('Phải có ít nhất 1 loại vé');
+      return toast.error(t('admin.concert.errorMinTicket'));
     }
 
     setLoading(true);
@@ -66,14 +68,14 @@ export default function ConcertFormPage() {
       
       if (id) {
         await concertService.update(id, data);
-        toast.success('Cập nhật thành công');
+        toast.success(t('admin.concert.updateSuccess'));
       } else {
         await concertService.create(data);
-        toast.success('Tạo concert thành công');
+        toast.success(t('admin.concert.createSuccess'));
       }
       navigate('/admin/concerts');
     } catch (err) { 
-      toast.error(err.message || 'Có lỗi xảy ra');
+      toast.error(t(err.message) || t('admin.concert.error'));
       console.error(err); 
     } finally { 
       setLoading(false); 
@@ -83,12 +85,12 @@ export default function ConcertFormPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12">
       <button className="flex items-center gap-2 text-sm font-bold text-on-surface-variant hover:text-primary transition-colors" onClick={() => navigate('/admin/concerts')}>
-        <ArrowLeft size={16} /> Quay lại danh sách
+        <ArrowLeft size={16} /> {t('admin.concert.backList')}
       </button>
       
       <div>
-        <h2 className="font-sora text-3xl font-bold text-on-surface">Tạo Concert mới</h2>
-        <p className="text-on-surface-variant mt-1">Điền đầy đủ thông tin để khởi tạo sự kiện trên hệ thống</p>
+        <h2 className="font-sora text-3xl font-bold text-on-surface">{t('admin.concert.createNew')}</h2>
+        <p className="text-on-surface-variant mt-1">{t('admin.concert.createDesc')}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">
@@ -96,20 +98,20 @@ export default function ConcertFormPage() {
         <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
           <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center gap-2">
             <Info size={18} className="text-primary" />
-            <h4 className="font-sora font-bold text-on-surface text-lg">Thông tin cơ bản</h4>
+            <h4 className="font-sora font-bold text-on-surface text-lg">{t('admin.concert.basicInfo')}</h4>
           </div>
           <div className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-              <Input label="Tên concert" required id="concert-title" value={form.title} onChange={set('title')} placeholder="Anh Trai Say Hi" />
-              <Input label="Subtitle (Phụ đề)" id="concert-subtitle" value={form.subtitle} onChange={set('subtitle')} placeholder="Live Concert 2025" />
-              <Input label="Ngày diễn" type="datetime-local" required id="concert-date" value={form.date} onChange={set('date')} />
-              <Input label="Ngày mở bán vé" type="datetime-local" required id="concert-sale-date" value={form.saleStartDate} onChange={set('saleStartDate')} />
-              <Input label="Địa điểm" required id="concert-venue" value={form.venue} onChange={set('venue')} placeholder="Sân vận động Mỹ Đình" />
-              <Input label="Thành phố" id="concert-city" value={form.city} onChange={set('city')} />
-              <Input label="Sức chứa (người)" type="number" id="concert-capacity" value={form.totalCapacity} onChange={set('totalCapacity')} placeholder="30000" />
-              <Input label="Đơn vị tổ chức" id="concert-organizer" value={form.organizer} onChange={set('organizer')} placeholder="Công ty XYZ" />
+              <Input label={t('admin.concert.form.title')} required id="concert-title" value={form.title} onChange={set('title')} placeholder="Anh Trai Say Hi" />
+              <Input label={t('admin.concert.form.subtitle')} id="concert-subtitle" value={form.subtitle} onChange={set('subtitle')} placeholder="Live Concert 2025" />
+              <Input label={t('admin.concert.form.date')} type="datetime-local" required id="concert-date" value={form.date} onChange={set('date')} />
+              <Input label={t('admin.concert.form.saleDate')} type="datetime-local" required id="concert-sale-date" value={form.saleStartDate} onChange={set('saleStartDate')} />
+              <Input label={t('admin.concert.form.venue')} required id="concert-venue" value={form.venue} onChange={set('venue')} placeholder="Sân vận động Mỹ Đình" />
+              <Input label={t('admin.concert.form.city')} id="concert-city" value={form.city} onChange={set('city')} />
+              <Input label={t('admin.concert.form.capacity')} type="number" id="concert-capacity" value={form.totalCapacity} onChange={set('totalCapacity')} placeholder="30000" />
+              <Input label={t('admin.concert.form.organizer')} id="concert-organizer" value={form.organizer} onChange={set('organizer')} placeholder="Công ty XYZ" />
             </div>
-            <Input label="Mô tả chi tiết" textarea id="concert-desc" value={form.description} onChange={set('description')} placeholder="Nhập mô tả sự kiện..." />
+            <Input label={t('admin.concert.form.desc')} textarea id="concert-desc" value={form.description} onChange={set('description')} placeholder={t('admin.concert.form.descPlaceholder')} />
           </div>
         </div>
 
@@ -118,19 +120,19 @@ export default function ConcertFormPage() {
           <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Users size={18} className="text-secondary" />
-              <h4 className="font-sora font-bold text-on-surface text-lg">Nghệ sĩ biểu diễn</h4>
+              <h4 className="font-sora font-bold text-on-surface text-lg">{t('admin.concert.artists')}</h4>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={addArtist} className="py-1.5 px-3">
-              <Plus size={14} className="mr-1" /> Thêm nghệ sĩ
+              <Plus size={14} className="mr-1" /> {t('admin.concert.addArtist')}
             </Button>
           </div>
           <div className="p-6 space-y-4">
             {form.artists.map((a, i) => (
               <div key={i} className="flex flex-col md:flex-row items-start md:items-end gap-4 p-4 bg-surface-container rounded-xl border border-outline-variant">
-                <div className="flex-1 w-full"><Input label="Tên nghệ sĩ" value={a.name} onChange={setArtist(i, 'name')} placeholder="HIEUTHUHAI" /></div>
-                <div className="flex-[2] w-full"><Input label="Giới thiệu (Bio)" value={a.bio} onChange={setArtist(i, 'bio')} placeholder="Ca sĩ, rapper..." /></div>
+                <div className="flex-1 w-full"><Input label={t('admin.concert.artistName')} value={a.name} onChange={setArtist(i, 'name')} placeholder="HIEUTHUHAI" /></div>
+                <div className="flex-[2] w-full"><Input label={t('admin.concert.artistBio')} value={a.bio} onChange={setArtist(i, 'bio')} placeholder="Ca sĩ, rapper..." /></div>
                 {form.artists.length > 1 && (
-                  <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container text-on-error-container text-error hover:bg-error-container/40 transition-colors border border-error" onClick={() => removeArtist(i)} title="Xóa nghệ sĩ">
+                  <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container text-on-error-container text-error hover:bg-error-container/40 transition-colors border border-error" onClick={() => removeArtist(i)} title={t('admin.concert.removeArtist')}>
                     <Trash2 size={18} />
                   </button>
                 )}
@@ -144,33 +146,33 @@ export default function ConcertFormPage() {
           <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center justify-between">
             <div className="flex items-center gap-2">
               <TicketIcon size={18} className="text-tertiary" />
-              <h4 className="font-sora font-bold text-on-surface text-lg">Cấu hình vé</h4>
+              <h4 className="font-sora font-bold text-on-surface text-lg">{t('admin.concert.ticketConfig')}</h4>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={addTicket} className="py-1.5 px-3">
-              <Plus size={14} className="mr-1" /> Thêm loại vé
+              <Plus size={14} className="mr-1" /> {t('admin.concert.addTicket')}
             </Button>
           </div>
           <div className="p-6 space-y-4">
             {form.ticketTypes.map((t, i) => (
               <div key={i} className="flex flex-wrap md:flex-nowrap items-end gap-4 p-4 bg-surface-container rounded-xl border border-outline-variant">
                 <div className="w-full md:w-32">
-                  <Input label="Zone" select value={t.type} onChange={setTicket(i, 'type')}
+                  <Input label={t('admin.concert.ticketZone')} select value={t.type} onChange={setTicket(i, 'type')}
                     options={Object.keys(TICKET_TYPES).map(k => ({ value:k, label:TICKET_TYPES[k].label }))} />
                 </div>
                 <div className="flex-1 min-w-[150px]">
-                  <Input label="Tên hiển thị" value={t.name} onChange={setTicket(i, 'name')} placeholder="SVIP - Sân khấu" />
+                  <Input label={t('admin.concert.ticketName')} value={t.name} onChange={setTicket(i, 'name')} placeholder="SVIP - Sân khấu" />
                 </div>
                 <div className="w-[120px]">
-                  <Input label="Giá (VND)" type="number" value={t.price} onChange={setTicket(i, 'price')} placeholder="5500000" />
+                  <Input label={t('admin.concert.ticketPrice')} type="number" value={t.price} onChange={setTicket(i, 'price')} placeholder="5500000" />
                 </div>
                 <div className="w-[100px]">
-                  <Input label="Số lượng" type="number" value={t.totalQuantity} onChange={setTicket(i, 'totalQuantity')} placeholder="200" />
+                  <Input label={t('admin.concert.ticketQty')} type="number" value={t.totalQuantity} onChange={setTicket(i, 'totalQuantity')} placeholder="200" />
                 </div>
                 <div className="w-[100px]">
-                  <Input label="Max/user" type="number" value={t.maxPerUser} onChange={setTicket(i, 'maxPerUser')} placeholder="2" />
+                  <Input label={t('admin.concert.ticketMax')} type="number" value={t.maxPerUser} onChange={setTicket(i, 'maxPerUser')} placeholder="2" />
                 </div>
                 {form.ticketTypes.length > 1 && (
-                  <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container text-on-error-container text-error hover:bg-error-container/40 transition-colors border border-error" onClick={() => removeTicket(i)} title="Xóa vé">
+                  <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container text-on-error-container text-error hover:bg-error-container/40 transition-colors border border-error" onClick={() => removeTicket(i)} title={t('admin.concert.removeTicket')}>
                     <Trash2 size={18} />
                   </button>
                 )}
@@ -180,8 +182,8 @@ export default function ConcertFormPage() {
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row justify-end gap-4 pt-4 border-t border-outline-variant">
-          <Button type="button" variant="ghost" onClick={() => navigate('/admin/concerts')} size="lg" className="w-full sm:w-auto">Hủy bỏ</Button>
-          <Button type="submit" loading={loading} size="lg" className="shadow-lg w-full sm:w-auto"><Save size={18} className="mr-2" /> Lưu & Xuất bản</Button>
+          <Button type="button" variant="ghost" onClick={() => navigate('/admin/concerts')} size="lg" className="w-full sm:w-auto">{t('admin.concert.cancel')}</Button>
+          <Button type="submit" loading={loading} size="lg" className="shadow-lg w-full sm:w-auto"><Save size={18} className="mr-2" /> {t('admin.concert.saveAndPublish')}</Button>
         </div>
       </form>
     </div>

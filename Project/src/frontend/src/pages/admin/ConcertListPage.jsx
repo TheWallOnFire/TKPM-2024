@@ -6,8 +6,10 @@ import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
 import { Plus, Edit, Trash2, Eye, MapPin, Calendar, Users } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function ConcertListPage() {
+  const { t } = useLanguage();
   const [concerts, setConcerts] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -15,7 +17,7 @@ export default function ConcertListPage() {
     concertService.getAll().then(d => setConcerts(d.concerts)).catch(console.error).finally(() => setLoading(false));
   }, []);
 
-  const statusLabel = { DRAFT:'Nháp', PUBLISHED:'Đã đăng', ON_SALE:'Đang bán', SOLD_OUT:'Hết vé', COMPLETED:'Hoàn thành', CANCELLED:'Đã hủy' };
+  const statusLabel = { DRAFT:t('admin.status.draft'), PUBLISHED:t('admin.status.published'), ON_SALE:t('admin.status.onSale'), SOLD_OUT:t('admin.status.soldOut'), COMPLETED:t('admin.status.completed'), CANCELLED:t('admin.status.cancelled') };
   const statusCls = { 
     DRAFT: 'bg-surface-container text-on-surface-variant border-outline-variant/30', 
     PUBLISHED: 'bg-primary-container text-on-primary-container border-primary text-primary border-primary/20', 
@@ -25,17 +27,17 @@ export default function ConcertListPage() {
     CANCELLED: 'bg-error-container text-on-error-container text-error border-error/20' 
   };
 
-  if (loading) return <div className="min-h-[50vh] flex items-center justify-center"><LoadingSpinner text="Đang tải danh sách..." /></div>;
+  if (loading) return <div className="min-h-[50vh] flex items-center justify-center"><LoadingSpinner text={t('admin.concert.loading')} /></div>;
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="font-sora text-3xl font-bold text-on-surface">Quản lý Concert</h2>
-          <p className="text-on-surface-variant font-medium mt-1">Tổng cộng {concerts.length} concert trong hệ thống</p>
+          <h2 className="font-sora text-3xl font-bold text-on-surface">{t('admin.concert.title')}</h2>
+          <p className="text-on-surface-variant font-medium mt-1">{t('admin.concert.totalCount', { count: concerts.length })}</p>
         </div>
         <Link to="/admin/concerts/new">
-          <Button className="shadow-lg"><Plus size={18} className="mr-2" /> Tạo mới Concert</Button>
+          <Button className="shadow-lg"><Plus size={18} className="mr-2" /> {t('admin.concert.create')}</Button>
         </Link>
       </div>
 
@@ -44,10 +46,10 @@ export default function ConcertListPage() {
           <table className="w-full text-left border-collapse min-w-[900px]">
             <thead>
               <tr className="bg-surface-container border-b border-outline-variant">
-                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">Thông tin Concert</th>
-                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">Trạng thái</th>
-                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider text-center">Tình trạng vé</th>
-                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider text-right">Thao tác</th>
+                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">{t('admin.concert.info')}</th>
+                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider">{t('admin.concert.status')}</th>
+                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider text-center">{t('admin.concert.ticketStatus')}</th>
+                <th className="py-4 px-6 text-xs font-bold text-outline-variant uppercase tracking-wider text-right">{t('admin.concert.action')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2C2C31]/50">
@@ -85,12 +87,12 @@ export default function ConcertListPage() {
                     <td className="py-4 px-6">
                       <div className="flex justify-end gap-2">
                         <Link to={`/concerts/${c.id}`}>
-                          <button className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-primary-container text-on-primary-container border-primary transition-colors border border-transparent hover:border-primary/20" title="Xem trên web">
+                          <button className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-primary-container text-on-primary-container border-primary transition-colors border border-transparent hover:border-primary/20" title={t('admin.concert.viewWeb')}>
                             <Eye size={16} />
                           </button>
                         </Link>
                         <Link to={`/admin/concerts/${c.id}/edit`}>
-                          <button className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-secondary hover:bg-secondary/10 transition-colors border border-transparent hover:border-secondary/20" title="Sửa">
+                          <button className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-secondary hover:bg-secondary/10 transition-colors border border-transparent hover:border-secondary/20" title={t('admin.concert.edit')}>
                             <Edit size={16} />
                           </button>
                         </Link>

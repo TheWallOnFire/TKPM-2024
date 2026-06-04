@@ -30,15 +30,15 @@ export default function CartPage() {
   };
 
   const handleDelete = (ticketTypeId) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa vé này khỏi giỏ hàng?')) {
+    if (window.confirm(t('cart.confirmDelete'))) {
       removeFromCart(ticketTypeId);
     }
   };
 
   const formatTimeLeft = (createdAt) => {
-    if (!createdAt) return 'Hết hạn';
+    if (!createdAt) return t('cart.expired');
     const diff = 15 * 60 * 1000 - (Date.now() - createdAt);
-    if (diff <= 0) return 'Hết hạn';
+    if (diff <= 0) return t('cart.expired');
     const m = Math.floor(diff / 60000);
     const s = Math.floor((diff % 60000) / 1000);
     return `${m}p ${s}s`;
@@ -53,9 +53,9 @@ export default function CartPage() {
               <ShoppingCart size={24} />
             </div>
             <div>
-              <h2 className="font-sora text-3xl font-extrabold text-on-surface">Giỏ hàng</h2>
+              <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('cart.title')}</h2>
               <p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
-                {cart.length} Loại vé
+                {cart.length} {t('cart.ticketTypeCount')}
               </p>
             </div>
           </div>
@@ -64,7 +64,7 @@ export default function CartPage() {
               onClick={clearCart}
               className="flex items-center gap-2 text-error hover:text-error hover:bg-error-container px-4 py-2 rounded-lg transition-colors text-sm font-bold"
             >
-              <Trash2 size={16} /> Xóa tất cả
+              <Trash2 size={16} /> {t('cart.deleteAll')}
             </button>
           )}
         </div>
@@ -74,10 +74,10 @@ export default function CartPage() {
             <div className="w-20 h-20 bg-surface-container rounded-full flex items-center justify-center text-outline-variant mb-6">
               <ShoppingCart size={32} />
             </div>
-            <h3 className="font-sora text-xl font-bold mb-2">Giỏ hàng trống</h3>
-            <p className="text-on-surface-variant mb-8 text-center px-6">Bạn chưa thêm vé nào vào giỏ hàng.</p>
+            <h3 className="font-sora text-xl font-bold mb-2">{t('cart.emptyTitle')}</h3>
+            <p className="text-on-surface-variant mb-8 text-center px-6">{t('cart.emptyDesc')}</p>
             <Button onClick={() => navigate('/')}>
-              Khám phá sự kiện
+              {t('ticket.explore')}
             </Button>
           </div>
         ) : (
@@ -92,9 +92,9 @@ export default function CartPage() {
                       <h4 className="font-sora text-lg font-bold text-on-surface mb-2">{item.name}</h4>
                     </Link>
                     <div className="flex items-center gap-4 text-sm text-on-surface-variant font-medium">
-                      <span className="flex items-center gap-1.5"><Ticket size={16} className="text-primary"/> Loại vé: {item.ticketTypeId}</span>
+                      <span className="flex items-center gap-1.5"><Ticket size={16} className="text-primary"/> {t('cart.ticketType')}: {item.ticketTypeId}</span>
                       <span className="flex items-center gap-1.5 text-error">
-                        <Clock size={16} /> Còn lại: {formatTimeLeft(item.createdAt)}
+                        <Clock size={16} /> {t('cart.timeLeft')}: {formatTimeLeft(item.createdAt)}
                       </span>
                     </div>
                   </div>
@@ -123,12 +123,12 @@ export default function CartPage() {
 
                     <div className="flex gap-2">
                       <Button variant="outline" size="sm" onClick={() => handleCheckout(item)}>
-                        Thanh toán
+                        {t('cart.checkout')}
                       </Button>
                       <button 
                         onClick={() => handleDelete(item.ticketTypeId)}
                         className="p-2 text-outline-variant hover:text-error hover:bg-error-container rounded-lg transition-colors"
-                        title="Xóa vé"
+                        title={t('cart.deleteTicket')}
                       >
                         <Trash2 size={20} />
                       </button>
@@ -140,33 +140,33 @@ export default function CartPage() {
 
             <div className="lg:col-span-1">
               <div className="bg-surface/90 backdrop-blur-xl border border-outline-variant rounded-[24px] p-6 shadow-2xl sticky top-24">
-                <h4 className="font-sora text-xl font-bold mb-6 pb-4 border-b border-outline-variant">Tóm tắt đơn hàng</h4>
+                <h4 className="font-sora text-xl font-bold mb-6 pb-4 border-b border-outline-variant">{t('cart.summary')}</h4>
                 
                 <div className="space-y-4 mb-6">
                   <div className="flex justify-between text-on-surface-variant font-medium">
-                    <span>Tổng số lượng vé</span>
-                    <span>{cart.reduce((sum, item) => sum + item.quantity, 0)} vé</span>
+                    <span>{t('cart.totalTickets')}</span>
+                    <span>{cart.reduce((sum, item) => sum + item.quantity, 0)} {t('cart.tickets')}</span>
                   </div>
                   <div className="flex justify-between text-on-surface-variant font-medium">
-                    <span>Phí giao dịch</span>
-                    <span className="text-success">Miễn phí</span>
+                    <span>{t('cart.transactionFee')}</span>
+                    <span className="text-success">{t('cart.free')}</span>
                   </div>
                 </div>
 
                 <div className="h-px bg-outline-variant mb-6" />
 
                 <div className="flex justify-between items-end mb-8">
-                  <span className="font-bold text-on-surface">Tổng cộng</span>
+                  <span className="font-bold text-on-surface">{t('cart.totalAmount')}</span>
                   <strong className="font-sora text-2xl text-secondary">{formatCurrency(cartTotal)}</strong>
                 </div>
 
                 <Button fullWidth size="lg" onClick={() => handleCheckout()} className="shadow-[0_0_20px_rgba(157,0,255,0.3)]">
-                  Thanh toán tất cả <ArrowRight size={20} className="ml-2" />
+                  {t('cart.checkoutAll')} <ArrowRight size={20} className="ml-2" />
                 </Button>
 
                 <div className="mt-6 flex items-start gap-3 p-4 bg-secondary-container text-on-secondary-container rounded-xl text-sm font-medium">
                   <AlertCircle size={20} className="shrink-0 mt-0.5" />
-                  <p>Vé trong giỏ hàng sẽ bị xóa sau 15 phút nếu chưa thanh toán để nhường cho người khác.</p>
+                  <p>{t('cart.warning')}</p>
                 </div>
               </div>
             </div>
