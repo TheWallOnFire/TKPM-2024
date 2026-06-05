@@ -28,9 +28,19 @@ const LUA_SCRIPT_RESERVE_TICKET = `
     return -1
   end
 
+  local currentUserCount = redis.call('GET', userLimitKey)
+  if currentUserCount == false then
+    currentUserCount = 0
+  else
+    currentUserCount = tonumber(currentUserCount)
+  end
+
+  if maxPerUser > 0 and (currentUserCount + quantity) > maxPerUser then
+    return -2
   end
 
   redis.call('DECRBY', stockKey, quantity)
+  redis.call('INCRBY', userLimitKey, quantity)
 
   return 1
 `;
@@ -43,12 +53,12 @@ const LUA_SCRIPT_RESERVE_TICKET = `
  * BullMQ delay để tự hủy đơn hết hạn.
  */
 exports.createOrder = async (req, res) => {
-  const { concertId, items, idempotencyKey, guestName, guestEmail, guestPhone, guestFacebook } = req.body;
+  const { concertId, items, idempotencyKey } = req.body;
   const userId = req.user ? req.user.id : null;
 
-if (!userId) {
-  return res.status(400).json({ error: 'Bắt buộc phải đăng nhập để tạo đơn hàng.' });
-}
+  if (!userId) {
+    return res.status(400).json({ error: 'Bắt buộc phải đăng nhập để tạo đơn hàng.' });
+  }
 
   if (!concertId || !items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Thiếu thông tin: concertId và items (mảng [{ticketTypeId, quantity}]).' });
@@ -86,6 +96,31 @@ if (!userId) {
     return res.status(400).json({ error: 'Concert chưa mở bán vé.' });
   }
 
+  // External Validation Check
+  const validationUrl = process.env.VALIDATION_API_URL;
+  if (validationUrl) {
+    try {
+      const response = await fetch(validationUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, concertId, items })
+      });
+      if (!response.ok) {
+        let errorMsg = 'Đơn hàng không thỏa mãn điều kiện validation từ hệ thống ngoài.';
+        try {
+          const errorData = await response.json();
+          if (errorData.message) errorMsg = errorData.message;
+        } catch (e) {
+          // Ignore parse errors, fallback to default error message
+        }
+        return res.status(400).json({ error: errorMsg });
+      }
+    } catch (err) {
+      console.error('[Order] External validation error:', err);
+      return res.status(500).json({ error: 'Lỗi kết nối đến server validation.' });
+    }
+  }
+
   const transaction = await sequelize.transaction();
   const redisKeysToRevert = []; // Track redis decrements for rollback
 
@@ -93,38 +128,36 @@ if (!userId) {
     let totalAmount = 0;
     const orderItems = [];
 
-      // Pre‑validation: ensure total requested quantity per ticket type does not exceed maxPerUser
-      const requestedMap = {};
-      for (const { ticketTypeId, quantity } of items) {
-        if (!requestedMap[ticketTypeId]) requestedMap[ticketTypeId] = 0;
-        requestedMap[ticketTypeId] += quantity;
-      }
+    // Pre‑validation: ensure total requested quantity per ticket type does not exceed maxPerUser
+    const requestedMap = {};
+    for (const { ticketTypeId, quantity } of items) {
+      if (!requestedMap[ticketTypeId]) requestedMap[ticketTypeId] = 0;
+      requestedMap[ticketTypeId] += quantity;
+    }
 
-      for (const [ticketTypeId, totalQty] of Object.entries(requestedMap)) {
-        const ticketType = await TicketType.findOne({
-          where: { id: ticketTypeId, concertId },
-          transaction
-        });
-        if (!ticketType) {
-          throw { status: 404, message: `Loại vé ${ticketTypeId} không tồn tại cho concert này.` };
-        }
-        const maxPerUser = ticketType.maxPerUser;
-        if (maxPerUser && maxPerUser > 0) {
-          const userLimitKey = userId
-            ? `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`
-            : `guest:${guestEmail}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
-          const existing = await redis.get(userLimitKey);
-          const existingCount = existing ? parseInt(existing, 10) : 0;
-          if (existingCount + totalQty > maxPerUser) {
-            throw {
-              status: 400,
-              message: `Bạn đã vượt giới hạn tối đa ${maxPerUser} vé/tài khoản cho loại "${ticketType.name}".`
-            };
-          }
+    for (const [ticketTypeId, totalQty] of Object.entries(requestedMap)) {
+      const ticketType = await TicketType.findOne({
+        where: { id: ticketTypeId, concertId },
+        transaction
+      });
+      if (!ticketType) {
+        throw { status: 404, message: `Loại vé ${ticketTypeId} không tồn tại cho concert này.` };
+      }
+      const maxPerUser = ticketType.maxPerUser;
+      if (maxPerUser && maxPerUser > 0) {
+        const userLimitKey = `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
+        const existing = await redis.get(userLimitKey);
+        const existingCount = existing ? parseInt(existing, 10) : 0;
+        if (existingCount + totalQty > maxPerUser) {
+          throw {
+            status: 400,
+            message: `Bạn đã vượt giới hạn tối đa ${maxPerUser} vé/tài khoản cho loại "${ticketType.name}".`
+          };
         }
       }
+    }
 
-      for (const item of items) {
+    for (const item of items) {
       const { ticketTypeId, quantity } = item;
       if (!ticketTypeId || !quantity || quantity < 1) {
         throw { status: 400, message: 'Mỗi item cần có ticketTypeId và quantity >= 1.' };
@@ -141,19 +174,16 @@ if (!userId) {
       }
 
       const stockKey = `concert:${concertId}:ticket:${ticketTypeId}:stock`;
-      const userLimitKey = userId 
-        ? `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`
-        : `guest:${guestEmail}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
+      const userLimitKey = `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
 
       // Initialize userLimitKey if not exists to ensure atomic check
       const limitExists = await redis.exists(userLimitKey);
       if (!limitExists) {
-        const whereClause = userId ? { userId } : { guestEmail };
         const existingCount = await OrderItem.sum('quantity', {
           include: [{
             model: Order,
             where: {
-              ...whereClause,
+              userId,
               concertId,
               status: ['PAID', 'PENDING']
             },
@@ -210,10 +240,6 @@ if (!userId) {
     // Create Order
     const order = await Order.create({
       userId,
-      guestName: userId ? null : guestName,
-      guestEmail: userId ? null : guestEmail,
-      guestPhone: userId ? null : guestPhone,
-      guestFacebook: userId ? null : guestFacebook,
       concertId,
       totalAmount,
       status: 'PENDING',
@@ -231,9 +257,9 @@ if (!userId) {
 
     await transaction.commit();
 
-    // Schedule order expiry (10 minutes)
+    // Schedule order expiry (10 minutes + 30s buffer)
     await orderExpiryQueue.add('expire-order', { orderId: order.id }, {
-      delay: ORDER_EXPIRY_MS,
+      delay: ORDER_EXPIRY_MS + 30000,
       jobId: `expire-${order.id}`
     });
 
@@ -288,30 +314,41 @@ if (!userId) {
  * Token — Danh sách đơn hàng của user hiện tại
  */
 exports.listOrders = async (req, res) => {
+  const { Op } = require('sequelize');
   const userId = req.user.id;
-  const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
-  const offset = (page - 1) * limit;
+  const cursor = req.query.cursor; // ISO timestamp string
 
   try {
-    const { count, rows } = await Order.findAndCountAll({
-      where: { userId },
+    const whereClause = { userId };
+    if (cursor) {
+      whereClause.createdAt = { [Op.lt]: new Date(cursor) };
+    }
+
+    const { Transaction } = require('../../models');
+
+    const orders = await Order.findAll({
+      where: whereClause,
       include: [
         { model: OrderItem, as: 'items' },
-        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate'] }
+        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate', 'coverImage'] },
+        { model: Transaction, as: 'transactions', attributes: ['gateway', 'gatewayTransactionId', 'amount', 'status'] }
       ],
       order: [['createdAt', 'DESC']],
-      limit,
-      offset
+      limit
     });
 
+    let nextCursor = null;
+    if (orders.length > 0) {
+      nextCursor = orders[orders.length - 1].createdAt.toISOString();
+    }
+
     return res.json({
-      orders: rows,
+      orders,
       pagination: {
-        total: count,
-        page,
+        nextCursor,
         limit,
-        totalPages: Math.ceil(count / limit)
+        hasMore: orders.length === limit
       }
     });
   } catch (err) {
@@ -421,8 +458,8 @@ exports.cancelOrder = async (req, res) => {
       return res.status(400).json({ error: `Đơn hàng đang ở trạng thái ${order.status}, không thể hủy.` });
     }
 
-    // Mark as CANCELLED
-    order.status = 'CANCELLED';
+    // Mark as CANCEL
+    order.status = 'CANCEL';
     await order.save({ transaction });
 
     // Restore Redis limits and DB limits
@@ -436,10 +473,8 @@ exports.cancelOrder = async (req, res) => {
 
       // 2. Restore Redis stock and limit
       const stockKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
-      const userLimitKey = order.userId 
-        ? `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`
-        : `guest:${order.guestEmail}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
-      
+      const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
+
       await redis.incrby(stockKey, item.quantity);
       await redis.decrby(userLimitKey, item.quantity);
     }

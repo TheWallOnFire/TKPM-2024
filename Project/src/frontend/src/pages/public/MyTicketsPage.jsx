@@ -62,6 +62,18 @@ export default function MyTicketsPage() {
           </div>
         </div>
 
+        <div className="mb-8 p-4 bg-primary-container/30 border border-primary/20 rounded-xl flex items-start gap-3">
+          <div className="p-1.5 bg-primary/20 text-primary rounded-lg shrink-0 mt-0.5">
+            <Clock size={16} />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-on-surface">Lưu ý về thời gian nhận vé</p>
+            <p className="text-xs text-on-surface-variant mt-1">
+              Hệ thống của chúng tôi xuất vé hoàn toàn tự động. Nếu bạn vừa thanh toán thành công nhưng chưa thấy vé ở đây, xin vui lòng đợi thêm ít phút và tải lại trang.
+            </p>
+          </div>
+        </div>
+
         {tickets.length === 0 ? (
           <div className="py-20 flex flex-col items-center justify-center border-2 border-dashed border-outline-variant rounded-2xl bg-surface max-w-lg mx-auto">
             <div className="w-20 h-20 bg-surface-container rounded-full flex items-center justify-center text-outline-variant mb-6">
@@ -102,11 +114,11 @@ export default function MyTicketsPage() {
                       )}
                       <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant bg-surface-container border border-outline-variant p-2 rounded-lg">
                         <span className={`px-2 py-0.5 rounded-full font-bold uppercase tracking-wider text-[10px] ${
-                          ticket.status === 'PAID' ? 'bg-primary-container text-on-primary-container border-primary text-primary border border-primary' : 
+                          ticket.status === 'SUCCESS' ? 'bg-primary-container text-on-primary-container border-primary text-primary border border-primary' : 
                           ticket.status === 'PENDING' ? 'bg-secondary-container text-on-secondary-container text-secondary border border-secondary' : 
                           'bg-error-container text-on-error-container text-error border border-error'
                         }`}>
-                          {ticket.status === 'PAID' ? t('ticket.statusPaid') : ticket.status === 'PENDING' ? t('ticket.statusPending') : t('ticket.statusCancelled')}
+                          {ticket.status === 'SUCCESS' ? t('ticket.statusPaid') : ticket.status === 'PENDING' ? t('ticket.statusPending') : t('ticket.statusCancelled')}
                         </span>
                       </div>
                     </div>
@@ -126,7 +138,7 @@ export default function MyTicketsPage() {
                   
                   {/* Ticket Bottom (QR) */}
                   <div className="p-6 bg-surface flex flex-col items-center justify-center text-center">
-                    {ticket.status === 'PAID' && (!ticket.expiryDate || new Date(ticket.expiryDate) > new Date()) ? (
+                    {ticket.status === 'SUCCESS' && (!ticket.expiryDate || new Date(ticket.expiryDate) > new Date()) ? (
                       <>
                         <div className={`transition-all duration-500 bg-white p-2 rounded-2xl shadow-inner ${isSelected ? 'scale-110 mb-6' : 'scale-100 mb-4'}`}>
                           <TicketQR data={ticket.qrData} size={isSelected ? 180 : 120} />
@@ -145,7 +157,7 @@ export default function MyTicketsPage() {
                       <div className="py-8 flex flex-col items-center opacity-50">
                         <QrCode size={48} className="mb-2" />
                         <span className="text-sm font-bold">
-                          {ticket.status === 'PENDING' ? t('ticket.notPaid') : ticket.status === 'CANCELLED' ? t('ticket.statusCancelled') : t('ticket.expired')}
+                          {ticket.status === 'PENDING' ? t('ticket.notPaid') : ticket.status === 'CANCEL' ? t('ticket.statusCancelled') : t('ticket.expired')}
                         </span>
                       </div>
                     )}

@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { LanguageProvider } from './contexts/LanguageContext';
@@ -10,6 +10,8 @@ import AuthLayout from './layouts/AuthLayout';
 import AdminLayout from './layouts/AdminLayout';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import RootErrorBoundary from './components/RootErrorBoundary/RootErrorBoundary';
+import { LoadingSpinner } from './components/LoadingSpinner/LoadingSpinner';
+import { useAuth } from './contexts/AuthContext';
 
 import HomePage from './pages/public/HomePage';
 import ConcertDetailPage from './pages/public/ConcertDetailPage';
@@ -18,6 +20,7 @@ import PaymentResultPage from './pages/public/PaymentResultPage';
 import PendingOrderPage from './pages/public/PendingOrderPage';
 import MyTicketsPage from './pages/public/MyTicketsPage';
 import ProfilePage from './pages/public/ProfilePage';
+import TransactionHistoryPage from './pages/public/TransactionHistoryPage';
 import SettingsPage from './pages/public/SettingsPage';
 import CartPage from './pages/public/CartPage';
 import ArtistsPage from './pages/public/ArtistsPage';
@@ -51,7 +54,7 @@ function AdminOnlyGuard({ children }) {
 
 function CheckerGuard({ children }) {
   return (
-    <ProtectedRoute allowedRoles={['CHECKER', 'ADMIN']}>
+    <ProtectedRoute allowedRoles={['CHECKER']}>
       {children}
     </ProtectedRoute>
   );
@@ -59,10 +62,32 @@ function CheckerGuard({ children }) {
 
 function AudienceGuard({ children }) {
   return (
-    <ProtectedRoute allowedRoles={['AUDIENCE', 'ORGANIZER', 'ADMIN']}>
+    <ProtectedRoute allowedRoles={['AUDIENCE']}>
       {children}
     </ProtectedRoute>
   );
+}
+
+function PublicRoleGate({ children }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (user?.role === 'CHECKER') {
+    return <Navigate to="/checkin" replace />;
+  }
+
+  if (user?.role === 'ADMIN' || user?.role === 'ORGANIZER') {
+    return <Navigate to="/admin" replace />;
+  }
+
+  return children;
 }
 
 const router = createBrowserRouter([
@@ -71,17 +96,17 @@ const router = createBrowserRouter([
     element: <MainLayout />,
     errorElement: <RootErrorBoundary />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: 'concerts', element: <ConcertsPage /> },
-      { path: 'concerts/:id', element: <ConcertDetailPage /> },
-      { path: 'artists', element: <ArtistsPage /> },
-      { path: 'cart', element: <CartPage /> },
+      { index: true, element: <PublicRoleGate><HomePage /></PublicRoleGate> },
+      { path: 'concerts', element: <PublicRoleGate><ConcertsPage /></PublicRoleGate> },
+      { path: 'concerts/:id', element: <PublicRoleGate><ConcertDetailPage /></PublicRoleGate> },
+      { path: 'artists', element: <PublicRoleGate><ArtistsPage /></PublicRoleGate> },
+      { path: 'cart', element: <PublicRoleGate><CartPage /></PublicRoleGate> },
       {
         path: 'checkout',
-        element: <CheckoutPage />,
+        element: <AudienceGuard><CheckoutPage /></AudienceGuard>,
       },
-      { path: 'orders/pending/:id', element: <PendingOrderPage /> },
-      { path: 'payment-result', element: <PaymentResultPage /> },
+      { path: 'orders/pending/:id', element: <AudienceGuard><PendingOrderPage /></AudienceGuard> },
+      { path: 'payment-result', element: <AudienceGuard><PaymentResultPage /></AudienceGuard> },
       {
         path: 'my-tickets',
         element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
@@ -91,15 +116,20 @@ const router = createBrowserRouter([
         element: <AudienceGuard><ProfilePage /></AudienceGuard>,
       },
       {
-        path: 'settings',
-        element: <SettingsPage />,
+        path: 'history',
+        element: <AudienceGuard><TransactionHistoryPage /></AudienceGuard>,
       },
       {
-        path: 'checkin',
-        element: <CheckerGuard><CheckinPage /></CheckerGuard>,
+        path: 'settings',
+        element: <AudienceGuard><SettingsPage /></AudienceGuard>,
       },
       { path: '403', element: <ForbiddenPage /> },
     ],
+  },
+  {
+    path: '/checkin',
+    element: <CheckerGuard><CheckinPage /></CheckerGuard>,
+    errorElement: <RootErrorBoundary />,
   },
   {
     element: <AuthLayout />,

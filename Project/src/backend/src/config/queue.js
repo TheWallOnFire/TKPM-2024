@@ -21,13 +21,15 @@ const emailQueue = new Queue('email-queue', { connection });
 const csvQueue = new Queue('csv-import-queue', { connection });
 const aiQueue = new Queue('ai-bio-queue', { connection });
 const orderExpiryQueue = new Queue('order-expiry-queue', { connection });
+const ticketQueue = new Queue('ticket-generation-queue', { connection });
 
-console.log('✅ BullMQ Queues initialized: email-queue, csv-import-queue, ai-bio-queue, order-expiry-queue');
+console.log('✅ BullMQ Queues initialized: email-queue, csv-import-queue, ai-bio-queue, order-expiry-queue, ticket-generation-queue');
 
 module.exports = {
   connection,
   emailQueue,
   csvQueue,
   aiQueue,
-  orderExpiryQueue
+  orderExpiryQueue,
+  ticketQueue
 };

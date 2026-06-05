@@ -1,0 +1,35 @@
+async function ensureRuntimeSchema(sequelize) {
+  await sequelize.query('CREATE EXTENSION IF NOT EXISTS "uuid-ossp";');
+  await sequelize.query('ALTER TABLE concerts ADD COLUMN IF NOT EXISTS seat_map_config JSONB;');
+  await sequelize.query('ALTER TABLE ticket_types ADD COLUMN IF NOT EXISTS benefits TEXT;');
+
+  await sequelize.query(`
+    CREATE TABLE IF NOT EXISTS checker_assignments (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      checker_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      concert_id UUID NOT NULL REFERENCES concerts(id) ON DELETE CASCADE,
+      assigned_by UUID REFERENCES users(id),
+      created_at TIMESTAMP DEFAULT NOW(),
+      UNIQUE(checker_id, concert_id)
+    );
+  `);
+
+  await sequelize.query(`
+    CREATE TABLE IF NOT EXISTS reviews (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      concert_id UUID NOT NULL REFERENCES concerts(id) ON DELETE CASCADE,
+      organizer_id UUID NOT NULL REFERENCES users(id),
+      user_id UUID NOT NULL REFERENCES users(id),
+      rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+      comment TEXT,
+      status VARCHAR(50) DEFAULT 'PUBLISHED',
+      created_at TIMESTAMP DEFAULT NOW(),
+      UNIQUE(concert_id, user_id)
+    );
+  `);
+
+  await sequelize.query('CREATE INDEX IF NOT EXISTS idx_checker_assignments_checker ON checker_assignments(checker_id);');
+  await sequelize.query('CREATE INDEX IF NOT EXISTS idx_reviews_organizer ON reviews(organizer_id);');
+}
+
+module.exports = { ensureRuntimeSchema };

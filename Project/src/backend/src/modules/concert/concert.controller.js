@@ -1,9 +1,72 @@
-const { Concert, TicketType, GuestList, User, Order, OrderItem, Ticket, Notification, sequelize } = require('../../models');
+const { Concert, TicketType, GuestList, User, Order, OrderItem, Ticket, Notification, CheckerAssignment, sequelize } = require('../../models');
 const { aiQueue, csvQueue, emailQueue } = require('../../config/queue');
 const { getCache, setCache, deleteCache, deleteCachePattern, redis } = require('../../config/redis');
 const { Op } = require('sequelize');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const adminManagedStatuses = ['DRAFT', 'PENDING_REVIEW', 'APPROVED', 'PUBLISHED', 'REJECTED', 'CANCELLED', 'COMPLETED'];
+
+function isAdmin(req) {
+  return req.user?.role === 'ADMIN';
+}
+
+function isOrganizer(req) {
+  return req.user?.role === 'ORGANIZER';
+}
+
+async function canManageConcert(req, concertId) {
+  if (isAdmin(req)) return true;
+  if (isOrganizer(req)) {
+    const count = await Concert.count({ where: { id: concertId, createdBy: req.user.id } });
+    return count > 0;
+  }
+  return false;
+}
+
+async function canCheckConcert(req, concertId) {
+  if (isAdmin(req)) return true;
+  if (isOrganizer(req)) return canManageConcert(req, concertId);
+  if (req.user?.role === 'CHECKER') {
+    const count = await CheckerAssignment.count({ where: { concertId, checkerId: req.user.id } });
+    return count > 0;
+  }
+  return false;
+}
+
+function normalizeTicketTypePayload(tt) {
+  return {
+    name: tt.name,
+    price: Number(tt.price),
+    totalQuantity: Number(tt.totalQuantity),
+    maxPerUser: Number(tt.maxPerUser || 4),
+    saleStart: tt.saleStart ? new Date(tt.saleStart) : null,
+    saleEnd: tt.saleEnd ? new Date(tt.saleEnd) : null,
+    zoneId: tt.zoneId || tt.type || 'GA',
+    benefits: tt.benefits || null
+  };
+}
+
+function validateConcertPayload(payload) {
+  const errors = [];
+  if (!payload.title) errors.push('title is required');
+  if (!payload.description) errors.push('description is required');
+  if (!payload.artistName) errors.push('artistName is required');
+  if (!payload.venue) errors.push('venue is required');
+  if (!payload.address) errors.push('address is required');
+  if (!payload.eventDate) errors.push('eventDate is required');
+  if (!payload.saleStartDate) errors.push('saleStartDate is required');
+  if (!Array.isArray(payload.ticketTypes) || payload.ticketTypes.length === 0) {
+    errors.push('at least one ticket type is required');
+  } else {
+    payload.ticketTypes.forEach((tt, index) => {
+      if (!tt.name) errors.push(`ticketTypes[${index}].name is required`);
+      if (!tt.zoneId && !tt.type) errors.push(`ticketTypes[${index}].zoneId is required`);
+      if (!Number(tt.price) || Number(tt.price) < 0) errors.push(`ticketTypes[${index}].price is invalid`);
+      if (!Number(tt.totalQuantity) || Number(tt.totalQuantity) < 1) errors.push(`ticketTypes[${index}].totalQuantity is invalid`);
+    });
+  }
+  return errors;
+}
 
 // POST /api/concerts/:id/upload-pdf
 exports.uploadPdf = async (req, res) => {
@@ -18,6 +81,9 @@ exports.uploadPdf = async (req, res) => {
     const concert = await Concert.findByPk(concertId);
     if (!concert) {
       return res.status(404).json({ error: `Concert with ID ${concertId} not found` });
+    }
+    if (!(await canManageConcert(req, concert.id))) {
+      return res.status(403).json({ error: 'You do not have permission to manage this concert.' });
     }
 
     // Add job to BullMQ queue for AI processing
@@ -51,6 +117,9 @@ exports.importGuests = async (req, res) => {
     const concert = await Concert.findByPk(concertId);
     if (!concert) {
       return res.status(404).json({ error: `Concert with ID ${concertId} not found` });
+    }
+    if (!(await canManageConcert(req, concert.id))) {
+      return res.status(403).json({ error: 'You do not have permission to manage this concert.' });
     }
 
     const batchId = `BATCH-${Date.now()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
@@ -88,6 +157,9 @@ exports.importGuestsJson = async (req, res) => {
     const concert = await Concert.findByPk(concertId);
     if (!concert) {
       return res.status(404).json({ error: `Concert with ID ${concertId} not found` });
+    }
+    if (!(await canManageConcert(req, concert.id))) {
+      return res.status(403).json({ error: 'You do not have permission to manage this concert.' });
     }
 
     const batchId = `BATCH-JSON-${Date.now()}`;
@@ -175,7 +247,7 @@ exports.listConcerts = async (req, res) => {
       include: [{
         model: TicketType,
         as: 'ticketTypes',
-        attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'zoneId']
+        attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'zoneId', 'benefits']
       }],
       order: [['eventDate', 'ASC']],
       limit,
@@ -227,7 +299,7 @@ exports.getConcert = async (req, res) => {
         {
           model: TicketType,
           as: 'ticketTypes',
-          attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'maxPerUser', 'saleStart', 'saleEnd', 'zoneId']
+          attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'maxPerUser', 'saleStart', 'saleEnd', 'zoneId', 'benefits']
         },
         {
           model: User,
@@ -258,24 +330,33 @@ exports.getConcert = async (req, res) => {
  * ADMIN — Tạo concert mới
  */
 exports.createConcert = async (req, res) => {
-  const { title, description, artistName, venue, address, eventDate, doorsOpen, coverImage, seatMapSvg, status, saleStartDate, ticketTypes } = req.body;
+  const { title, description, artistName, artistBio, venue, address, eventDate, doorsOpen, coverImage, seatMapSvg, seatMapConfig, status, saleStartDate, ticketTypes } = req.body;
+
+  const validationErrors = validateConcertPayload(req.body);
+  if (validationErrors.length) {
+    return res.status(400).json({ error: 'Concert information is incomplete.', details: validationErrors });
+  }
 
   if (!title || !venue || !eventDate || !saleStartDate) {
     return res.status(400).json({ error: 'Thiếu thông tin bắt buộc: title, venue, eventDate, saleStartDate.' });
   }
 
   try {
+    const requestedStatus = adminManagedStatuses.includes(status) ? status : 'DRAFT';
+    const nextStatus = isOrganizer(req) ? 'PENDING_REVIEW' : requestedStatus;
     const concert = await Concert.create({
       title,
       description: description || null,
       artistName: artistName || null,
+      artistBio: artistBio || null,
       venue,
       address: address || null,
       eventDate: new Date(eventDate),
       doorsOpen: doorsOpen ? new Date(doorsOpen) : null,
       coverImage: coverImage || null,
       seatMapSvg: seatMapSvg || null,
-      status: status || 'DRAFT',
+      seatMapConfig: seatMapConfig || null,
+      status: nextStatus,
       saleStartDate: new Date(saleStartDate),
       createdBy: req.user.id
     });
@@ -285,14 +366,8 @@ exports.createConcert = async (req, res) => {
       for (const tt of ticketTypes) {
         await TicketType.create({
           concertId: concert.id,
-          name: tt.name,
-          price: tt.price,
-          totalQuantity: tt.totalQuantity,
-          remainingQuantity: tt.totalQuantity, // Initially full
-          maxPerUser: tt.maxPerUser || 4,
-          saleStart: tt.saleStart ? new Date(tt.saleStart) : null,
-          saleEnd: tt.saleEnd ? new Date(tt.saleEnd) : null,
-          zoneId: tt.zoneId
+          ...normalizeTicketTypePayload(tt),
+          remainingQuantity: Number(tt.totalQuantity)
         });
       }
     }
@@ -340,13 +415,20 @@ exports.updateConcert = async (req, res) => {
       return res.status(404).json({ error: 'Concert không tồn tại.' });
     }
 
-    // Whitelist updatable fields
-    const allowedFields = ['title', 'description', 'artistName', 'artistBio', 'venue', 'address', 'eventDate', 'doorsOpen', 'coverImage', 'seatMapSvg', 'status', 'saleStartDate'];
+    if (!(await canManageConcert(req, id))) {
+      return res.status(403).json({ error: 'You do not have permission to update this concert.' });
+    }
+
+    const allowedFields = ['title', 'description', 'artistName', 'artistBio', 'venue', 'address', 'eventDate', 'doorsOpen', 'coverImage', 'seatMapSvg', 'seatMapConfig', 'saleStartDate'];
+    if (isAdmin(req)) allowedFields.push('status');
 
     for (const field of allowedFields) {
       if (updates[field] !== undefined) {
         concert[field] = updates[field];
       }
+    }
+    if (isOrganizer(req)) {
+      concert.status = 'PENDING_REVIEW';
     }
     concert.updatedAt = new Date();
     await concert.save();
@@ -355,28 +437,20 @@ exports.updateConcert = async (req, res) => {
     if (updates.ticketTypes && Array.isArray(updates.ticketTypes)) {
       for (const tt of updates.ticketTypes) {
         if (tt.id) {
-          // Update existing
-          await TicketType.update({
-            name: tt.name,
-            price: tt.price,
-            totalQuantity: tt.totalQuantity,
-            maxPerUser: tt.maxPerUser,
-            saleStart: tt.saleStart,
-            saleEnd: tt.saleEnd,
-            zoneId: tt.zoneId
-          }, { where: { id: tt.id, concertId: id } });
+          const existing = await TicketType.findOne({ where: { id: tt.id, concertId: id } });
+          if (existing) {
+            const nextTotal = Number(tt.totalQuantity);
+            const sold = Math.max(0, Number(existing.totalQuantity || 0) - Number(existing.remainingQuantity || 0));
+            await TicketType.update({
+              ...normalizeTicketTypePayload(tt),
+              remainingQuantity: Math.max(0, nextTotal - sold)
+            }, { where: { id: tt.id, concertId: id } });
+          }
         } else {
-          // Create new
           await TicketType.create({
             concertId: id,
-            name: tt.name,
-            price: tt.price,
-            totalQuantity: tt.totalQuantity,
-            remainingQuantity: tt.totalQuantity,
-            maxPerUser: tt.maxPerUser || 4,
-            saleStart: tt.saleStart || null,
-            saleEnd: tt.saleEnd || null,
-            zoneId: tt.zoneId
+            ...normalizeTicketTypePayload(tt),
+            remainingQuantity: Number(tt.totalQuantity)
           });
         }
       }
@@ -425,6 +499,10 @@ exports.deleteConcert = async (req, res) => {
   }
 
   try {
+    if (!(await canManageConcert(req, id))) {
+      return res.status(403).json({ error: 'You do not have permission to cancel this concert.' });
+    }
+
     const io = req.app.get('io');
     const summary = await concertService.cancelConcert(id, io);
 
@@ -455,6 +533,10 @@ exports.getGuests = async (req, res) => {
     const concert = await Concert.findByPk(id);
     if (!concert) {
       return res.status(404).json({ error: 'Concert không tồn tại.' });
+    }
+
+    if (!(await canCheckConcert(req, id))) {
+      return res.status(403).json({ error: 'You do not have permission to view this guest list.' });
     }
 
     const { count, rows } = await GuestList.findAndCountAll({
@@ -500,7 +582,7 @@ exports.getTicketTypes = async (req, res) => {
 
     const ticketTypes = await TicketType.findAll({
       where: { concertId: id },
-      attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'maxPerUser', 'zoneId']
+      attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'maxPerUser', 'zoneId', 'benefits']
     });
 
     if (!ticketTypes || ticketTypes.length === 0) {

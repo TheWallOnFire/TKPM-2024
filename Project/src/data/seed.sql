@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS concerts (
   doors_open TIMESTAMP,
   cover_image VARCHAR(255),
   seat_map_svg TEXT,
+  seat_map_config JSONB,
   status VARCHAR(50) DEFAULT 'DRAFT',
   sale_start_date TIMESTAMP NOT NULL,
   created_by UUID REFERENCES users(id),
@@ -56,6 +57,7 @@ CREATE TABLE IF NOT EXISTS ticket_types (
   sale_start TIMESTAMP,
   sale_end TIMESTAMP,
   zone_id VARCHAR(50) NOT NULL,
+  benefits TEXT,
   "createdAt" TIMESTAMP DEFAULT NOW(),
   "updatedAt" TIMESTAMP DEFAULT NOW()
 );
@@ -167,6 +169,31 @@ CREATE TABLE IF NOT EXISTS event_metrics (
   conversion_rate DECIMAL(5,2) DEFAULT 0,
   created_at TIMESTAMP DEFAULT NOW()
 );
+
+
+CREATE TABLE IF NOT EXISTS checker_assignments (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  checker_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  concert_id UUID NOT NULL REFERENCES concerts(id) ON DELETE CASCADE,
+  assigned_by UUID REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(checker_id, concert_id)
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  concert_id UUID NOT NULL REFERENCES concerts(id) ON DELETE CASCADE,
+  organizer_id UUID NOT NULL REFERENCES users(id),
+  user_id UUID NOT NULL REFERENCES users(id),
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT,
+  status VARCHAR(50) DEFAULT 'PUBLISHED',
+  created_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(concert_id, user_id)
+);
+
+ALTER TABLE concerts ADD COLUMN IF NOT EXISTS seat_map_config JSONB;
+ALTER TABLE ticket_types ADD COLUMN IF NOT EXISTS benefits TEXT;
 -- -- Create an artists table
 -- CREATE TABLE artists (
 --   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -191,6 +218,7 @@ CREATE TABLE IF NOT EXISTS event_metrics (
 --   capacity INTEGER
 -- );
 
+
 -- Create indexes for performance
 CREATE INDEX IF NOT EXISTS idx_tickets_qr_code ON tickets(qr_code);
 CREATE INDEX IF NOT EXISTS idx_tickets_order_id ON tickets(order_id);
@@ -201,13 +229,15 @@ CREATE INDEX IF NOT EXISTS idx_ticket_types_concert_id ON ticket_types(concert_i
 CREATE INDEX IF NOT EXISTS idx_guest_list_concert_id ON guest_list(concert_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
 CREATE INDEX IF NOT EXISTS idx_event_metrics_concert_date ON event_metrics(concert_id, metric_date);
+CREATE INDEX IF NOT EXISTS idx_checker_assignments_checker ON checker_assignments(checker_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_organizer ON reviews(organizer_id);
 
 -- =============================================
 -- SEED DATA
 -- =============================================
 
 -- Clear existing data
-TRUNCATE TABLE event_metrics, check_in_sync, notifications, guest_list, tickets, order_items, orders, ticket_types, concerts, users RESTART IDENTITY CASCADE;
+TRUNCATE TABLE reviews, checker_assignments, event_metrics, check_in_sync, notifications, guest_list, tickets, order_items, orders, ticket_types, concerts, users RESTART IDENTITY CASCADE;
 
 -- 1. Users (Admin, Checker, Organizers, Audiences)
 -- Password for all is '123456Aa' (bcrypt hash generated via bcrypt.hash('123456Aa', 10))
@@ -250,7 +280,7 @@ VALUES
     'Phường Mỹ Đình 1, Quận Nam Từ Liêm, Hà Nội',
     '2025-08-15 19:00:00',
     '2025-08-15 17:00:00',
-    '/images/concert-atsh.jpg',
+    'https://images.unsplash.com/photo-1540039155733-d7696d4ebc59?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 200,500 Q 400,200 600,500" fill="none" stroke="#ec4899" stroke-width="50"/></svg>',
     'PUBLISHED',
     '2025-07-01 10:00:00',
@@ -266,7 +296,7 @@ VALUES
     '138 Đào Duy Từ, Phường 6, Quận 10, TP.HCM',
     '2025-11-10 18:00:00',
     '2025-11-10 15:30:00',
-    '/images/concert-cddgrs.jpg',
+    'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><circle cx="400" cy="300" r="200" fill="none" stroke="#f59e0b" stroke-width="40"/></svg>',
     'PUBLISHED',
     '2025-09-01 08:00:00',
@@ -282,7 +312,7 @@ VALUES
     '799 Nguyễn Văn Linh, Tân Phú, Quận 7, TP.HCM',
     '2025-10-20 19:30:00',
     '2025-10-20 17:00:00',
-    '/images/concert-rapviet.jpg',
+    'https://images.unsplash.com/photo-1493225457124-a1a2a5f56468?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><rect x="200" y="200" width="400" height="200" fill="none" stroke="#10b981" stroke-width="20"/></svg>',
     'PUBLISHED',
     '2025-09-15 10:00:00',
@@ -298,7 +328,7 @@ VALUES
     '1 Lữ Gia, Phường 15, Quận 11, TP.HCM',
     '2025-09-05 20:00:00',
     '2025-09-05 18:00:00',
-    '/images/concert-tms.jpg',
+    'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><polygon points="400,100 700,500 100,500" fill="none" stroke="#8b5cf6" stroke-width="30"/></svg>',
     'PUBLISHED',
     '2025-08-01 12:00:00',
@@ -314,7 +344,7 @@ VALUES
     'QL1A, Hoàng Liệt, Hoàng Mai, Hà Nội',
     '2025-07-20 16:00:00',
     '2025-07-20 14:00:00',
-    '/images/concert-edm.jpg',
+    'https://images.unsplash.com/photo-1470229722913-7c092b893a77?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><circle cx="400" cy="300" r="250" fill="none" stroke="#00dbe9" stroke-width="20"/></svg>',
     'PUBLISHED',
     '2025-06-01 10:00:00',
@@ -330,7 +360,7 @@ VALUES
     'Trần Hưng Đạo, Phường 10, Đà Lạt',
     '2025-08-10 19:30:00',
     '2025-08-10 18:30:00',
-    '/images/concert-lofi.jpg',
+    'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><rect x="100" y="100" width="600" height="400" fill="none" stroke="#ffade1" stroke-width="15"/></svg>',
     'PUBLISHED',
     '2025-07-15 09:00:00',
@@ -346,7 +376,7 @@ VALUES
     'Phường Mỹ Đình 1, Quận Nam Từ Liêm, Hà Nội',
     '2025-12-05 19:00:00',
     '2025-12-05 16:00:00',
-    '/images/concert-kpop.jpg',
+    'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><polygon points="400,50 750,550 50,550" fill="none" stroke="#ff30d4" stroke-width="25"/></svg>',
     'PUBLISHED',
     '2025-10-01 10:00:00',
@@ -362,7 +392,7 @@ VALUES
     '01 Tràng Tiền, Hoàn Kiếm, Hà Nội',
     '2025-09-20 20:00:00',
     '2025-09-20 19:00:00',
-    '/images/concert-jazz.jpg',
+    'https://images.unsplash.com/photo-1511192336575-5a79af67a629?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 100,300 C 300,100 500,500 700,300" fill="none" stroke="#00767e" stroke-width="20"/></svg>',
     'PUBLISHED',
     '2025-08-01 08:00:00',
@@ -378,7 +408,7 @@ VALUES
     '2 Đinh Tiên Hoàng, Đa Kao, Quận 1, TP.HCM',
     '2025-11-25 18:30:00',
     '2025-11-25 17:00:00',
-    '/images/concert-rock.jpg',
+    'https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><line x1="100" y1="100" x2="700" y2="500" stroke="#ffb4ab" stroke-width="30"/><line x1="700" y1="100" x2="100" y2="500" stroke="#ffb4ab" stroke-width="30"/></svg>',
     'PUBLISHED',
     '2025-10-15 12:00:00',
@@ -394,7 +424,7 @@ VALUES
     '240 Đường 3 Tháng 2, Phường 12, Quận 10, TP.HCM',
     '2025-12-28 20:00:00',
     '2025-12-28 19:00:00',
-    '/images/concert-comedy.jpg',
+    'https://images.unsplash.com/photo-1585699324551-f6c309eedeca?auto=format&fit=crop&q=80&w=1200',
     '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="600" fill="#121214"/><path d="M 200,400 Q 400,500 600,400" fill="none" stroke="#f1daff" stroke-width="25"/></svg>',
     'DRAFT',
     '2025-11-01 10:00:00',
@@ -455,6 +485,28 @@ VALUES
   ('d0000000-0000-0000-0000-000000000029', 'e0000000-0000-0000-0000-000000000010', 'VIP', 2500000.00, 500, 500, 4, 'ZONE_VIP'),
   ('d0000000-0000-0000-0000-000000000030', 'e0000000-0000-0000-0000-000000000010', 'Normal', 800000.00, 1500, 1500, 6, 'ZONE_NORMAL')
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE concerts
+SET seat_map_config = '{
+  "zones": [
+    {"id":"SVIP","label":"SVIP","side":"center","level":"floor","color":"#ec4899"},
+    {"id":"VIP","label":"VIP","side":"center","level":"floor","color":"#f59e0b"},
+    {"id":"CAT1","label":"CAT 1","side":"left-right","level":"lower","color":"#06b6d4"},
+    {"id":"CAT2","label":"CAT 2","side":"left-right","level":"upper","color":"#10b981"},
+    {"id":"GA","label":"GA","side":"rear","level":"upper","color":"#8b5cf6"}
+  ]
+}'::jsonb
+WHERE seat_map_config IS NULL;
+
+UPDATE ticket_types
+SET benefits = CASE
+  WHEN zone_id ILIKE '%SVIP%' OR zone_id ILIKE '%VVIP%' THEN 'VIP lounge, priority gate, welcome fruit, dedicated photo area, premium gift'
+  WHEN zone_id ILIKE '%VIP%' OR zone_id ILIKE '%DIAMOND%' OR zone_id ILIKE '%PLAT%' THEN 'Priority gate, better viewing area, welcome drink, event gift'
+  WHEN zone_id ILIKE '%CAT1%' OR zone_id ILIKE '%FAN%' THEN 'Near-stage viewing area, priority merchandise queue'
+  WHEN zone_id ILIKE '%CAT2%' THEN 'Reserved upper/lower tier zone, standard entry'
+  ELSE 'Standard entry'
+END
+WHERE benefits IS NULL;
 
 -- 4. Orders
 INSERT INTO orders (id, user_id, concert_id, total_amount, status, idempotency_key, payment_method, payment_ref, created_at, paid_at)
@@ -563,5 +615,22 @@ VALUES
   ('e0000000-0000-0000-0000-000000000002', '2026-05-29', 10100, 5600, 4.05),
   ('e0000000-0000-0000-0000-000000000003', '2026-06-02', 8700, 4900, 3.75),
   ('e0000000-0000-0000-0000-000000000007', '2026-06-03', 15500, 8800, 4.90);
+
+INSERT INTO checker_assignments (checker_id, concert_id, assigned_by)
+VALUES
+  ('c0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000001')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO reviews (concert_id, organizer_id, user_id, rating, comment, status, created_at)
+VALUES
+  ('e0000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 5, 'Check-in smooth, stage production was professional, and SVIP benefits matched the description.', 'PUBLISHED', '2026-06-03 10:00:00'),
+  ('e0000000-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000003', 4, 'Good show and clear seating zones. Food counter queue could be improved.', 'PUBLISHED', '2026-06-03 10:10:00'),
+  ('e0000000-0000-0000-0000-000000000005', '11111111-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000004', 5, 'Fast entry, strong lighting, and the organizer handled crowd flow well.', 'PUBLISHED', '2026-06-03 10:20:00'),
+  ('e0000000-0000-0000-0000-000000000009', '11111111-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000003', 4, 'Sound quality was solid and fan zone placement was easy to understand.', 'PUBLISHED', '2026-06-03 10:30:00')
+ON CONFLICT DO NOTHING;
 
 SELECT 'TicketBox seed data loaded successfully!' AS status;

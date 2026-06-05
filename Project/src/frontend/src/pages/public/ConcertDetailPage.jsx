@@ -50,6 +50,8 @@ export default function ConcertDetailPage() {
   const [loading, setLoading] = useState(true);
   const [selectedType, setSelectedType] = useState(null);
   const [quantity, setQuantity] = useState(1);
+  const [addingToCart, setAddingToCart] = useState(false);
+  const [buyingNow, setBuyingNow] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
   const [countdown, setCountdown] = useState(null);
 
@@ -110,14 +112,21 @@ export default function ConcertDetailPage() {
     ticketRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const handleBuy = () => {
+  const handleAddToCart = async () => {
     if (!selectedTicket) return;
-    navigate('/checkout', { state: {
-      concertId: concert.id, concertTitle: concert.title, concertDate: concert.eventDate || concert.date,
-      venue: concert.venue, ticketTypeId: selectedTicket.id, ticketType: selectedTicket.type,
-      ticketTypeName: selectedTicket.name, unitPrice: selectedTicket.price,
-      quantity, totalAmount: selectedTicket.price * quantity, color: getTicketColor(selectedTicket),
-    }});
+    setAddingToCart(true);
+    await addToCart({ ...selectedTicket, color: getTicketColor(selectedTicket) }, quantity, concert.id);
+    setAddingToCart(false);
+  };
+
+  const handleBuy = async () => {
+    if (!selectedTicket) return;
+    setBuyingNow(true);
+    const success = await addToCart({ ...selectedTicket, color: getTicketColor(selectedTicket) }, quantity, concert.id);
+    if (success) {
+      navigate('/cart');
+    }
+    setBuyingNow(false);
   };
 
   return (
@@ -221,6 +230,7 @@ export default function ConcertDetailPage() {
                     ticketTypes={concert.ticketTypes}
                     selectedType={selectedType}
                     onSelectZone={handleSelectZone}
+                    seatMapConfig={concert.seatMapConfig}
                   />
                 </div>
               )}
@@ -252,6 +262,11 @@ export default function ConcertDetailPage() {
                                 {isSoldOut ? t('concert.detail.soldOut') : t('concert.detail.available', { count: tt.remainingQuantity.toLocaleString() })}
                               </span>
                             </div>
+                            {tt.benefits && (
+                              <div className="mt-2 text-xs text-on-surface-variant leading-relaxed">
+                                {tt.benefits}
+                              </div>
+                            )}
                           </div>
                           <div className="p-5 sm:border-l border-outline-variant flex flex-row sm:flex-col items-center justify-between sm:justify-center bg-surface-container min-w-[160px]">
                             <div className="font-sora text-xl font-bold text-primary-fixed-dim">{formatCurrency(tt.price)}</div>
@@ -313,10 +328,10 @@ export default function ConcertDetailPage() {
                   </div>
 
                   <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                    <Button fullWidth size="lg" variant="outline" onClick={() => addToCart({ ...selectedTicket, color: getTicketColor(selectedTicket) }, quantity, concert.id)} className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
+                    <Button fullWidth size="lg" variant="outline" loading={addingToCart} onClick={handleAddToCart} className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
                       <ShoppingCart size={20} className="mr-2" /> {t('concert.addCart')}
                     </Button>
-                    <Button fullWidth size="lg" onClick={handleBuy} id="buy-ticket-btn" className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
+                    <Button fullWidth size="lg" loading={buyingNow} onClick={handleBuy} id="buy-ticket-btn" className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
                       <Ticket size={20} className="mr-2" /> {t('concert.buyTicket')}
                     </Button>
                   </div>

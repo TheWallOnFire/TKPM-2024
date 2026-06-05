@@ -18,8 +18,12 @@ const orderService = {
     });
   },
 
-  async getMyOrders() {
-    return api.get('/orders').then(res => res.orders || []);
+  async getMyOrders(params = {}) {
+    const query = new URLSearchParams();
+    if (params.cursor) query.append('cursor', params.cursor);
+    if (params.limit) query.append('limit', params.limit);
+    
+    return api.get(`/orders?${query.toString()}`).then(res => res);
   },
 
   async getOrderById(id) {

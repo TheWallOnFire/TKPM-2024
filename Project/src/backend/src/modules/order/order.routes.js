@@ -85,7 +85,7 @@ router.get('/', authenticateToken, orderController.listOrders);
  *       200:
  *         description: Chi tiết đơn hàng
  */
-router.get('/:id', optionalAuthenticateToken, orderController.getOrder);
+router.get('/:id', authenticateToken, orderController.getOrder);
 
 /**
  * @openapi
@@ -105,7 +105,7 @@ router.get('/:id', optionalAuthenticateToken, orderController.getOrder);
  *       200:
  *         description: Đường dẫn thanh toán
  */
-router.post('/:id/pay', optionalAuthenticateToken, orderController.payOrder);
+router.post('/:id/pay', authenticateToken, orderController.payOrder);
 
 /**
  * @openapi
@@ -127,6 +127,6 @@ router.post('/:id/pay', optionalAuthenticateToken, orderController.payOrder);
  *       400:
  *         description: Đơn hàng không thể hủy
  */
-router.post('/:id/cancel', optionalAuthenticateToken, orderController.cancelOrder);
+router.post('/:id/cancel', authenticateToken, orderController.cancelOrder);
 
 module.exports = router;
