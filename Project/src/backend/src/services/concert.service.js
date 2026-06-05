@@ -1,5 +1,5 @@
 const { Concert, TicketType, Order, OrderItem, Ticket, sequelize } = require('../models');
-const { getCache, setCache, deleteCache, deleteCachePattern, redis } = require('../config/redis');
+const { deleteCache, deleteCachePattern, redis } = require('../config/redis');
 const notificationDispatcher = require('./notification/NotificationDispatcher');
 
 class ConcertService {

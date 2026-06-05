@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const orderController = require('./order.controller');
-const { authenticateToken, optionalAuthenticateToken } = require('../../middleware/auth.middleware');
+const { authenticateToken } = require('../../middleware/auth.middleware');
 
 /**
  * @openapi
@@ -42,6 +42,17 @@ const { authenticateToken, optionalAuthenticateToken } = require('../../middlewa
  *       400:
  *         description: Lỗi validation hoặc hết vé
  */
+/**
+ * @openapi
+ * /api/orders/validate-cart:
+ *   post:
+ *     summary: Kiểm tra giỏ hàng có hợp lệ không
+ *     tags: [General - Order]
+ *     security:
+ *       - bearerAuth: []
+ */
+router.post('/validate-cart', authenticateToken, orderController.validateCart);
+
 router.post('/', authenticateToken, orderController.createOrder);
 
 /**

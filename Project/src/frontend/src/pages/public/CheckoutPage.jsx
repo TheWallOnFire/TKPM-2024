@@ -17,6 +17,7 @@ export default function CheckoutPage() {
 
   const { isAuthenticated, user } = useAuth();
   const [paymentMethod, setPaymentMethod] = useState('VNPAY');
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [guestName, setGuestName] = useState(user?.fullName || '');
   const [guestEmail, setGuestEmail] = useState(user?.email || '');
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
@@ -24,50 +25,93 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [timeLeft, setTimeLeft] = useState(10 * 60); // 10 min local countdown
 
+  const PAYMENT_METHODS = [
+    { key: 'VNPAY', label: 'VNPAY', desc: t('checkout.paymentDescVnpay') || 'Thanh toán qua ví VNPAY hoặc Thẻ ngân hàng', icon: '💳', color: 'bg-primary-container text-on-primary-container text-primary' },
+    { key: 'MOCK', label: 'Thanh toán Mẫu (Test)', desc: 'Bỏ qua thanh toán, chuyển thẳng sang trạng thái chờ xác nhận', icon: '🧪', color: 'bg-secondary-container text-on-secondary-container text-secondary' },
+  ];
+
+  const selectedMethod = PAYMENT_METHODS.find(m => m.key === paymentMethod) || PAYMENT_METHODS[0];
+
+  const [createdOrderId, setCreatedOrderId] = useState(null);
+  const [createdOrderData, setCreatedOrderData] = useState(null);
+  const [initError, setInitError] = useState('');
+  const initAttempted = React.useRef(false); // prevent double init in strict mode
+
   useEffect(() => {
-    if (!order) { navigate('/'); return; }
-    const timer = setInterval(() => {
-      setTimeLeft(t => {
-        if (t <= 1) { clearInterval(timer); navigate('/'); return 0; }
-        return t - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [order, navigate]);
+    if (!order || initAttempted.current) return;
+    initAttempted.current = true;
+
+    if (!isAuthenticated) {
+      setInitError(t('checkout.error.missingInfo') || 'Vui lòng đăng nhập để đặt vé');
+      return;
+    }
+
+    const initOrder = async () => {
+      try {
+        const itemsPayload = order.cartItems 
+          ? order.cartItems.map(i => ({ ticketTypeId: i.ticketTypeId, quantity: i.quantity }))
+          : [{ ticketTypeId: order.ticketTypeId, quantity: order.quantity }];
+
+        const result = await orderService.createOrder({
+          concertId: order.concertId,
+          items: itemsPayload,
+          idempotencyKey: `order-${Date.now()}-${Math.random()}`,
+          guestName: user?.fullName || '',
+          guestEmail: user?.email || '',
+          guestPhone: user?.phone || '',
+          guestFacebook: user?.facebookLink || ''
+        });
+
+        setCreatedOrderId(result.order.id);
+        setCreatedOrderData(result.order);
+
+        // Calculate timer
+        const createdAtTime = new Date(result.order.createdAt).getTime();
+        const expiryTime = createdAtTime + 10 * 60 * 1000 + 30000;
+
+        const timer = setInterval(() => {
+          setTimeLeft(t => {
+            const diff = Math.floor((expiryTime - Date.now()) / 1000);
+            if (diff <= 0) {
+              clearInterval(timer);
+              navigate('/');
+              return 0;
+            }
+            return diff;
+          });
+        }, 1000);
+
+        return () => clearInterval(timer);
+      } catch (err) {
+        setInitError(err.response?.data?.error || err.message || 'Lỗi khi khởi tạo đơn hàng');
+      }
+    };
+
+    initOrder();
+  }, [order, navigate, isAuthenticated, user]);
 
   if (!order) return null;
 
-  const mins = Math.floor(timeLeft / 60);
-  const secs = timeLeft % 60;
+  const mins = Math.floor(Math.max(0, timeLeft) / 60);
+  const secs = Math.max(0, timeLeft) % 60;
 
   const handlePlaceOrder = async () => {
+    if (!createdOrderId) return;
     setLoading(true);
     try {
-      if (!isAuthenticated && (!guestName || !guestEmail || !guestPhone)) {
-        throw new Error(t('checkout.error.missingInfo'));
+      if (paymentMethod === 'MOCK') {
+        await orderService.markValidating(createdOrderId);
+        navigate(`/orders/pending/${createdOrderId}`);
+      } else {
+        const result = await orderService.payOrder(createdOrderId);
+        if (result.payment && result.payment.paymentUrl) {
+          window.location.href = result.payment.paymentUrl;
+        } else {
+          navigate(`/orders/pending/${createdOrderId}`);
+        }
       }
-
-      // Convert cartItems format or single item format to what the backend expects
-      const itemsPayload = order.cartItems 
-        ? order.cartItems.map(i => ({ ticketTypeId: i.ticketTypeId, quantity: i.quantity }))
-        : [{ ticketTypeId: order.ticketTypeId, quantity: order.quantity }];
-
-      const result = await orderService.createOrder({
-        concertId: order.concertId,
-        items: itemsPayload,
-        idempotencyKey: `order-${Date.now()}-${Math.random()}`,
-        guestName,
-        guestEmail,
-        guestPhone,
-        guestFacebook
-      });
-
-      // Clear cart items that were successfully ordered
-      // (This requires importing useCart, but let's assume they clear it later or we can do it if they navigate back to cart)
-      
-      navigate(`/orders/pending/${result.order.id}`);
     } catch (err) {
-      alert(err.message || t('checkout.error.createOrderFailed'));
+      alert(err.response?.data?.error || err.message || t('checkout.error.createOrderFailed'));
     } finally {
       setLoading(false);
     }
@@ -82,7 +126,21 @@ export default function CheckoutPage() {
         
         <h2 className="font-sora text-3xl md:text-4xl font-bold mb-8">{t('checkout.title')}</h2>
 
-        <div className="bg-warning/10 border border-warning/30 rounded-xl p-4 flex items-center justify-center gap-3 text-warning font-semibold mb-8 shadow-sm">
+        {initError ? (
+          <div className="bg-error-container text-on-error-container p-6 rounded-2xl flex flex-col items-center justify-center text-center gap-4 shadow-sm border border-error/20">
+            <Shield size={48} className="text-error" />
+            <h3 className="font-sora text-xl font-bold">Không thể khởi tạo đơn hàng</h3>
+            <p className="font-medium text-sm max-w-md">{initError}</p>
+            <Button onClick={() => navigate(-1)} variant="outline" className="mt-2">Quay lại</Button>
+          </div>
+        ) : !createdOrderId ? (
+          <div className="flex flex-col items-center justify-center py-20 gap-4">
+            <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+            <p className="text-on-surface-variant font-medium text-sm animate-pulse">Đang giữ chỗ vé cho bạn...</p>
+          </div>
+        ) : (
+          <>
+            <div className="bg-warning/10 border border-warning/30 rounded-xl p-4 flex items-center justify-center gap-3 text-warning font-semibold mb-8 shadow-sm">
           <Clock size={20} className="animate-pulse" />
           <span>{t('checkout.ticketHoldTime')} <strong className="font-sora text-xl ml-2">{String(mins).padStart(2,'0')}:{String(secs).padStart(2,'0')}</strong></span>
         </div>
@@ -181,28 +239,18 @@ export default function CheckoutPage() {
               <h4 className="font-sora font-bold text-lg mb-6 pb-2 border-b border-outline-variant">{t('checkout.paymentMethod')}</h4>
               
               <div className="flex flex-col gap-4 mb-8 flex-1">
-                {[
-                  { key: 'VNPAY', label: 'VNPAY', desc: t('checkout.paymentDescVnpay'), icon: '💳', color: 'bg-primary-container text-on-primary-container border-primary border-primary text-primary' },
-                ].map(m => (
-                  <button key={m.key}
-                    className={`flex items-center p-4 rounded-xl border-2 text-left transition-all duration-300
-                      ${paymentMethod === m.key 
-                        ? `border-primary bg-primary/5 shadow-[0_4px_20px_rgba(157,0,255,0.15)]` 
-                        : 'border-outline-variant bg-surface-container hover:border-outline-variant'}`}
-                    onClick={() => setPaymentMethod(m.key)}>
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl mr-4 ${m.color}`}>
-                      {m.icon}
-                    </div>
-                    <div className="flex-1">
-                      <div className="font-bold text-on-surface text-base">{m.label}</div>
-                      <div className="text-xs text-on-surface-variant font-medium mt-0.5">{m.desc}</div>
-                    </div>
-                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors
-                      ${paymentMethod === m.key ? 'border-primary' : 'border-outline-variant'}`}>
-                      {paymentMethod === m.key && <div className="w-3 h-3 rounded-full bg-primary" />}
-                    </div>
+                <div className="flex items-center p-4 rounded-xl border-2 text-left border-primary bg-primary/5 shadow-[0_4px_20px_rgba(157,0,255,0.15)] transition-all">
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl mr-4 ${selectedMethod.color}`}>
+                    {selectedMethod.icon}
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-bold text-on-surface text-base">{selectedMethod.label}</div>
+                    <div className="text-xs text-on-surface-variant font-medium mt-0.5">{selectedMethod.desc}</div>
+                  </div>
+                  <button onClick={() => setIsPaymentModalOpen(true)} className="text-primary font-bold text-sm bg-primary/10 hover:bg-primary/20 rounded-lg px-4 py-2 transition-colors ml-2 shrink-0">
+                    Thay đổi
                   </button>
-                ))}
+                </div>
               </div>
 
               <div className="flex items-center justify-center gap-2 text-xs font-semibold text-success bg-success/10 py-3 px-4 rounded-lg border border-success/20 mb-6">
@@ -215,7 +263,45 @@ export default function CheckoutPage() {
             </div>
           </div>
         </div>
+        </>
+        )}
       </div>
+
+      {isPaymentModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-surface border border-outline-variant rounded-2xl w-full max-w-md p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+            <h3 className="font-sora text-xl font-bold mb-4">Chọn phương thức thanh toán</h3>
+            <div className="flex flex-col gap-3">
+              {PAYMENT_METHODS.map(m => (
+                <button key={m.key}
+                  className={`flex items-center p-4 rounded-xl border-2 text-left transition-all duration-300
+                    ${paymentMethod === m.key 
+                      ? 'border-primary bg-primary/5' 
+                      : 'border-outline-variant bg-surface-container hover:border-outline-variant hover:bg-surface-container-highest'}`}
+                  onClick={() => {
+                    setPaymentMethod(m.key);
+                    setIsPaymentModalOpen(false);
+                  }}>
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl mr-4 ${m.color}`}>
+                    {m.icon}
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-bold text-on-surface text-base">{m.label}</div>
+                    <div className="text-xs text-on-surface-variant font-medium mt-0.5">{m.desc}</div>
+                  </div>
+                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors
+                    ${paymentMethod === m.key ? 'border-primary' : 'border-outline-variant'}`}>
+                    {paymentMethod === m.key && <div className="w-3 h-3 rounded-full bg-primary" />}
+                  </div>
+                </button>
+              ))}
+            </div>
+            <div className="mt-6 flex justify-end">
+              <Button variant="outline" onClick={() => setIsPaymentModalOpen(false)}>Đóng</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

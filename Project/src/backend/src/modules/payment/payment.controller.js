@@ -1,7 +1,5 @@
-const { Order, OrderItem, TicketType, Ticket, User, Notification, sequelize } = require('../../models');
-const { emailQueue } = require('../../config/queue');
+const { Order, OrderItem, TicketType, sequelize } = require('../../models');
 const Redis = require('ioredis');
-const crypto = require('crypto');
 
 const redisHost = process.env.REDIS_HOST || 'localhost';
 const redisPort = parseInt(process.env.REDIS_PORT || '6379', 10);
@@ -13,6 +11,20 @@ exports.handleWebhook = async (req, res) => {
 
   if (!orderId || !status) {
     return res.status(400).json({ error: 'Missing required parameters: orderId, status' });
+  }
+
+  // Verify signature using the factory pattern
+  try {
+    const { getPaymentGateway } = require('./gateways/payment.factory');
+    const provider = paymentMethod || process.env.PAYMENT_PROVIDER || 'MOCK';
+    const gateway = getPaymentGateway(provider);
+
+    if (!gateway.verifyWebhookSignature(req.body)) {
+      return res.status(400).json({ error: 'Invalid webhook signature' });
+    }
+  } catch (err) {
+    console.error(`[Payment Webhook] Gateway error: ${err.message}`);
+    return res.status(500).json({ error: 'Gateway configuration error' });
   }
 
   const transaction = await sequelize.transaction();
@@ -49,6 +61,13 @@ exports.handleWebhook = async (req, res) => {
         status: 'SUCCESS',
         payload: req.body
       }, { transaction });
+
+      for (const item of order.items) {
+        await TicketType.decrement({ remainingQuantity: item.quantity }, {
+          where: { id: item.ticketTypeId },
+          transaction
+        });
+      }
 
       await transaction.commit();
       console.log(`[Payment Webhook] Order ${orderId} marked as PAID. Enqueued ticket generation.`);
@@ -87,11 +106,6 @@ exports.handleWebhook = async (req, res) => {
     }, { transaction });
 
     for (const item of order.items) {
-      await TicketType.increment({ remainingQuantity: item.quantity }, {
-        where: { id: item.ticketTypeId },
-        transaction
-      });
-
       const redisKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
       await redis.incrby(redisKey, item.quantity);
 

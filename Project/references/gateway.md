@@ -60,4 +60,28 @@ Không phải lúc nào Bước 4 cũng suôn sẻ (do đứt cáp, server bạn
 
 * Hàm này dùng để **kiểm tra chéo (Cross-check)** trong các trường hợp: Đơn hàng quá 10 phút chưa thấy Webhook về (Worker tự động gọi hàm này để xem khách đã trả tiền chưa trước khi hủy vé).
 
-Bạn muốn chúng ta đi sâu vào kỹ thuật **Tạo chữ ký (HMAC Hash)** — phần dễ sinh ra lỗi 400 (Bad Request) nhất khi tích hợp — hay bạn muốn xem qua cấu trúc code mẫu của một API nhận Webhook trước?
+---
+
+### Kỹ thuật Tạo chữ ký (HMAC SHA256)
+
+Đây là ví dụ mã hóa bằng Node.js khi tạo chữ ký gửi cho MoMo/VNPAY:
+
+```javascript
+const crypto = require('crypto');
+
+function createSignature(dataObj, secretKey) {
+  // 1. Sắp xếp key theo thứ tự bảng chữ cái
+  const sortedKeys = Object.keys(dataObj).sort();
+  
+  // 2. Nối chuỗi định dạng key=value&key2=value2
+  const signData = sortedKeys.map(key => `${key}=${dataObj[key]}`).join('&');
+  
+  // 3. Băm chuỗi bằng HMAC_SHA256
+  const hmac = crypto.createHmac('sha256', secretKey);
+  const signature = hmac.update(Buffer.from(signData, 'utf-8')).digest('hex');
+  
+  return signature;
+}
+```
+
+Luôn đảm bảo bạn sử dụng đúng `SecretKey` được cấp và kiểm tra lại tài liệu của từng cổng thanh toán để biết chính xác các trường dữ liệu nào cần được đưa vào thuật toán băm.

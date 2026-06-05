@@ -1,6 +1,8 @@
 const CircuitBreaker = require('opossum');
 
-async function createConfiguredGatewayLink() {
+const { getPaymentGateway } = require('../modules/payment/gateways/payment.factory');
+
+async function createConfiguredGatewayLink(orderId, totalAmount) {
   const provider = (process.env.PAYMENT_PROVIDER || '').toUpperCase();
 
   if (!provider || provider === 'NONE') {
@@ -12,7 +14,12 @@ async function createConfiguredGatewayLink() {
     };
   }
 
-  throw new Error(`Payment provider ${provider} is selected but no adapter is configured.`);
+  try {
+    const gateway = getPaymentGateway(provider);
+    return await gateway.createPaymentUrl(orderId, totalAmount);
+  } catch (error) {
+    throw new Error(`Payment gateway configuration error: ${error.message}`);
+  }
 }
 
 const options = {

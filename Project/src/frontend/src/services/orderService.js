@@ -18,6 +18,13 @@ const orderService = {
     });
   },
 
+  async validateCart({ concertId, items }) {
+    return api.post('/orders/validate-cart', {
+      concertId,
+      items
+    });
+  },
+
   async getMyOrders(params = {}) {
     const query = new URLSearchParams();
     if (params.cursor) query.append('cursor', params.cursor);
@@ -40,6 +47,10 @@ const orderService = {
 
   async cancelOrder(orderId) {
     return api.post(`/orders/${orderId}/cancel`);
+  },
+
+  async markValidating(orderId) {
+    return api.post(`/payment/mark-validating/${orderId}`);
   },
 
   async getAllOrders() {

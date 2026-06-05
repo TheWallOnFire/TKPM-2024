@@ -2,7 +2,6 @@
 const { Worker } = require('bullmq');
 const Redis = require('ioredis');
 const fs = require('fs');
-const path = require('path');
 const pdfParse = require('pdf-parse');
 require('dotenv').config();
 
@@ -357,11 +356,6 @@ const aiWorker = new Worker('ai-bio-queue', async (job) => {
   }
 }, { connection });
 
-// Helper to generate a fallback bio if Gemini API key is missing or fails
-function generateFallbackBio(concert, extractedText) {
-  const snippet = extractedText.substring(0, 100).replace(/\r?\n/g, ' ') + '...';
-  return `[Giới thiệu tạo tự động] Concert '${concert.title}' diễn ra tại ${concert.venue} hứa hẹn mang đến những trải nghiệm bùng nổ cùng nghệ sĩ ${concert.artistName || 'ban nhạc'}. Thông tin trích xuất từ hồ sơ: "${snippet}" Đừng bỏ lỡ cơ hội sở hữu vé tham gia sự kiện âm nhạc hoành tráng này!`;
-}
 
 // 4. Worker for Auto Expiry Order
 const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {

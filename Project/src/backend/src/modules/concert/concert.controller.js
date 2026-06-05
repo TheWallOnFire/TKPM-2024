@@ -1,5 +1,5 @@
-const { Concert, TicketType, GuestList, User, Order, OrderItem, Ticket, Notification, CheckerAssignment, sequelize } = require('../../models');
-const { aiQueue, csvQueue, emailQueue } = require('../../config/queue');
+const { Concert, TicketType, GuestList, User, Order, OrderItem, CheckerAssignment } = require('../../models');
+const { aiQueue, csvQueue } = require('../../config/queue');
 const { getCache, setCache, deleteCache, deleteCachePattern, redis } = require('../../config/redis');
 const { Op } = require('sequelize');
 
@@ -281,7 +281,7 @@ exports.listConcerts = async (req, res) => {
  */
 exports.getConcert = async (req, res) => {
   const { id } = req.params;
-  
+
   if (!uuidRegex.test(id)) {
     return res.status(400).json({ error: 'ID concert không hợp lệ.' });
   }
@@ -313,7 +313,26 @@ exports.getConcert = async (req, res) => {
       return res.status(404).json({ error: 'Concert không tồn tại.' });
     }
 
-    const result = { concert };
+    const concertData = concert.toJSON();
+    if (concertData.ticketTypes && concertData.ticketTypes.length > 0) {
+      const { Order, OrderItem } = require('../../models');
+      for (const tt of concertData.ticketTypes) {
+        const stockKey = `concert:${id}:ticket:${tt.id}:stock`;
+        let currentStock = await redis.get(stockKey);
+        if (currentStock === null) {
+          const reservedCount = await OrderItem.sum('quantity', {
+            include: [{ model: Order, where: { concertId: id, status: ['PENDING', 'VALIDATING'] }, attributes: [] }],
+            where: { ticketTypeId: tt.id }
+          }) || 0;
+          currentStock = Math.max(0, tt.remainingQuantity - reservedCount);
+        } else {
+          currentStock = parseInt(currentStock, 10);
+        }
+        tt.remainingQuantity = currentStock;
+      }
+    }
+
+    const result = { concert: concertData };
 
     // Cache for 30 seconds (ticket quantities change more frequently)
     await setCache(cacheKey, result, 30);
@@ -605,7 +624,7 @@ exports.getTicketTypes = async (req, res) => {
     }
 
     const response = { ticketTypes: result };
-    
+
     // Cache very shortly (e.g. 5 seconds) to reduce DB load but keep it real-time enough
     await setCache(cacheKey, response, 5);
 

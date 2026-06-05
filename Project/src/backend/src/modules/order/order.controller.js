@@ -195,6 +195,18 @@ exports.createOrder = async (req, res) => {
         await redis.set(userLimitKey, existingCount);
       }
 
+      // Calculate actual available stock (remaining - reserved) for initialStock
+      const reservedCount = await OrderItem.sum('quantity', {
+        include: [{
+          model: Order,
+          where: { concertId, status: ['PENDING', 'VALIDATING'] },
+          attributes: []
+        }],
+        where: { ticketTypeId },
+        transaction
+      }) || 0;
+      const initialStock = Math.max(0, ticketType.remainingQuantity - reservedCount);
+
       const result = await redis.eval(
         LUA_SCRIPT_RESERVE_TICKET,
         2,
@@ -202,7 +214,7 @@ exports.createOrder = async (req, res) => {
         userLimitKey,
         quantity,
         ticketType.maxPerUser || 0,
-        ticketType.remainingQuantity
+        initialStock
       );
 
       if (result === -1) {
@@ -221,11 +233,6 @@ exports.createOrder = async (req, res) => {
 
       redisKeysToRevert.push({ stockKey, userLimitKey, quantity });
 
-      // Also decrement in DB
-      await TicketType.decrement({ remainingQuantity: quantity }, {
-        where: { id: ticketTypeId },
-        transaction
-      });
 
       const unitPrice = parseFloat(ticketType.price);
       totalAmount += unitPrice * quantity;
@@ -464,14 +471,7 @@ exports.cancelOrder = async (req, res) => {
 
     // Restore Redis limits and DB limits
     for (const item of order.items) {
-      // 1. Restore DB stock
-      await TicketType.increment('remainingQuantity', {
-        by: item.quantity,
-        where: { id: item.ticketTypeId },
-        transaction
-      });
-
-      // 2. Restore Redis stock and limit
+      // Restore Redis stock and limit
       const stockKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
       const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
 
@@ -492,5 +492,80 @@ exports.cancelOrder = async (req, res) => {
     }
     console.error('[Order] Cancel error:', err);
     return res.status(500).json({ error: 'Lỗi server khi hủy đơn hàng.' });
+  }
+};
+
+/**
+ * POST /api/orders/validate-cart
+ * Kiểm tra giỏ hàng có hợp lệ không trước khi vào trang thanh toán
+ */
+exports.validateCart = async (req, res) => {
+  const { concertId, items } = req.body;
+  const userId = req.user ? req.user.id : null;
+
+  if (!concertId || !items || !Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'Thiếu thông tin: concertId và items.' });
+  }
+
+  const errors = [];
+  try {
+    const requestedMap = {};
+    for (const { ticketTypeId, quantity } of items) {
+      if (!requestedMap[ticketTypeId]) requestedMap[ticketTypeId] = 0;
+      requestedMap[ticketTypeId] += quantity;
+    }
+
+    for (const [ticketTypeId, totalQty] of Object.entries(requestedMap)) {
+      const ticketType = await TicketType.findOne({ where: { id: ticketTypeId, concertId } });
+      if (!ticketType) {
+        errors.push(`Loại vé ${ticketTypeId} không tồn tại.`);
+        continue;
+      }
+
+      // 1. Check stock
+      const stockKey = `concert:${concertId}:ticket:${ticketTypeId}:stock`;
+      let currentStock = await redis.get(stockKey);
+      if (currentStock === null) {
+        const reservedCount = await OrderItem.sum('quantity', {
+          include: [{ model: Order, where: { concertId, status: ['PENDING', 'VALIDATING'] }, attributes: [] }],
+          where: { ticketTypeId }
+        }) || 0;
+        currentStock = Math.max(0, ticketType.remainingQuantity - reservedCount);
+      } else {
+        currentStock = parseInt(currentStock, 10);
+      }
+
+      if (currentStock < totalQty) {
+        errors.push(`Vé "${ticketType.name}" đã hết hoặc không đủ số lượng.`);
+      }
+
+      // 2. Check user limit
+      const maxPerUser = ticketType.maxPerUser;
+      if (maxPerUser && maxPerUser > 0 && userId) {
+        const userLimitKey = `user:${userId}:concert:${concertId}:ticket:${ticketTypeId}:purchased`;
+        let existingCount = await redis.get(userLimitKey);
+        if (existingCount === null) {
+          existingCount = await OrderItem.sum('quantity', {
+            include: [{ model: Order, where: { userId, concertId, status: ['PAID', 'PENDING', 'VALIDATING', 'SUCCESS'] }, attributes: [] }],
+            where: { ticketTypeId }
+          }) || 0;
+        } else {
+          existingCount = parseInt(existingCount, 10);
+        }
+
+        if (existingCount + totalQty > maxPerUser) {
+          errors.push(`Bạn đã vượt giới hạn tối đa ${maxPerUser} vé/tài khoản cho loại "${ticketType.name}".`);
+        }
+      }
+    }
+
+    if (errors.length > 0) {
+      return res.status(400).json({ valid: false, errors });
+    }
+
+    return res.json({ valid: true, errors: [] });
+  } catch (err) {
+    console.error('[Order] Validate cart error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi kiểm tra giỏ hàng.' });
   }
 };

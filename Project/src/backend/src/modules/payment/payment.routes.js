@@ -9,5 +9,6 @@ const paymentController = require('./payment.controller');
 
 router.post('/webhook', paymentController.handleWebhook);
 router.post('/trigger-link', paymentController.triggerPaymentLink);
+router.post('/mark-validating/:id', paymentController.markValidating);
 
 module.exports = router;

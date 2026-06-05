@@ -1,47 +1,95 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { useCart } from '../../contexts/CartContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { ShoppingCart, Trash2, ArrowRight, Ticket, AlertCircle, Clock, CreditCard } from 'lucide-react';
+import { ShoppingCart, Trash2, ArrowRight, Ticket, AlertCircle, CreditCard, Info } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import Button from '../../components/Button/Button';
+import { useState, useEffect } from 'react';
+import concertService from '../../services/concertService';
+import orderService from '../../services/orderService';
 
 export default function CartPage() {
   const { cart, removeFromCart, updateQuantity, clearCart, cartTotal } = useCart();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const [stockMap, setStockMap] = useState({});
+  const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
 
-  const handleCheckout = (specificItem = null) => {
+  // Fetch real-time stock for items in cart
+  useEffect(() => {
+    if (cart.length === 0) return;
+    
+    const fetchStock = async () => {
+      const concertIds = [...new Set(cart.map(item => item.concertId))];
+      try {
+        const newStockMap = { ...stockMap };
+        for (const cid of concertIds) {
+          const concert = await concertService.getById(cid);
+          if (concert && concert.ticketTypes) {
+            concert.ticketTypes.forEach(tt => {
+              newStockMap[tt.id] = tt.remainingQuantity;
+            });
+          }
+        }
+        setStockMap(newStockMap);
+      } catch (err) {
+        console.error('Failed to fetch real-time stock', err);
+      }
+    };
+    
+    fetchStock();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart.length]);
+
+  const handleCheckout = async (specificItem = null) => {
     if (cart.length === 0) return;
     const itemsToCheckout = specificItem ? [specificItem] : cart;
     const total = specificItem ? specificItem.price * specificItem.quantity : cartTotal;
-    
-    // Pass items as the primary order data for CheckoutPage
     const firstItem = itemsToCheckout[0];
-    navigate('/checkout', { state: {
-      concertId: firstItem.concertId,
-      ticketTypeId: firstItem.ticketTypeId,
-      ticketTypeName: firstItem.name,
-      unitPrice: firstItem.price,
-      quantity: firstItem.quantity,
-      totalAmount: total,
-      fromCart: true,
-      cartItems: itemsToCheckout
-    }});
+    
+    setIsCheckoutLoading(true);
+    try {
+      // 1. Validate cart with backend
+      const payload = {
+        concertId: firstItem.concertId,
+        items: itemsToCheckout.map(item => ({
+          ticketTypeId: item.ticketTypeId,
+          quantity: item.quantity
+        }))
+      };
+      
+      const res = await orderService.validateCart(payload);
+      if (res.valid) {
+        // 2. If valid, proceed to checkout
+        navigate('/checkout', { state: {
+          concertId: firstItem.concertId,
+          ticketTypeId: firstItem.ticketTypeId,
+          ticketTypeName: firstItem.name,
+          unitPrice: firstItem.price,
+          quantity: firstItem.quantity,
+          totalAmount: total,
+          fromCart: true,
+          cartItems: itemsToCheckout
+        }});
+      }
+    } catch (err) {
+      // Backend returns 400 with { valid: false, errors: [...] }
+      if (err.response && err.response.data && err.response.data.errors) {
+        alert(err.response.data.errors.join('\n'));
+      } else if (err.response && err.response.data && err.response.data.error) {
+        alert(err.response.data.error);
+      } else {
+        alert('Có lỗi xảy ra khi kiểm tra giỏ hàng.');
+      }
+    } finally {
+      setIsCheckoutLoading(false);
+    }
   };
 
   const handleDelete = (ticketTypeId) => {
     if (window.confirm(t('cart.confirmDelete'))) {
       removeFromCart(ticketTypeId);
     }
-  };
-
-  const formatTimeLeft = (createdAt) => {
-    if (!createdAt) return t('cart.expired');
-    const diff = 15 * 60 * 1000 - (Date.now() - createdAt);
-    if (diff <= 0) return t('cart.expired');
-    const m = Math.floor(diff / 60000);
-    const s = Math.floor((diff % 60000) / 1000);
-    return `${m}p ${s}s`;
   };
 
   return (
@@ -93,8 +141,8 @@ export default function CartPage() {
                     </Link>
                     <div className="flex items-center gap-4 text-sm text-on-surface-variant font-medium">
                       <span className="flex items-center gap-1.5"><Ticket size={16} className="text-primary"/> {t('cart.ticketType')}: {item.ticketTypeId}</span>
-                      <span className="flex items-center gap-1.5 text-error">
-                        <Clock size={16} /> {t('cart.timeLeft')}: {formatTimeLeft(item.createdAt)}
+                      <span className="flex items-center gap-1.5 text-primary">
+                        <Info size={16} /> Số lượng còn lại: {stockMap[item.ticketTypeId] !== undefined ? stockMap[item.ticketTypeId] : '...'}
                       </span>
                     </div>
                   </div>
@@ -122,13 +170,14 @@ export default function CartPage() {
                     </div>
 
                     <div className="flex gap-2">
-                      <Button variant="outline" size="sm" onClick={() => handleCheckout(item)}>
-                        {t('cart.checkout')}
+                      <Button variant="outline" size="sm" onClick={() => handleCheckout(item)} disabled={isCheckoutLoading}>
+                        {isCheckoutLoading ? '...' : t('cart.checkout')}
                       </Button>
                       <button 
                         onClick={() => handleDelete(item.ticketTypeId)}
-                        className="p-2 text-outline-variant hover:text-error hover:bg-error-container rounded-lg transition-colors"
+                        className="p-2 text-outline-variant hover:text-error hover:bg-error-container rounded-lg transition-colors disabled:opacity-50"
                         title={t('cart.deleteTicket')}
+                        disabled={isCheckoutLoading}
                       >
                         <Trash2 size={20} />
                       </button>
@@ -160,8 +209,8 @@ export default function CartPage() {
                   <strong className="font-sora text-2xl text-secondary">{formatCurrency(cartTotal)}</strong>
                 </div>
 
-                <Button fullWidth size="lg" onClick={() => handleCheckout()} className="shadow-[0_0_20px_rgba(157,0,255,0.3)]">
-                  {t('cart.checkoutAll')} <ArrowRight size={20} className="ml-2" />
+                <Button fullWidth size="lg" onClick={() => handleCheckout()} className="shadow-[0_0_20px_rgba(157,0,255,0.3)]" disabled={isCheckoutLoading}>
+                  {isCheckoutLoading ? 'Đang kiểm tra...' : <>{t('cart.checkoutAll')} <ArrowRight size={20} className="ml-2" /></>}
                 </Button>
 
                 <div className="mt-6 flex items-start gap-3 p-4 bg-secondary-container text-on-secondary-container rounded-xl text-sm font-medium">
