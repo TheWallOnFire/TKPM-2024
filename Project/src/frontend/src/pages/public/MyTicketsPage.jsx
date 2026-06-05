@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import ticketService from '../../services/ticketService';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
+import Pagination from '../../components/Pagination/Pagination';
 import { formatDate, formatTime } from '../../utils/formatDate';
 import { QrCode, Download, MapPin, Calendar, Clock, Ticket } from 'lucide-react';
 import QRCode from 'qrcode';
@@ -20,18 +21,27 @@ function TicketQR({ data, size = 180 }) {
 
 import { useLanguage } from '../../contexts/LanguageContext';
 
+const PAGE_SIZE = 8;
+
 export default function MyTicketsPage() {
   const { t } = useLanguage();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: PAGE_SIZE, totalPages: 1 });
 
   useEffect(() => {
-    ticketService.getMyTickets()
-      .then(setTickets)
+    setLoading(true);
+    setSelected(null);
+    ticketService.getMyTicketsPage({ page, limit: PAGE_SIZE })
+      .then(res => {
+        setTickets(res.tickets);
+        setPagination(res.pagination);
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+  }, [page]);
 
   const handleDownload = (ticket) => {
     const canvas = document.createElement('canvas');
@@ -56,7 +66,7 @@ export default function MyTicketsPage() {
             <div>
               <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('ticket.myTickets')}</h2>
               <p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
-                {t('ticket.boughtCount').replace('{count}', tickets.length)}
+                {t('ticket.boughtCount').replace('{count}', pagination.total)}
               </p>
             </div>
           </div>
@@ -166,6 +176,15 @@ export default function MyTicketsPage() {
               );
             })}
           </div>
+        )}
+
+        {!loading && tickets.length > 0 && (
+          <Pagination
+            page={page}
+            totalPages={pagination.totalPages}
+            onPageChange={setPage}
+            disabled={loading}
+          />
         )}
       </div>
     </div>

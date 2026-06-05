@@ -2,27 +2,40 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import concertService from '../../services/concertService';
 import { useLanguage } from '../../contexts/LanguageContext';
+import Pagination from '../../components/Pagination/Pagination';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
 import { Search, MapPin, Calendar, Ticket, ChevronRight } from 'lucide-react';
+
+const PAGE_SIZE = 8;
 
 export default function ConcertsPage() {
   const [concerts, setConcerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: PAGE_SIZE, totalPages: 1 });
   const { t } = useLanguage();
 
   useEffect(() => {
-    loadConcerts();
-  }, []);
+    loadConcerts(page, search);
+  }, [page, search]);
 
-  const loadConcerts = async () => {
+  useEffect(() => {
+    setPage(1);
+  }, [search, filter]);
+
+  const loadConcerts = async (nextPage = 1, keyword = '') => {
     try {
-      const data = await concertService.getAll();
-      setConcerts(data.concerts);
+      setLoading(true);
+      const data = await concertService.getAll({ page: nextPage, limit: PAGE_SIZE, search: keyword });
+      setConcerts(data.concerts || []);
+      setPagination(data.pagination || { total: data.concerts?.length || 0, page: nextPage, limit: PAGE_SIZE, totalPages: 1 });
     } catch (err) {
       console.error(err);
+      setConcerts([]);
+      setPagination({ total: 0, page: nextPage, limit: PAGE_SIZE, totalPages: 1 });
     } finally {
       setLoading(false);
     }
@@ -183,6 +196,15 @@ export default function ConcertsPage() {
             })
           )}
         </div>
+
+        {!loading && filtered.length > 0 && (
+          <Pagination
+            page={page}
+            totalPages={pagination.totalPages}
+            onPageChange={setPage}
+            disabled={loading}
+          />
+        )}
       </div>
     </div>
   );
