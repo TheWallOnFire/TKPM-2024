@@ -12,6 +12,7 @@ const en = {
   'nav.login': 'Login',
   'nav.register': 'Sign Up',
   'nav.logout': 'Logout',
+  'nav.loggingOut': 'Logging out...',
   'nav.dashboard': 'Dashboard',
 
   // Homepage
@@ -99,6 +100,7 @@ const en = {
   'auth.login.email': 'Email',
   'auth.login.password': 'Password',
   'auth.login.submit': 'Login',
+  'auth.login.processing': 'Logging in...',
   'auth.login.noAccount': "Don't have an account?",
   'auth.login.register': 'Sign Up',
   'auth.register.title': 'Create Account',
@@ -109,6 +111,7 @@ const en = {
   'auth.register.password': 'Password',
   'auth.register.confirm': 'Confirm Password',
   'auth.register.submit': 'Create Account',
+  'auth.register.processing': 'Creating account...',
   'auth.register.hasAccount': 'Already have an account?',
   'auth.register.login': 'Login',
 
@@ -254,6 +257,7 @@ const en = {
 
   // Common
   'common.loading': 'Loading...',
+  'common.processing': 'Processing...',
   'common.error': 'An error occurred',
   'common.noData': 'No data available',
   'common.language': 'Language',
@@ -367,6 +371,8 @@ const en = {
   'auth.error.missingName': 'Please enter your full name',
   'auth.error.passwordComplexity': 'Password must be at least 8 characters, with uppercase, lowercase, and numbers.',
   'auth.error.passwordMismatch': 'Passwords do not match',
+  'auth.error.loginFailed': 'Login failed. Please try again.',
+  'auth.error.registerFailed': 'Registration failed. Please try again.',
   
   'auth.register.namePlaceholder': 'John Doe',
   'auth.register.phonePlaceholder': '0123456789',

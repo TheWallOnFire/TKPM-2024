@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import orderService from '../../services/orderService';
 import Button from '../../components/Button/Button';
@@ -18,6 +18,7 @@ export default function PendingOrderPage() {
   const [cancelLoading, setCancelLoading] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [isExpired, setIsExpired] = useState(false);
+  const payLockRef = useRef(false);
 
   useEffect(() => {
     fetchOrder();
@@ -59,10 +60,14 @@ export default function PendingOrderPage() {
   };
 
   const handlePay = async () => {
+    if (payLockRef.current) return;
+    payLockRef.current = true;
     setPayLoading(true);
+    let redirecting = false;
     try {
       const result = await orderService.payOrder(id);
       if (result.payment && result.payment.paymentUrl) {
+        redirecting = true;
         window.location.href = result.payment.paymentUrl;
       } else {
         toast.error(result.payment?.message || t('pending.error.paymentFailed'));
@@ -70,7 +75,10 @@ export default function PendingOrderPage() {
     } catch (err) {
       toast.error(t(err.message) || t('pending.error.paymentFailed'));
     } finally {
-      setPayLoading(false);
+      if (!redirecting) {
+        payLockRef.current = false;
+        setPayLoading(false);
+      }
     }
   };
 
@@ -166,10 +174,10 @@ export default function PendingOrderPage() {
 
           {order.status === 'PENDING' && !isExpired && (
             <div className="space-y-4">
-              <Button fullWidth size="lg" loading={payLoading} onClick={handlePay} className="shadow-[0_4px_20px_rgba(157,0,255,0.3)] text-lg">
-                {t('pending.payNow')} <ArrowRight size={20} className="ml-2" />
+              <Button fullWidth size="lg" loading={payLoading} disabled={cancelLoading} onClick={handlePay} className="shadow-[0_4px_20px_rgba(157,0,255,0.3)] text-lg">
+                {payLoading ? t('common.processing') : <>{t('pending.payNow')} <ArrowRight size={20} className="ml-2" /></>}
               </Button>
-              <Button fullWidth variant="outline" loading={cancelLoading} onClick={handleCancelOrder} className="text-error border-error hover:bg-error/10 hover:text-error">
+              <Button fullWidth variant="outline" loading={cancelLoading} disabled={payLoading} onClick={handleCancelOrder} className="text-error border-error hover:bg-error/10 hover:text-error">
                 {t('pending.cancelOrder')}
               </Button>
               <div className="flex items-center justify-center gap-2 text-xs font-medium text-success">

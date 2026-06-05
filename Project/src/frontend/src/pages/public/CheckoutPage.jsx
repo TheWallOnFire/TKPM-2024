@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import orderService from '../../services/orderService';
 import Button from '../../components/Button/Button';
@@ -8,6 +8,7 @@ import { CreditCard, Clock, Shield, ArrowLeft, User, Mail, Phone } from 'lucide-
 import { useAuth } from '../../contexts/AuthContext';
 import Input from '../../components/Input/Input';
 import { useLanguage } from '../../contexts/LanguageContext';
+import toast from 'react-hot-toast';
 
 export default function CheckoutPage() {
   const { t } = useLanguage();
@@ -22,6 +23,7 @@ export default function CheckoutPage() {
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
   const [guestFacebook, setGuestFacebook] = useState(user?.facebookLink || '');
   const [loading, setLoading] = useState(false);
+  const paymentLockRef = useRef(false);
   const [timeLeft, setTimeLeft] = useState(10 * 60); // 10 min local countdown
 
   useEffect(() => {
@@ -41,7 +43,10 @@ export default function CheckoutPage() {
   const secs = timeLeft % 60;
 
   const handlePlaceOrder = async () => {
+    if (paymentLockRef.current) return;
+    paymentLockRef.current = true;
     setLoading(true);
+    let navigating = false;
     try {
       if (!isAuthenticated && (!guestName || !guestEmail || !guestPhone)) {
         throw new Error(t('checkout.error.missingInfo'));
@@ -65,11 +70,15 @@ export default function CheckoutPage() {
       // Clear cart items that were successfully ordered
       // (This requires importing useCart, but let's assume they clear it later or we can do it if they navigate back to cart)
       
+      navigating = true;
       navigate(`/orders/pending/${result.order.id}`);
     } catch (err) {
-      alert(err.message || t('checkout.error.createOrderFailed'));
+      toast.error(t(err.message || 'checkout.error.createOrderFailed'));
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        paymentLockRef.current = false;
+        setLoading(false);
+      }
     }
   };
 
@@ -189,6 +198,7 @@ export default function CheckoutPage() {
                       ${paymentMethod === m.key 
                         ? `border-primary bg-primary/5 shadow-[0_4px_20px_rgba(157,0,255,0.15)]` 
                         : 'border-outline-variant bg-surface-container hover:border-outline-variant'}`}
+                    disabled={loading}
                     onClick={() => setPaymentMethod(m.key)}>
                     <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl mr-4 ${m.color}`}>
                       {m.icon}
@@ -210,7 +220,7 @@ export default function CheckoutPage() {
               </div>
 
               <Button fullWidth size="lg" loading={loading} onClick={handlePlaceOrder} id="confirm-payment-btn" className="shadow-xl">
-                {t('checkout.createOrder')} {formatCurrency(order.totalAmount)}
+                {loading ? t('common.processing') : `${t('checkout.createOrder')} ${formatCurrency(order.totalAmount)}`}
               </Button>
             </div>
           </div>
