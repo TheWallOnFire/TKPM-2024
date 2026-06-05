@@ -1,0 +1,10 @@
+model seats {
+  id         String    @id @default(uuid()) @db.Uuid
+  zone_id    String    @db.Uuid
+  row        String?   @db.VarChar(10)
+  number     String?   @db.VarChar(10)
+  status     String?   @default("AVAILABLE") @db.VarChar(50)
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+
+  zones zones @relation(fields: [zone_id], references: [id], onDelete: Cascade)
+}

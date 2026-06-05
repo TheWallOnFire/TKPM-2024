@@ -1,0 +1,11 @@
+model venues {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String    @db.VarChar(255)
+  address    String?   @db.VarChar(255)
+  city       String?   @db.VarChar(100)
+  capacity   Int?
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @default(now()) @db.Timestamp(6)
+
+  concerts concerts[]
+}

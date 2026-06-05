@@ -2,63 +2,40 @@ const bcrypt = require('bcrypt');
 
 async function seedUsers(prisma) {
   console.log('⏳ Đang nạp Users...');
-  const defaultPassword = await bcrypt.hash('admin123', 10);
-  const userPassword = await bcrypt.hash('password123', 10);
-
+  const passwordHash = await bcrypt.hash('123456', 10);
+  
   const admin = await prisma.users.create({
     data: {
-      email: 'admin@ticketbox.vn',
-      password_hash: defaultPassword,
-      full_name: 'System Admin',
-      phone: '0901234567',
+      email: 'admin@ticketbox.com',
+      password_hash: passwordHash,
       role: 'ADMIN',
-      status: 'ACTIVE'
+      status: 'ACTIVE',
+      is_verified: true,
     }
   });
 
   const organizer = await prisma.users.create({
     data: {
-      email: 'organizer@ticketbox.vn',
-      password_hash: userPassword,
-      full_name: 'Main Event Organizer',
-      phone: '0901112233',
+      email: 'organizer@ticketbox.com',
+      password_hash: passwordHash,
       role: 'ORGANIZER',
-      status: 'ACTIVE'
+      status: 'ACTIVE',
+      is_verified: true,
     }
   });
 
-  const audiences = [];
-  for (let i = 1; i <= 10; i++) {
-    const audience = await prisma.users.create({
-      data: {
-        email: `audience${i}@ticketbox.vn`,
-        password_hash: userPassword,
-        full_name: `Fan Hâm Mộ ${i}`,
-        phone: `09099999${i.toString().padStart(2, '0')}`,
-        role: 'AUDIENCE',
-        status: 'ACTIVE'
-      }
-    });
-    audiences.push(audience);
-  }
+  const audience = await prisma.users.create({
+    data: {
+      email: 'audience@ticketbox.com',
+      password_hash: passwordHash,
+      role: 'AUDIENCE',
+      status: 'ACTIVE',
+      is_verified: true,
+    }
+  });
 
-  const checkers = [];
-  for (let i = 1; i <= 5; i++) {
-    const checker = await prisma.users.create({
-      data: {
-        email: `checker${i}@ticketbox.vn`,
-        password_hash: userPassword,
-        full_name: `Nhân viên Soát vé ${i}`,
-        phone: `09088888${i.toString().padStart(2, '0')}`,
-        role: 'CHECKER',
-        status: 'ACTIVE'
-      }
-    });
-    checkers.push(checker);
-  }
-
-  console.log(`✅ Nạp thành công 1 Admin, 1 Organizer, ${audiences.length} Audiences, ${checkers.length} Checkers.`);
-  return { admin, organizer, audiences, checkers };
+  console.log('✅ Nạp thành công Users');
+  return { admin, organizer, audience };
 }
 
 module.exports = { seedUsers };

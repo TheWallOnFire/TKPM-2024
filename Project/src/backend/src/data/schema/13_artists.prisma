@@ -1,11 +1,11 @@
 model artists {
-  id              String            @id @default(uuid()) @db.Uuid
-  name            String            @db.VarChar(255)
-  bio             String?           @db.Text
-  avatar          String?           @db.VarChar(255)
-  pdf_url         String?           @db.VarChar(255)
-  created_at      DateTime?         @default(now()) @db.Timestamp(6)
-  updated_at      DateTime?         @default(now()) @db.Timestamp(6)
-  
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String    @db.VarChar(255)
+  bio        String?   @db.Text
+  avatar     String?   @db.VarChar(255)
+  pdf_url    String?   @db.VarChar(255)
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+  updated_at DateTime? @default(now()) @db.Timestamp(6)
+
   concert_artists concert_artists[]
 }

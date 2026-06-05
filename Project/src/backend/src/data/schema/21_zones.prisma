@@ -1,0 +1,12 @@
+model zones {
+  id         String    @id @default(uuid()) @db.Uuid
+  concert_id String    @db.Uuid
+  name       String    @db.VarChar(100)
+  color      String?   @db.VarChar(20)
+  level      String?   @db.VarChar(50)
+  side       String?   @db.VarChar(50)
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+
+  concerts concerts @relation(fields: [concert_id], references: [id], onDelete: Cascade)
+  seats    seats[]
+}

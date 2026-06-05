@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const artistController = require('./artist.controller');
-const { verifyToken, isRole } = require('../../middlewares/auth.middleware');
+const { authenticateToken, authorize } = require('../../middleware/auth.middleware');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -22,9 +22,9 @@ const upload = multer({ storage, fileFilter: (req, file, cb) => {
 }});
 
 // Artist routes
-router.post('/', verifyToken, isRole(['ADMIN', 'ORGANIZER']), artistController.createArtist);
-router.put('/:id', verifyToken, isRole(['ADMIN', 'ORGANIZER']), artistController.updateArtist);
+router.post('/', authenticateToken, authorize('ADMIN', 'ORGANIZER'), artistController.createArtist);
+router.put('/:id', authenticateToken, authorize('ADMIN', 'ORGANIZER'), artistController.updateArtist);
 router.get('/:id', artistController.getArtist);
-router.post('/:id/upload-pdf', verifyToken, isRole(['ADMIN', 'ORGANIZER']), upload.single('pdf'), artistController.uploadPdf);
+router.post('/:id/upload-pdf', authenticateToken, authorize('ADMIN', 'ORGANIZER'), upload.single('pdf'), artistController.uploadPdf);
 
 module.exports = router;

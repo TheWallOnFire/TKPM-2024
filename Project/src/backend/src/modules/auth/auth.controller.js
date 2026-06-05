@@ -1,6 +1,6 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const { User, Notification } = require('../../models');
+const { User, UserProfile, UserAddress, Notification, sequelize } = require('../../models');
 const { redis } = require('../../config/redis');
 const { emailQueue } = require('../../config/queue');
 
@@ -36,17 +36,25 @@ exports.register = async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    const user = await User.create({
-      email: email.toLowerCase().trim(),
-      passwordHash,
-      fullName: fullName.trim(),
-      phone: phone || null,
-      role: 'AUDIENCE'
+    const user = await sequelize.transaction(async (t) => {
+      const newUser = await User.create({
+        email: email.toLowerCase().trim(),
+        passwordHash,
+        role: 'AUDIENCE'
+      }, { transaction: t });
+
+      await UserProfile.create({
+        userId: newUser.id,
+        fullName: fullName.trim(),
+        phone: phone || null
+      }, { transaction: t });
+
+      return newUser;
     });
 
     // Generate token immediately after registration
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, fullName: user.fullName },
+      { id: user.id, email: user.email, role: user.role, fullName: fullName.trim() },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );
@@ -57,8 +65,8 @@ exports.register = async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
-        fullName: user.fullName,
-        phone: user.phone,
+        fullName: fullName.trim(),
+        phone: phone || null,
         role: user.role
       }
     });
@@ -81,28 +89,42 @@ exports.guest = async (req, res) => {
 
   try {
     // Check for existing user, if exists and is GUEST, return token
-    let user = await User.findOne({ where: { email: email.toLowerCase().trim() } });
+    let user = await User.findOne({ 
+      where: { email: email.toLowerCase().trim() },
+      include: ['profile']
+    });
     
     if (user && user.role !== 'GUEST') {
       return res.status(409).json({ error: 'Email này đã đăng ký tài khoản chính thức. Vui lòng đăng nhập.' });
     }
+
+    let userFullName = user?.profile?.fullName || fullName.trim();
+    let userPhone = user?.profile?.phone || phone.trim();
 
     if (!user) {
       // Create random password for guest
       const randomPassword = Math.random().toString(36).slice(-10) + 'A1!';
       const passwordHash = await bcrypt.hash(randomPassword, 10);
 
-      user = await User.create({
-        email: email.toLowerCase().trim(),
-        passwordHash,
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        role: 'GUEST'
+      user = await sequelize.transaction(async (t) => {
+        const newUser = await User.create({
+          email: email.toLowerCase().trim(),
+          passwordHash,
+          role: 'GUEST'
+        }, { transaction: t });
+
+        await UserProfile.create({
+          userId: newUser.id,
+          fullName: fullName.trim(),
+          phone: phone.trim()
+        }, { transaction: t });
+
+        return newUser;
       });
     }
 
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, fullName: user.fullName },
+      { id: user.id, email: user.email, role: user.role, fullName: userFullName },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );
@@ -113,8 +135,8 @@ exports.guest = async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
-        fullName: user.fullName,
-        phone: user.phone,
+        fullName: userFullName,
+        phone: userPhone,
         role: user.role
       }
     });
@@ -136,7 +158,10 @@ exports.login = async (req, res) => {
   }
 
   try {
-    const user = await User.findOne({ where: { email: email.toLowerCase().trim() } });
+    const user = await User.findOne({ 
+      where: { email: email.toLowerCase().trim() },
+      include: ['profile', 'addresses']
+    });
     if (!user) {
       return res.status(401).json({ error: 'Email hoặc mật khẩu không đúng.' });
     }
@@ -147,7 +172,7 @@ exports.login = async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, fullName: user.fullName },
+      { id: user.id, email: user.email, role: user.role, fullName: user.profile?.fullName },
       JWT_SECRET,
       { expiresIn: JWT_EXPIRES_IN }
     );
@@ -158,8 +183,9 @@ exports.login = async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
-        fullName: user.fullName,
-        phone: user.phone,
+        fullName: user.profile?.fullName,
+        phone: user.profile?.phone,
+        address: user.addresses && user.addresses.length > 0 ? user.addresses[0].address : null,
         role: user.role
       }
     });
@@ -176,14 +202,32 @@ exports.login = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     const user = await User.findByPk(req.user.id, {
-      attributes: ['id', 'email', 'fullName', 'phone', 'role', 'createdAt', 'avatar', 'facebookLink', 'xLink', 'bio']
+      attributes: ['id', 'email', 'role', 'status', 'isVerified', 'createdAt'],
+      include: ['profile', 'addresses']
     });
 
     if (!user) {
       return res.status(404).json({ error: 'User không tồn tại.' });
     }
 
-    return res.json({ user });
+    // Flatten response for frontend compatibility
+    const flatUser = {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      status: user.status,
+      isVerified: user.isVerified,
+      createdAt: user.createdAt,
+      fullName: user.profile?.fullName,
+      phone: user.profile?.phone,
+      avatar: user.profile?.avatar,
+      bio: user.profile?.bio,
+      facebookLink: user.profile?.facebookLink,
+      xLink: user.profile?.xLink,
+      address: user.addresses && user.addresses.length > 0 ? user.addresses[0].address : null
+    };
+
+    return res.json({ user: flatUser });
   } catch (err) {
     console.error('[Auth] GetMe error:', err);
     return res.status(500).json({ error: 'Lỗi server.' });
@@ -198,33 +242,65 @@ exports.updateMe = async (req, res) => {
   const { fullName, phone, address, avatar, facebookLink, xLink, bio } = req.body;
 
   try {
-    const user = await User.findByPk(req.user.id);
+    const user = await User.findByPk(req.user.id, { include: ['profile', 'addresses'] });
     if (!user) {
       return res.status(404).json({ error: 'User không tồn tại.' });
     }
 
-    if (fullName) user.fullName = fullName.trim();
-    if (phone !== undefined) user.phone = phone ? phone.trim() : null;
-    if (address !== undefined) user.address = address ? address.trim() : null;
-    if (avatar !== undefined) user.avatar = avatar ? avatar.trim() : null;
-    if (facebookLink !== undefined) user.facebookLink = facebookLink ? facebookLink.trim() : null;
-    if (xLink !== undefined) user.xLink = xLink ? xLink.trim() : null;
-    if (bio !== undefined) user.bio = bio ? bio.trim() : null;
+    await sequelize.transaction(async (t) => {
+      // Update or create profile
+      if (user.profile) {
+        if (fullName) user.profile.fullName = fullName.trim();
+        if (phone !== undefined) user.profile.phone = phone ? phone.trim() : null;
+        if (avatar !== undefined) user.profile.avatar = avatar ? avatar.trim() : null;
+        if (facebookLink !== undefined) user.profile.facebookLink = facebookLink ? facebookLink.trim() : null;
+        if (xLink !== undefined) user.profile.xLink = xLink ? xLink.trim() : null;
+        if (bio !== undefined) user.profile.bio = bio ? bio.trim() : null;
+        await user.profile.save({ transaction: t });
+      } else {
+        await UserProfile.create({
+          userId: user.id,
+          fullName: fullName ? fullName.trim() : '',
+          phone: phone ? phone.trim() : null,
+          avatar: avatar ? avatar.trim() : null,
+          facebookLink: facebookLink ? facebookLink.trim() : null,
+          xLink: xLink ? xLink.trim() : null,
+          bio: bio ? bio.trim() : null
+        }, { transaction: t });
+      }
 
-    await user.save();
+      // Update or create address
+      if (address !== undefined) {
+        if (user.addresses && user.addresses.length > 0) {
+          const defaultAddress = user.addresses[0];
+          defaultAddress.address = address ? address.trim() : null;
+          await defaultAddress.save({ transaction: t });
+        } else if (address) {
+          await UserAddress.create({
+            userId: user.id,
+            address: address.trim(),
+            isDefault: true
+          }, { transaction: t });
+        }
+      }
+    });
+
+    // Refetch to get updated data
+    const updatedUser = await User.findByPk(req.user.id, { include: ['profile', 'addresses'] });
 
     return res.json({
       message: 'Cập nhật thông tin thành công!',
       user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        phone: user.phone,
-        role: user.role,
-        avatar: user.avatar,
-        facebookLink: user.facebookLink,
-        xLink: user.xLink,
-        bio: user.bio
+        id: updatedUser.id,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        fullName: updatedUser.profile?.fullName,
+        phone: updatedUser.profile?.phone,
+        avatar: updatedUser.profile?.avatar,
+        facebookLink: updatedUser.profile?.facebookLink,
+        xLink: updatedUser.profile?.xLink,
+        bio: updatedUser.profile?.bio,
+        address: updatedUser.addresses && updatedUser.addresses.length > 0 ? updatedUser.addresses[0].address : null
       }
     });
   } catch (err) {
