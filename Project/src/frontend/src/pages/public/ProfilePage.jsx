@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import authService from '../../services/authService';
+import Button from '../../components/Button/Button';
 import { User, Mail, Phone, ShieldCheck, Ticket, MapPin, Pencil, Save, X, Lock, CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -53,6 +54,7 @@ export default function ProfilePage() {
   };
 
   const handleSave = async () => {
+    if (saving) return;
     setSaving(true);
     try {
       await authService.updateProfile(form);
@@ -75,6 +77,7 @@ export default function ProfilePage() {
   };
 
   const handleChangePassword = async () => {
+    if (pwSaving) return;
     if (pwForm.newPassword !== pwForm.confirmPassword) {
       toast.error(t('profile.passwordMismatch'));
       return;
@@ -174,12 +177,13 @@ export default function ProfilePage() {
                 <h3 className="font-sora text-lg font-bold text-on-surface">{t('profile.contact')}</h3>
                 {editing && (
                   <div className="flex gap-2">
-                    <button onClick={cancelEditing} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-container text-on-surface-variant hover:bg-surface-container-highest transition-colors text-sm font-bold border border-outline-variant">
+                    <button onClick={cancelEditing} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-container text-on-surface-variant hover:bg-surface-container-highest transition-colors text-sm font-bold border border-outline-variant disabled:opacity-50 disabled:cursor-not-allowed">
                       <X size={14} /> {t('profile.cancel')}
                     </button>
-                    <button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary hover:shadow-[0_0_15px_rgba(157,0,255,0.3)] transition-all text-sm font-bold disabled:opacity-50">
-                      <Save size={14} /> {saving ? t('profile.saving') : t('profile.save')}
-                    </button>
+                    <Button onClick={handleSave} loading={saving} size="sm" className="gap-1.5 rounded-lg">
+                      {!saving && <Save size={14} />}
+                      {saving ? t('profile.saving') : t('profile.save')}
+                    </Button>
                   </div>
                 )}
               </div>
@@ -381,13 +385,16 @@ export default function ProfilePage() {
                       className="w-full bg-background border border-outline-variant rounded-xl px-4 py-3 text-on-surface font-medium focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all"
                     />
                   </div>
-                  <button
+                  <Button
                     onClick={handleChangePassword}
-                    disabled={pwSaving || !pwForm.currentPassword || !pwForm.newPassword}
-                    className="flex items-center gap-2 px-6 py-3 rounded-xl bg-secondary text-on-secondary font-bold text-sm hover:shadow-[0_0_15px_rgba(255,173,225,0.3)] transition-all disabled:opacity-50"
+                    disabled={!pwForm.currentPassword || !pwForm.newPassword}
+                    loading={pwSaving}
+                    variant="secondary"
+                    className="gap-2 border-secondary bg-secondary text-on-secondary hover:bg-secondary hover:text-on-secondary"
                   >
-                    <Lock size={16} /> {pwSaving ? t('profile.saving') : t('profile.changePassword')}
-                  </button>
+                    {!pwSaving && <Lock size={16} />}
+                    {pwSaving ? t('profile.saving') : t('profile.changePassword')}
+                  </Button>
                 </div>
               )}
             </div>

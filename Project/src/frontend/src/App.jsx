@@ -163,7 +163,7 @@ export default function App() {
           <CartProvider>
             <RouterProvider router={router} />
             <Toaster
-              position="top-right"
+              position="bottom-right"
               toastOptions={{
                 style: {
                   background: 'var(--color-surface)',
