@@ -18,7 +18,7 @@ Nền tảng bán vé concert trực tuyến số 1 Việt Nam. Hệ thống s�
 
 | Phần mềm | Phiên bản tối thiểu |
 |-----------|---------------------|
-| **Node.js** | v18.0+ |
+| **Node.js** | v22.0+ |
 | **npm** | v9.0+ |
 
 > Kiểm tra phiên bản: `node -v` và `npm -v`

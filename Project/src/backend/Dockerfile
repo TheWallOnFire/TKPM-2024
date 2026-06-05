@@ -1,5 +1,5 @@
 # Stage 1: Build & conditionally Run Tests
-FROM node:18-alpine AS tester
+FROM node:22-alpine AS tester
 
 # Declare the ARG before using it
 ARG PROJECT_ENV=DEVELOPMENT
@@ -22,7 +22,7 @@ RUN if [ "$PROJECT_ENV" = "DEVELOPMENT" ]; then \
     fi
 
 # Stage 2: Final Image
-FROM node:18-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 

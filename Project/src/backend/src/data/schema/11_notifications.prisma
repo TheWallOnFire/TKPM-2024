@@ -1,0 +1,14 @@
+model notifications {
+  id        String    @id @default(uuid()) @db.Uuid
+  user_id   String    @db.Uuid
+  type      String?   @db.VarChar(50)
+  channel   String?   @db.VarChar(50)
+  content   String
+  status    String?   @default("PENDING") @db.VarChar(50)
+  sent_at   DateTime? @db.Timestamp(6)
+  createdAt DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt DateTime? @default(now()) @db.Timestamp(6)
+  users     users     @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([user_id], map: "idx_notifications_user_id")
+}

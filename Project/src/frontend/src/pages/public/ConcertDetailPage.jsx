@@ -102,8 +102,26 @@ export default function ConcertDetailPage() {
   if (loading) return <div className="min-h-[80vh] flex items-center justify-center"><LoadingSpinner text={t('common.loading')} /></div>;
   if (!concert) return <div className="min-h-[80vh] flex items-center justify-center text-on-surface-variant"><h2 className="font-sora text-2xl">{t('common.noData')}</h2></div>;
 
-  const selectedTicket = concert.ticketTypes?.find(tt => tt.id === selectedType);
-  const isSaleOpen = concert.status === 'PUBLISHED' || concert.status === 'ON_SALE';
+  const now = new Date();
+  const eventDate = concert ? new Date(concert.eventDate) : null;
+  const endTime = concert ? (concert.endTime ? new Date(concert.endTime) : new Date(eventDate.getTime() + 5 * 60 * 60 * 1000)) : null;
+  const saleStartDate = concert ? new Date(concert.saleStartDate) : null;
+  const saleEndDate = concert ? new Date(concert.saleEndDate) : null;
+
+  const isConcertEnded = concert ? endTime < now : false;
+  const isSaleStarted = concert ? saleStartDate <= now : false;
+  const isSaleEnded = concert ? saleEndDate < now : false;
+  
+  const isSaleOpen = concert?.status === 'PUBLISHED' && isSaleStarted && !isSaleEnded && !isConcertEnded;
+
+  const getTicketStatus = (tt) => {
+    if (isConcertEnded || isSaleEnded) return 'CLOSED';
+    if (!isSaleStarted) return 'NOT_OPEN';
+    if (tt.remainingQuantity === 0) return 'SOLD_OUT';
+    return 'ON_SALE';
+  };
+
+  const selectedTicket = concert?.ticketTypes?.find(tt => tt.id === selectedType);
   const maxQty = selectedTicket ? Math.min(selectedTicket.maxPerUser || 4, selectedTicket.remainingQuantity) : 0;
 
   const handleSelectZone = (zoneId) => {
@@ -113,14 +131,14 @@ export default function ConcertDetailPage() {
   };
 
   const handleAddToCart = async () => {
-    if (!selectedTicket) return;
+    if (!selectedTicket || getTicketStatus(selectedTicket) !== 'ON_SALE') return;
     setAddingToCart(true);
     await addToCart({ ...selectedTicket, color: getTicketColor(selectedTicket) }, quantity, concert.id);
     setAddingToCart(false);
   };
 
   const handleBuy = async () => {
-    if (!selectedTicket) return;
+    if (!selectedTicket || getTicketStatus(selectedTicket) !== 'ON_SALE') return;
     setBuyingNow(true);
     const success = await addToCart({ ...selectedTicket, color: getTicketColor(selectedTicket) }, quantity, concert.id);
     if (success) {
@@ -245,21 +263,24 @@ export default function ConcertDetailPage() {
                   </div>
                   <div className="space-y-4">
                     {concert.ticketTypes?.map(tt => {
-                      const isSoldOut = tt.remainingQuantity === 0;
+                      const status = getTicketStatus(tt);
+                      const isAvailable = status === 'ON_SALE';
                       const isSelected = selectedType === tt.id;
                       return (
                         <div key={tt.id}
                           className={`relative flex flex-col sm:flex-row bg-surface border rounded-2xl overflow-hidden transition-all duration-300 cursor-pointer
                             ${isSelected ? 'border-primary shadow-[0_0_20px_rgba(157,0,255,0.15)] bg-surface-container-highest' : 'border-outline-variant hover:border-outline-variant'} 
-                            ${isSoldOut ? 'opacity-50 grayscale cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
-                          onClick={() => !isSoldOut && handleSelectZone(tt.id)}>
+                            ${!isAvailable ? 'opacity-50 grayscale cursor-not-allowed' : 'hover:-translate-y-0.5'}`}
+                          onClick={() => isAvailable && handleSelectZone(tt.id)}>
                           <div className="w-full sm:w-3 h-2 sm:h-auto shrink-0" style={{ background: getTicketColor(tt) }} />
                           <div className="p-5 flex-1 flex flex-col justify-center">
                             <div className="font-sora text-lg font-bold text-on-surface mb-1">{tt.name}</div>
                             <div className="flex gap-4 text-xs font-medium uppercase tracking-wider">
                               <span className="text-outline-variant">{t('concert.detail.maxTickets', { max: tt.maxPerUser })}</span>
-                              <span className={isSoldOut ? 'text-error' : 'text-success'}>
-                                {isSoldOut ? t('concert.detail.soldOut') : t('concert.detail.available', { count: tt.remainingQuantity.toLocaleString() })}
+                              <span className={status === 'ON_SALE' ? 'text-success' : 'text-error'}>
+                                {status === 'ON_SALE' ? t('concert.detail.available', { count: tt.remainingQuantity.toLocaleString() }) : 
+                                 status === 'SOLD_OUT' ? t('concert.detail.soldOut') :
+                                 status === 'NOT_OPEN' ? 'CHƯA MỞ BÁN' : 'ĐÃ ĐÓNG'}
                               </span>
                             </div>
                             {tt.benefits && (
@@ -270,7 +291,7 @@ export default function ConcertDetailPage() {
                           </div>
                           <div className="p-5 sm:border-l border-outline-variant flex flex-row sm:flex-col items-center justify-between sm:justify-center bg-surface-container min-w-[160px]">
                             <div className="font-sora text-xl font-bold text-primary-fixed-dim">{formatCurrency(tt.price)}</div>
-                            {isSelected && !isSoldOut && <div className="mt-0 sm:mt-2 w-6 h-6 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-md">✓</div>}
+                            {isSelected && isAvailable && <div className="mt-0 sm:mt-2 w-6 h-6 bg-primary text-on-primary rounded-full flex items-center justify-center shadow-md">✓</div>}
                           </div>
                         </div>
                       );
@@ -286,7 +307,7 @@ export default function ConcertDetailPage() {
             <div className="bg-surface/90 backdrop-blur-xl border border-outline-variant rounded-[24px] p-6 shadow-2xl">
               <h4 className="font-sora text-xl font-bold mb-6 pb-4 border-b border-outline-variant">{t('concert.detail.bookTicket')}</h4>
 
-              {!isSaleOpen && countdown && !countdown.expired && (
+              {!isSaleOpen && countdown && !countdown.expired && now < saleStartDate && (
                 <div className="bg-error-container/10 border border-error/20 p-4 rounded-xl flex flex-col items-center gap-3 mb-6">
                   <div className="flex items-center gap-2 text-error font-semibold"><AlertCircle size={18} /><span>{t('concert.detail.willOpenSoon')}</span></div>
                   <div className="flex gap-2">
@@ -298,6 +319,13 @@ export default function ConcertDetailPage() {
                     <span className="text-2xl font-bold text-outline-variant self-center">:</span>
                     <div className="w-14 h-14 bg-surface-container rounded-lg flex flex-col items-center justify-center border border-outline-variant text-secondary"><span className="text-lg font-bold">{countdown.seconds}</span><span className="text-[10px] uppercase opacity-70">{t('concert.detail.seconds')}</span></div>
                   </div>
+                </div>
+              )}
+
+              {!isSaleOpen && (isConcertEnded || isSaleEnded) && (
+                <div className="py-12 flex flex-col items-center justify-center text-outline-variant border-2 border-dashed border-outline-variant rounded-xl bg-surface-container/50">
+                  <Ticket size={48} className="mb-4 opacity-50" />
+                  <p className="text-sm text-center px-4 font-bold uppercase tracking-wider">{isConcertEnded ? 'Sự kiện đã kết thúc' : 'Đã đóng bán vé'}</p>
                 </div>
               )}
 
@@ -338,7 +366,7 @@ export default function ConcertDetailPage() {
                   <p className="text-center text-xs text-outline-variant mt-4 font-medium uppercase tracking-wider">{t('concert.detail.noRefundWarning')}</p>
                 </>
               ) : (
-                isSaleOpen && (
+                isSaleOpen && !selectedTicket && (
                   <div className="py-12 flex flex-col items-center justify-center text-outline-variant border-2 border-dashed border-outline-variant rounded-xl bg-surface-container/50">
                     <Ticket size={48} className="mb-4 opacity-50" />
                     <p className="text-sm text-center px-4 font-medium">{t('concert.detail.selectTicketPrompt')}</p>

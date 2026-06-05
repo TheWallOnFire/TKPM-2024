@@ -1,0 +1,13 @@
+model concert_artists {
+  id         String    @id @default(uuid()) @db.Uuid
+  concert_id String    @db.Uuid
+  artist_id  String    @db.Uuid
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+  
+  artists    artists   @relation(fields: [artist_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  concerts   concerts  @relation(fields: [concert_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([concert_id, artist_id], map: "concert_artists_concert_id_artist_id_key")
+  @@index([artist_id], map: "idx_concert_artists_artist")
+  @@index([concert_id], map: "idx_concert_artists_concert")
+}

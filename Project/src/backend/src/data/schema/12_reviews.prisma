@@ -1,0 +1,16 @@
+model reviews {
+  id                                String    @id @default(uuid()) @db.Uuid
+  concert_id                        String    @db.Uuid
+  organizer_id                      String    @db.Uuid
+  user_id                           String    @db.Uuid
+  rating                            Int
+  comment                           String?
+  status                            String?   @default("PUBLISHED") @db.VarChar(50)
+  created_at                        DateTime? @default(now()) @db.Timestamp(6)
+  concerts                          concerts  @relation(fields: [concert_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_reviews_organizer_idTousers users     @relation("reviews_organizer_idTousers", fields: [organizer_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_reviews_user_idTousers      users     @relation("reviews_user_idTousers", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([concert_id, user_id])
+  @@index([organizer_id], map: "idx_reviews_organizer")
+}

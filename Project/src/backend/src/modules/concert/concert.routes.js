@@ -82,6 +82,18 @@ router.get('/', concertController.listConcerts);
 
 /**
  * @openapi
+ * /api/concerts/artists:
+ *   get:
+ *     summary: Danh sách nghệ sĩ (tổng hợp từ concerts)
+ *     tags: [General - Concert]
+ *     responses:
+ *       200:
+ *         description: Danh sách nghệ sĩ
+ */
+router.get('/artists', concertController.listArtists);
+
+/**
+ * @openapi
  * /api/concerts/{id}:
  *   get:
  *     summary: Chi tiết concert (public, cached)
@@ -231,34 +243,7 @@ router.delete('/:id', authenticateToken, authorize('ADMIN', 'ORGANIZER'), concer
  */
 router.get('/:id/guests', authenticateToken, authorize('ADMIN', 'ORGANIZER', 'CHECKER'), concertController.getGuests);
 
-/**
- * @openapi
- * /api/concerts/{id}/upload-pdf:
- *   post:
- *     summary: Upload PDF hồ sơ nghệ sĩ cho AI bio (ADMIN only)
- *     tags: [Admin - Concert]
- *     security:
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     requestBody:
- *       content:
- *         multipart/form-data:
- *           schema:
- *             type: object
- *             properties:
- *               pdf:
- *                 type: string
- *                 format: binary
- *     responses:
- *       202:
- *         description: PDF đã tải lên, đang xử lý
- */
-router.post('/:id/upload-pdf', authenticateToken, authorize('ADMIN', 'ORGANIZER'), upload.single('pdf'), concertController.uploadPdf);
+// PDF upload route moved to artist.routes.js
 
 /**
  * @openapi

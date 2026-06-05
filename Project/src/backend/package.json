@@ -15,6 +15,8 @@
     "loadtest": "docker run --rm --network ticketbox_test_network -i grafana/k6 run - < tests/load/order.load.js"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.8.0",
+    "@prisma/client": "^7.8.0",
     "bcrypt": "^5.1.1",
     "bullmq": "^5.8.0",
     "cors": "^2.8.5",
@@ -36,6 +38,11 @@
   "devDependencies": {
     "eslint": "^8.57.0",
     "jest": "^30.4.2",
-    "nodemon": "^3.1.0"
+    "nodemon": "^3.1.0",
+    "prisma": "^7.8.0"
+  },
+  "prisma": {
+    "schema": "src/data/schema",
+    "seed": "node src/data/seed/00_index.js"
   }
 }

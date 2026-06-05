@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import concertService from '../../services/concertService';
+import artistService from '../../services/artistService';
 import { Users, Music, Search } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -16,32 +16,8 @@ export default function ArtistsPage() {
 
   const loadArtists = async () => {
     try {
-      const data = await concertService.getAll();
-      
-      // Extract unique artists from all concerts
-      const artistMap = new Map();
-      data.concerts.forEach(concert => {
-        if (concert.artists && Array.isArray(concert.artists)) {
-          concert.artists.forEach(artist => {
-            if (!artistMap.has(artist.name)) {
-              artistMap.set(artist.name, {
-                name: artist.name,
-                bio: artist.bio,
-                concerts: []
-              });
-            }
-            // Add concert to artist
-            if (!artistMap.get(artist.name).concerts.find(c => c.id === concert.id)) {
-              artistMap.get(artist.name).concerts.push({
-                id: concert.id,
-                title: concert.title
-              });
-            }
-          });
-        }
-      });
-      
-      setArtists(Array.from(artistMap.values()));
+      const data = await artistService.getAll({ limit: 100 });
+      setArtists(data.artists || []);
     } catch (err) {
       console.error(err);
     } finally {

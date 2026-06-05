@@ -19,7 +19,7 @@ Project/
 │   └── solutions_deepdive.md  # Giải pháp chi tiết cho các bài toán kỹ thuật nâng cao
 │
 ├── data/                      # Dữ liệu seed, cấu hình, công cụ test
-│   ├── seed.sql               # File SQL tạo bảng và nạp dữ liệu concert mẫu
+│   ├── seed/                  # Các file seed dữ liệu Prisma
 │   ├── guests_sample.csv      # File CSV mẫu cho danh sách khách mời VIP
 │   └── TicketBox.postman_collection.json # Bộ Postman API Collection dùng để test API nhanh
 │
@@ -58,7 +58,7 @@ Project/
 
 ### Yêu cầu hệ thống
 - Đã cài đặt **Docker** và **Docker Compose**.
-- (Tùy chọn) **Node.js v18+** nếu muốn chạy trực tiếp không qua Docker.
+- (Tùy chọn) **Node.js v22+** nếu muốn chạy trực tiếp không qua Docker.
 
 ### Các bước khởi chạy bằng Docker Compose
 1. **Clone repository và di chuyển vào thư mục dự án:**

@@ -45,7 +45,7 @@ The PWA includes undo capabilities to reverse recent actions, ensuring flexibili
 ### For Developers:  
 1. **Database Logic**:  
    - Ensure `IndexedDB` stores a transaction ID or timestamp for each check-in.  
-   - Use soft-deletes or versioning in the `checkin_history` table (`data/seed.sql`).  
+   - Use soft-deletes or versioning in the `checkin_history` table (Prisma schema in `src/data/schema`).  
    - Example:  
      ```javascript
      // db.js - Example undo logic
@@ -94,7 +94,7 @@ The PWA includes undo capabilities to reverse recent actions, ensuring flexibili
 
 ## 📌 Notes  
 - Undo tasks are **client-side** (IndexedDB) and **server-side** (backend rollback).  
-- For critical operations, ensure backups are configured in `data/seed.sql`.  
+- For critical operations, ensure backups are configured or seeded properly via Prisma (`src/data/seed`).  
 
 --- 
 

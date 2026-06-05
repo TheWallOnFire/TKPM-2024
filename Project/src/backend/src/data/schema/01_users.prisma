@@ -1,0 +1,28 @@
+model users {
+  id                                                         String                @id @default(uuid()) @db.Uuid
+  email                                                      String                @unique @db.VarChar(255)
+  password_hash                                              String                @db.VarChar(255)
+  full_name                                                  String                @db.VarChar(255)
+  phone                                                      String?               @db.VarChar(50)
+  address                                                    String?
+  role                                                       String?               @default("AUDIENCE") @db.VarChar(50)
+  avatar                                                     String?
+  facebook_link                                              String?               @db.VarChar(255)
+  x_link                                                     String?               @db.VarChar(255)
+  bio                                                        String?
+  status                                                     String?               @default("ACTIVE") @db.VarChar(50)
+  last_activity_at                                           DateTime?             @db.Timestamp(6)
+  is_verified                                                Boolean?              @default(false)
+  created_at                                                 DateTime?             @default(now()) @db.Timestamp(6)
+  updatedAt                                                  DateTime?             @default(now()) @db.Timestamp(6)
+  check_in_sync                                              check_in_sync[]
+  checker_assignments_checker_assignments_assigned_byTousers checker_assignments[] @relation("checker_assignments_assigned_byTousers")
+  checker_assignments_checker_assignments_checker_idTousers  checker_assignments[] @relation("checker_assignments_checker_idTousers")
+  concerts                                                   concerts[]
+  notifications                                              notifications[]
+  orders                                                     orders[]
+  reviews_reviews_organizer_idTousers                        reviews[]             @relation("reviews_organizer_idTousers")
+  reviews_reviews_user_idTousers                             reviews[]             @relation("reviews_user_idTousers")
+  tickets_tickets_checked_in_byTousers                       tickets[]             @relation("tickets_checked_in_byTousers")
+  tickets_tickets_user_idTousers                             tickets[]             @relation("tickets_user_idTousers")
+}

@@ -318,44 +318,117 @@ exports.createOrder = async (req, res) => {
 
 /**
  * GET /api/orders
- * Token — Danh sách đơn hàng của user hiện tại
+ * Token — Danh sách đơn hàng của user hiện tại với bộ lọc động (Transaction History)
  */
 exports.listOrders = async (req, res) => {
-  const { Op } = require('sequelize');
+  const prisma = require('../../config/prisma');
   const userId = req.user.id;
+  const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
-  const cursor = req.query.cursor; // ISO timestamp string
+  const offset = (page - 1) * limit;
+
+  // Lấy các tham số lọc từ query
+  const { search, paymentMethod, status, minAmount, maxAmount, fromDate, toDate } = req.query;
 
   try {
-    const whereClause = { userId };
-    if (cursor) {
-      whereClause.createdAt = { [Op.lt]: new Date(cursor) };
+    const whereClause = { user_id: userId };
+
+    if (search) {
+      whereClause.OR = [
+        { id: { equals: search } }, // Prisma yêu cầu UUID hợp lệ, catch bằng regex ở route hoặc bỏ qua nếu không hợp lệ
+        { payment_ref: { contains: search, mode: 'insensitive' } },
+        { idempotency_key: { contains: search, mode: 'insensitive' } }
+      ];
+      // Note: If search is not a valid UUID, Prisma might throw error on `id: { equals: search }`.
+      // We conditionally add it if it matches uuidRegex:
+      if (uuidRegex.test(search)) {
+        whereClause.OR[0] = { id: search };
+      } else {
+        whereClause.OR.shift(); // Remove id condition if not UUID
+      }
     }
 
-    const { Transaction } = require('../../models');
-
-    const orders = await Order.findAll({
-      where: whereClause,
-      include: [
-        { model: OrderItem, as: 'items' },
-        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate', 'coverImage'] },
-        { model: Transaction, as: 'transactions', attributes: ['gateway', 'gatewayTransactionId', 'amount', 'status'] }
-      ],
-      order: [['createdAt', 'DESC']],
-      limit
-    });
-
-    let nextCursor = null;
-    if (orders.length > 0) {
-      nextCursor = orders[orders.length - 1].createdAt.toISOString();
+    if (paymentMethod) {
+      whereClause.payment_method = paymentMethod;
     }
+
+    if (status) {
+      whereClause.status = status;
+    }
+
+    if (minAmount !== undefined || maxAmount !== undefined) {
+      whereClause.total_amount = {
+        gte: minAmount !== undefined ? parseFloat(minAmount) : undefined,
+        lte: maxAmount !== undefined ? parseFloat(maxAmount) : undefined
+      };
+    }
+
+    if (fromDate || toDate) {
+      whereClause.created_at = {
+        gte: fromDate ? new Date(fromDate) : undefined,
+        lte: toDate ? new Date(toDate) : undefined
+      };
+    }
+
+    const [count, orders] = await Promise.all([
+      prisma.orders.count({ where: whereClause }),
+      prisma.orders.findMany({
+        where: whereClause,
+        include: {
+          order_items: true,
+          concerts: {
+            select: { id: true, title: true, venue: true, event_date: true, cover_image: true }
+          },
+          transactions: {
+            select: { gateway: true, gateway_transaction_id: true, amount: true, status: true }
+          }
+        },
+        orderBy: { created_at: 'desc' },
+        skip: offset,
+        take: limit
+      })
+    ]);
+
+    // Format lại keys cho khớp với API cũ đang dùng Sequelize
+    const formattedOrders = orders.map(o => ({
+      id: o.id,
+      userId: o.user_id,
+      concertId: o.concert_id,
+      totalAmount: o.total_amount,
+      status: o.status,
+      idempotencyKey: o.idempotency_key,
+      paymentMethod: o.payment_method,
+      paymentRef: o.payment_ref,
+      createdAt: o.created_at,
+      paidAt: o.paid_at,
+      items: o.order_items.map(i => ({
+        id: i.id,
+        ticketTypeId: i.ticket_type_id,
+        quantity: i.quantity,
+        unitPrice: i.unit_price
+      })),
+      Concert: {
+        id: o.concerts.id,
+        title: o.concerts.title,
+        venue: o.concerts.venue,
+        eventDate: o.concerts.event_date,
+        coverImage: o.concerts.cover_image
+      },
+      transactions: o.transactions.map(t => ({
+        gateway: t.gateway,
+        gatewayTransactionId: t.gateway_transaction_id,
+        amount: t.amount,
+        status: t.status
+      }))
+    }));
 
     return res.json({
-      orders,
+      orders: formattedOrders,
       pagination: {
-        nextCursor,
+        total: count,
+        page,
         limit,
-        hasMore: orders.length === limit
+        totalPages: Math.ceil(count / limit)
       }
     });
   } catch (err) {

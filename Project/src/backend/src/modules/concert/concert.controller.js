@@ -50,7 +50,7 @@ function validateConcertPayload(payload) {
   const errors = [];
   if (!payload.title) errors.push('title is required');
   if (!payload.description) errors.push('description is required');
-  if (!payload.artistName) errors.push('artistName is required');
+  if (!payload.artistIds || !Array.isArray(payload.artistIds) || payload.artistIds.length === 0) errors.push('artistIds array is required');
   if (!payload.venue) errors.push('venue is required');
   if (!payload.address) errors.push('address is required');
   if (!payload.eventDate) errors.push('eventDate is required');
@@ -68,41 +68,7 @@ function validateConcertPayload(payload) {
   return errors;
 }
 
-// POST /api/concerts/:id/upload-pdf
-exports.uploadPdf = async (req, res) => {
-  const concertId = req.params.id;
-  const file = req.file;
-
-  if (!file) {
-    return res.status(400).json({ error: 'Missing PDF file. Please upload using the field name "pdf".' });
-  }
-
-  try {
-    const concert = await Concert.findByPk(concertId);
-    if (!concert) {
-      return res.status(404).json({ error: `Concert with ID ${concertId} not found` });
-    }
-    if (!(await canManageConcert(req, concert.id))) {
-      return res.status(403).json({ error: 'You do not have permission to manage this concert.' });
-    }
-
-    // Add job to BullMQ queue for AI processing
-    const job = await aiQueue.add('process-pdf-bio', {
-      filePath: file.path,
-      concertId: concert.id
-    });
-
-    console.log(`[Concert Controller] Added PDF processing job ${job.id} for concert ${concert.id}`);
-
-    return res.status(202).json({
-      message: 'Hồ sơ nghệ sĩ (PDF) đã tải lên thành công. Đang tiến hành xử lý ngầm bằng AI...',
-      jobId: job.id
-    });
-  } catch (err) {
-    console.error('[Concert Controller] Error uploading PDF:', err);
-    return res.status(500).json({ error: 'Internal Server Error' });
-  }
-};
+// PDF Upload moved to artist.controller.js
 
 // POST /api/concerts/:id/import-guests
 exports.importGuests = async (req, res) => {
@@ -219,49 +185,210 @@ exports.importGuestsJson = async (req, res) => {
  * Public — Danh sách concerts đã PUBLISHED, có phân trang, cache Redis 60s
  */
 exports.listConcerts = async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
-  const offset = (page - 1) * limit;
-  const search = req.query.search || '';
+  const prisma = require('../../config/prisma');
+  const {
+    page = 1,
+    limit = 10,
+    search = '',
+    genres,
+    concertStatus,
+    ticketStatus,
+    fromDate,
+    toDate,
+    location,
+    minPrice,
+    maxPrice,
+    minTickets,
+    sortBy = 'event_date',
+    sortOrder = 'asc'
+  } = req.query;
 
-  const cacheKey = `concerts:list:p${page}:l${limit}:s${search}`;
+  const parsedPage = parseInt(page) || 1;
+  const parsedLimit = parseInt(limit) || 10;
+  const offset = (parsedPage - 1) * parsedLimit;
+
+  // We skip Redis cache for complex filters to ensure real-time accuracy and simplify cache keys
+  const hasComplexFilters = genres || concertStatus || ticketStatus || fromDate || toDate || location || minPrice || maxPrice || minTickets || sortBy !== 'event_date';
+  const cacheKey = `concerts:list:p${parsedPage}:l${parsedLimit}:s${search}`;
 
   try {
-    // Check cache first
-    const cached = await getCache(cacheKey);
-    if (cached) {
-      return res.json({ ...cached, _cached: true });
+    if (!hasComplexFilters) {
+      const cached = await getCache(cacheKey);
+      if (cached) return res.json({ ...cached, _cached: true });
     }
 
     const whereClause = { status: 'PUBLISHED' };
+    const now = new Date();
+    const next24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+    // 1. Search
     if (search) {
-      whereClause[Op.or] = [
-        { title: { [Op.iLike]: `%${search}%` } },
-        { artistName: { [Op.iLike]: `%${search}%` } },
-        { venue: { [Op.iLike]: `%${search}%` } }
+      whereClause.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { venue: { contains: search, mode: 'insensitive' } },
+        {
+          concert_artists: {
+            some: {
+              artists: {
+                name: { contains: search, mode: 'insensitive' }
+              }
+            }
+          }
+        }
       ];
     }
 
-    const { count, rows } = await Concert.findAndCountAll({
-      where: whereClause,
-      include: [{
-        model: TicketType,
-        as: 'ticketTypes',
-        attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'zoneId', 'benefits']
-      }],
-      order: [['eventDate', 'ASC']],
-      limit,
-      offset,
-      distinct: true
-    });
+    // 2. Genres (using array overlap in Prisma)
+    if (genres) {
+      const genreArray = genres.split(',').map(g => g.trim());
+      whereClause.genres = { hasSome: genreArray };
+    }
+
+    // 3. Concert Status
+    if (concertStatus) {
+      switch (concertStatus.toUpperCase()) {
+        case 'FUTURE':
+          whereClause.event_date = { gt: next24h };
+          break;
+        case 'SOON':
+          whereClause.event_date = { gte: now, lte: next24h };
+          break;
+        case 'ONGOING':
+          whereClause.event_date = { lte: now };
+          whereClause.end_time = { gte: now };
+          break;
+        case 'ENDED':
+          whereClause.OR = [
+            { end_time: { lt: now } },
+            { 
+              end_time: null, 
+              event_date: { lt: new Date(now.getTime() - 5 * 60 * 60 * 1000) } 
+            }
+          ];
+          break;
+      }
+    }
+
+    // 4. Ticket Status
+    if (ticketStatus) {
+      switch (ticketStatus.toUpperCase()) {
+        case 'NOT_OPEN':
+          whereClause.sale_start_date = { gt: now };
+          break;
+        case 'ON_SALE':
+          whereClause.sale_start_date = { lte: now };
+          whereClause.sale_end_date = { gte: now };
+          whereClause.available_tickets = { gt: 0 };
+          break;
+        case 'SOLD_OUT':
+          whereClause.available_tickets = 0;
+          break;
+        case 'CLOSED':
+          whereClause.sale_end_date = { lt: now };
+          break;
+      }
+    }
+
+    // 5. Date Range
+    if (fromDate || toDate) {
+      whereClause.event_date = {
+        ...(whereClause.event_date || {}),
+        gte: fromDate ? new Date(fromDate) : (whereClause.event_date?.gte),
+        lte: toDate ? new Date(toDate) : (whereClause.event_date?.lte)
+      };
+    }
+
+    // 6. Location
+    if (location) {
+      whereClause.venue = { contains: location, mode: 'insensitive' };
+    }
+
+    // 7. Price
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      if (minPrice) whereClause.min_price = { gte: parseFloat(minPrice) };
+      if (maxPrice) whereClause.max_price = { lte: parseFloat(maxPrice) };
+    }
+
+    // 8. Tickets Available
+    if (minTickets) {
+      whereClause.available_tickets = { gte: parseInt(minTickets) };
+    }
+
+    // 9. Sorting
+    let orderByClause = [];
+    const validSortFields = ['event_date', 'min_price', 'max_price', 'title', 'createdAt', 'available_tickets'];
+    const mappedSortBy = sortBy === 'eventDate' ? 'event_date' : 
+                         sortBy === 'minPrice' ? 'min_price' : 
+                         sortBy === 'maxPrice' ? 'max_price' : 
+                         sortBy === 'availableTickets' ? 'available_tickets' : sortBy;
+
+    if (validSortFields.includes(mappedSortBy)) {
+      orderByClause.push({ [mappedSortBy]: sortOrder.toLowerCase() === 'desc' ? 'desc' : 'asc' });
+    } else {
+      orderByClause.push({ event_date: 'asc' });
+    }
+
+    const [count, rows] = await Promise.all([
+      prisma.concerts.count({ where: whereClause }),
+      prisma.concerts.findMany({
+        where: whereClause,
+        include: {
+          ticket_types: {
+            select: { id: true, name: true, price: true, total_quantity: true, remaining_quantity: true, zone_id: true, benefits: true }
+          },
+          concert_artists: {
+            include: {
+              artists: {
+                select: { id: true, name: true, bio: true, avatar: true }
+              }
+            }
+          }
+        },
+        orderBy: orderByClause,
+        skip: offset,
+        take: parsedLimit
+      })
+    ]);
+
+    // Format for Sequelize compatibility
+    const formattedRows = rows.map(r => ({
+      id: r.id,
+      title: r.title,
+      description: r.description,
+      artists: r.concert_artists?.map(ca => ca.artists) || [],
+      genres: r.genres,
+      venue: r.venue,
+      address: r.address,
+      eventDate: r.event_date,
+      doorsOpen: r.doors_open,
+      endTime: r.end_time,
+      saleStartDate: r.sale_start_date,
+      saleEndDate: r.sale_end_date,
+      minPrice: r.min_price,
+      maxPrice: r.max_price,
+      totalTickets: r.total_tickets,
+      availableTickets: r.available_tickets,
+      coverImage: r.cover_image,
+      venueMap: r.venue_map,
+      status: r.status,
+      ticketTypes: r.ticket_types.map(tt => ({
+        id: tt.id,
+        name: tt.name,
+        price: tt.price,
+        totalQuantity: tt.total_quantity,
+        remainingQuantity: tt.remaining_quantity,
+        zoneId: tt.zone_id,
+        benefits: tt.benefits
+      }))
+    }));
 
     const result = {
-      concerts: rows,
+      concerts: formattedRows,
       pagination: {
         total: count,
-        page,
-        limit,
-        totalPages: Math.ceil(count / limit)
+        page: parsedPage,
+        limit: parsedLimit,
+        totalPages: Math.ceil(count / parsedLimit)
       }
     };
 
@@ -272,6 +399,78 @@ exports.listConcerts = async (req, res) => {
   } catch (err) {
     console.error('[Concert] List error:', err);
     return res.status(500).json({ error: 'Lỗi server khi lấy danh sách concert.' });
+  }
+};
+
+/**
+ * GET /api/concerts/artists
+ * Lấy danh sách nghệ sĩ trực tiếp từ bảng artists
+ */
+exports.listArtists = async (req, res) => {
+  const prisma = require('../../config/prisma');
+  const {
+    search,
+    sortBy = 'name',
+    sortOrder = 'asc',
+    page = 1,
+    limit = 20
+  } = req.query;
+
+  const parsedPage = parseInt(page) || 1;
+  const parsedLimit = parseInt(limit) || 20;
+  const offset = (parsedPage - 1) * parsedLimit;
+
+  try {
+    const whereClause = {};
+
+    if (search) {
+      whereClause.name = { contains: search, mode: 'insensitive' };
+    }
+
+    const [count, rows] = await Promise.all([
+      prisma.artists.count({ where: whereClause }),
+      prisma.artists.findMany({
+        where: whereClause,
+        include: {
+          _count: {
+            select: { concert_artists: true }
+          },
+          concert_artists: {
+            include: {
+              concerts: {
+                select: { id: true, title: true, status: true, event_date: true }
+              }
+            },
+            take: 5
+          }
+        },
+        orderBy: { [sortBy]: sortOrder.toLowerCase() === 'desc' ? 'desc' : 'asc' },
+        skip: offset,
+        take: parsedLimit
+      })
+    ]);
+
+    const formattedRows = rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      bio: r.bio,
+      avatar: r.avatar,
+      concertCount: r._count.concert_artists,
+      concerts: r.concert_artists.map(ca => ca.concerts)
+    }));
+
+    return res.json({
+      artists: formattedRows,
+      pagination: {
+        total: count,
+        page: parsedPage,
+        limit: parsedLimit,
+        totalPages: Math.ceil(count / parsedLimit)
+      }
+    });
+  } catch (err) {
+    console.error('[Concert] List Artists error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi lấy danh sách nghệ sĩ.' });
   }
 };
 
@@ -305,6 +504,11 @@ exports.getConcert = async (req, res) => {
           model: User,
           as: 'creator',
           attributes: ['id', 'fullName', 'email']
+        },
+        {
+          model: require('../../models').Artist,
+          as: 'artists',
+          attributes: ['id', 'name', 'bio', 'avatar', 'pdfUrl']
         }
       ]
     });
@@ -349,7 +553,7 @@ exports.getConcert = async (req, res) => {
  * ADMIN — Tạo concert mới
  */
 exports.createConcert = async (req, res) => {
-  const { title, description, artistName, artistBio, venue, address, eventDate, doorsOpen, coverImage, seatMapSvg, seatMapConfig, status, saleStartDate, ticketTypes } = req.body;
+  const { title, description, artistIds, venue, address, eventDate, doorsOpen, coverImage, seatMapSvg, seatMapConfig, status, saleStartDate, ticketTypes } = req.body;
 
   const validationErrors = validateConcertPayload(req.body);
   if (validationErrors.length) {
@@ -360,14 +564,14 @@ exports.createConcert = async (req, res) => {
     return res.status(400).json({ error: 'Thiếu thông tin bắt buộc: title, venue, eventDate, saleStartDate.' });
   }
 
+  const transaction = await require('../../models').sequelize.transaction();
+
   try {
     const requestedStatus = adminManagedStatuses.includes(status) ? status : 'DRAFT';
     const nextStatus = isOrganizer(req) ? 'PENDING_REVIEW' : requestedStatus;
     const concert = await Concert.create({
       title,
       description: description || null,
-      artistName: artistName || null,
-      artistBio: artistBio || null,
       venue,
       address: address || null,
       eventDate: new Date(eventDate),
@@ -377,8 +581,14 @@ exports.createConcert = async (req, res) => {
       seatMapConfig: seatMapConfig || null,
       status: nextStatus,
       saleStartDate: new Date(saleStartDate),
+      saleStartDate: new Date(saleStartDate),
       createdBy: req.user.id
-    });
+    }, { transaction });
+
+    // Link artists
+    if (artistIds && artistIds.length > 0) {
+      await concert.setArtists(artistIds, { transaction });
+    }
 
     // Create ticket types if provided
     if (ticketTypes && Array.isArray(ticketTypes) && ticketTypes.length > 0) {
@@ -387,9 +597,11 @@ exports.createConcert = async (req, res) => {
           concertId: concert.id,
           ...normalizeTicketTypePayload(tt),
           remainingQuantity: Number(tt.totalQuantity)
-        });
+        }, { transaction });
       }
     }
+
+    await transaction.commit();
 
     if (concert.status === 'PUBLISHED') {
       const allTicketTypes = await TicketType.findAll({ where: { concertId: concert.id } });
@@ -403,7 +615,10 @@ exports.createConcert = async (req, res) => {
     await deleteCachePattern('concerts:list:*');
 
     const result = await Concert.findByPk(concert.id, {
-      include: [{ model: TicketType, as: 'ticketTypes' }]
+      include: [
+        { model: TicketType, as: 'ticketTypes' },
+        { model: require('../../models').Artist, as: 'artists', attributes: ['id', 'name', 'avatar'] }
+      ]
     });
 
     return res.status(201).json({
@@ -411,6 +626,7 @@ exports.createConcert = async (req, res) => {
       concert: result
     });
   } catch (err) {
+    await transaction.rollback();
     console.error('[Concert] Create error:', err);
     return res.status(500).json({ error: 'Lỗi server khi tạo concert.' });
   }
@@ -438,7 +654,7 @@ exports.updateConcert = async (req, res) => {
       return res.status(403).json({ error: 'You do not have permission to update this concert.' });
     }
 
-    const allowedFields = ['title', 'description', 'artistName', 'artistBio', 'venue', 'address', 'eventDate', 'doorsOpen', 'coverImage', 'seatMapSvg', 'seatMapConfig', 'saleStartDate'];
+    const allowedFields = ['title', 'description', 'venue', 'address', 'eventDate', 'doorsOpen', 'coverImage', 'seatMapSvg', 'seatMapConfig', 'saleStartDate'];
     if (isAdmin(req)) allowedFields.push('status');
 
     for (const field of allowedFields) {
@@ -451,6 +667,11 @@ exports.updateConcert = async (req, res) => {
     }
     concert.updatedAt = new Date();
     await concert.save();
+
+    // Update artists
+    if (updates.artistIds && Array.isArray(updates.artistIds)) {
+      await concert.setArtists(updates.artistIds);
+    }
 
     // Update ticket types if provided
     if (updates.ticketTypes && Array.isArray(updates.ticketTypes)) {
@@ -491,7 +712,10 @@ exports.updateConcert = async (req, res) => {
     await deleteCachePattern('concerts:list:*');
 
     const result = await Concert.findByPk(id, {
-      include: [{ model: TicketType, as: 'ticketTypes' }]
+      include: [
+        { model: TicketType, as: 'ticketTypes' },
+        { model: require('../../models').Artist, as: 'artists', attributes: ['id', 'name', 'avatar'] }
+      ]
     });
 
     return res.json({

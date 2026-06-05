@@ -1,62 +1,89 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import concertService from '../../services/concertService';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
-import { Search, MapPin, Calendar, Ticket, ChevronRight } from 'lucide-react';
+import { Search, MapPin, Calendar, Ticket, ChevronRight, Filter, X } from 'lucide-react';
 
 export default function ConcertsPage() {
   const [concerts, setConcerts] = useState([]);
   const [loading, setLoading] = useState(true);
+  
+  // Filter States
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('ALL');
+  const [genres, setGenres] = useState([]);
+  const [concertStatus, setConcertStatus] = useState('');
+  const [ticketStatus, setTicketStatus] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [sortBy, setSortBy] = useState('eventDate');
+  const [sortOrder, setSortOrder] = useState('ASC');
+  
+  const [showFilters, setShowFilters] = useState(false);
+  
   const { t } = useLanguage();
 
-  useEffect(() => {
-    loadConcerts();
-  }, []);
-
-  const loadConcerts = async () => {
+  const loadConcerts = useCallback(async () => {
+    setLoading(true);
     try {
-      const data = await concertService.getAll();
+      const filters = { limit: 50 };
+      if (search) filters.search = search;
+      if (genres.length > 0) filters.genres = genres.join(',');
+      if (concertStatus) filters.concertStatus = concertStatus;
+      if (ticketStatus) filters.ticketStatus = ticketStatus;
+      if (minPrice) filters.minPrice = minPrice;
+      if (maxPrice) filters.maxPrice = maxPrice;
+      if (sortBy) filters.sortBy = sortBy;
+      if (sortOrder) filters.sortOrder = sortOrder;
+
+      const data = await concertService.getAll(filters);
       setConcerts(data.concerts);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, genres, concertStatus, ticketStatus, minPrice, maxPrice, sortBy, sortOrder]);
 
-  const filtered = concerts.filter(c => {
-    if (filter !== 'ALL' && c.status !== filter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      const address = c.address || '';
-      return c.title.toLowerCase().includes(q) || address.toLowerCase().includes(q) || c.venue.toLowerCase().includes(q);
-    }
-    return true;
-  });
+  useEffect(() => {
+    // Add debounce for search
+    const timer = setTimeout(() => {
+      loadConcerts();
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [loadConcerts]);
+
+  const toggleGenre = (genre) => {
+    setGenres(prev => prev.includes(genre) ? prev.filter(g => g !== genre) : [...prev, genre]);
+  };
 
   const getStatusBadge = (status) => {
     const map = {
-      ON_SALE: { label: t('home.status.onSale'), cls: 'bg-secondary-container text-on-secondary-container text-secondary' },
       PUBLISHED: { label: t('home.status.published'), cls: 'bg-tertiary-container text-on-tertiary-container text-tertiary' },
-      SOLD_OUT: { label: t('home.status.soldOut'), cls: 'bg-error-container text-on-error-container text-error' },
-      COMPLETED: { label: t('home.status.completed'), cls: 'bg-surface-variant/50 text-on-surface-variant' },
+      DRAFT: { label: 'DRAFT', cls: 'bg-surface-variant/50 text-on-surface-variant' },
     };
     return map[status] || { label: status, cls: 'bg-primary-container text-on-primary-container text-primary' };
   };
 
-  const getMinPrice = (ticketTypes) => {
-    if (!ticketTypes?.length) return 0;
-    return Math.min(...ticketTypes.map(t => t.price));
+  const availableGenres = ['Pop', 'Country', 'Rap', 'Hip-hop', 'Classical', 'Instrumental', 'K-Pop', 'EDM', 'Rock'];
+
+  const resetFilters = () => {
+    setSearch('');
+    setGenres([]);
+    setConcertStatus('');
+    setTicketStatus('');
+    setMinPrice('');
+    setMaxPrice('');
+    setSortBy('eventDate');
+    setSortOrder('ASC');
   };
 
   return (
     <div className="min-h-screen bg-background pt-24 pb-20">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-[64px]">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10 pb-6 border-b border-outline-variant">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-[64px]">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8 pb-6 border-b border-outline-variant">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center border border-primary">
               <Ticket size={24} />
@@ -68,120 +95,234 @@ export default function ConcertsPage() {
               </p>
             </div>
           </div>
-        </div>
-
-        {/* Search & Filters */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
-          <div className="relative w-full md:w-96">
-            <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-outline-variant">
-              <Search size={20} />
-            </div>
-            <input
-              type="text" 
-              placeholder={t('concert.search.placeholder')}
-              value={search} 
-              onChange={e => setSearch(e.target.value)}
-              className="w-full h-12 pl-12 pr-4 bg-surface text-on-surface placeholder:text-outline-variant rounded-full border border-outline-variant focus:outline-none focus:border-primary focus:bg-surface-container-high transition-all shadow-sm text-sm"
-            />
-          </div>
           
-          <div className="flex gap-2 overflow-x-auto pb-2 w-full md:w-auto hide-scrollbar">
-            {[
-              { key: 'ALL', label: t('home.filter.all') },
-              { key: 'ON_SALE', label: t('home.filter.onSale') },
-              { key: 'PUBLISHED', label: t('home.filter.upcoming') },
-            ].map(f => (
-              <button 
-                key={f.key}
-                className={`whitespace-nowrap px-5 py-2.5 rounded-full text-sm font-semibold tracking-wide transition-all duration-300 ${
-                  filter === f.key 
-                    ? 'bg-primary text-on-primary shadow-[0_0_15px_rgba(223,183,255,0.4)]' 
-                    : 'bg-surface text-on-surface-variant border border-outline-variant hover:text-on-surface hover:border-outline'
-                }`}
-                onClick={() => setFilter(f.key)}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="flex items-center gap-4 w-full md:w-auto">
+            <div className="relative flex-1 md:w-80">
+              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-outline-variant">
+                <Search size={20} />
+              </div>
+              <input
+                type="text" 
+                placeholder={t('concert.search.placeholder')}
+                value={search} 
+                onChange={e => setSearch(e.target.value)}
+                className="w-full h-12 pl-12 pr-4 bg-surface text-on-surface placeholder:text-outline-variant rounded-full border border-outline-variant focus:outline-none focus:border-primary focus:bg-surface-container-high transition-all shadow-sm text-sm"
+              />
+            </div>
+            <button 
+              className="lg:hidden p-3 bg-surface border border-outline-variant rounded-xl text-on-surface hover:bg-surface-container"
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <Filter size={20} />
+            </button>
           </div>
         </div>
 
-        {/* Concert Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {loading ? (
-            Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="animate-pulse flex flex-col bg-surface rounded-[16px] overflow-hidden border border-outline-variant">
-                  <div className="bg-surface-container-high aspect-[4/3] w-full"></div>
-                  <div className="p-4 space-y-3">
-                    <div className="h-5 bg-surface-container-high rounded w-3/4"></div>
-                    <div className="h-4 bg-surface-container-high rounded w-1/2"></div>
-                    <div className="h-8 bg-surface-container-high rounded w-full mt-4"></div>
-                  </div>
+        <div className="flex flex-col lg:flex-row gap-8">
+          {/* Sidebar Filters */}
+          <div className={`lg:w-72 flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}>
+            <div className="bg-surface border border-outline-variant rounded-[16px] p-6 space-y-8 sticky top-24">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-sora font-bold text-lg">Filters</h3>
+                <div className="flex items-center gap-2">
+                  <button onClick={resetFilters} className="text-sm text-primary font-semibold hover:underline">Reset</button>
+                  <button className="lg:hidden" onClick={() => setShowFilters(false)}><X size={20}/></button>
+                </div>
               </div>
-            ))
-          ) : filtered.length === 0 ? (
-            <div className="col-span-full py-20 flex flex-col items-center justify-center text-on-surface-variant bg-surface border border-outline-variant rounded-[16px] border-dashed">
-              <Ticket size={64} className="mb-4 text-outline-variant opacity-50" />
-              <h3 className="font-sora text-xl font-semibold mb-2 text-on-surface">{t('home.empty.title')}</h3>
-              <p>{t('home.empty.subtitle')}</p>
-            </div>
-          ) : (
-            filtered.map((concert) => {
-              const badge = getStatusBadge(concert.status);
-              return (
-                <Link 
-                  to={`/concerts/${concert.id}`} 
-                  key={concert.id}
-                  className="group flex flex-col bg-surface border border-outline-variant rounded-[16px] overflow-hidden hover:shadow-[0_8px_24px_rgba(157,0,255,0.15)] hover:border-primary-container transition-all duration-300 transform hover:-translate-y-1"
-                >
-                  <div className="relative aspect-[4/3] bg-surface-container-high flex items-center justify-center overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#121214] to-transparent opacity-80 z-10" />
-                    
-                    {concert.coverImage || concert.bannerUrl ? (
-                        <img src={concert.coverImage || concert.bannerUrl} alt={concert.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0" />
-                    ) : (
-                        <div className="text-6xl group-hover:scale-110 transition-transform duration-500 z-0">🎵</div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-tr from-primary-container to-transparent z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
-                    <div className="absolute top-4 left-4 z-20">
-                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider backdrop-blur-md border border-outline-variant ${badge.cls}`}>
-                        {badge.label}
+              {/* Sort By */}
+              <div>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Sort By</h4>
+                <div className="space-y-3">
+                  <select 
+                    value={sortBy} 
+                    onChange={e => setSortBy(e.target.value)}
+                    className="w-full p-3 bg-surface-container border border-outline-variant rounded-xl text-sm focus:outline-none focus:border-primary"
+                  >
+                    <option value="eventDate">Event Date</option>
+                    <option value="minPrice">Price (Min)</option>
+                    <option value="title">Name</option>
+                  </select>
+                  <select 
+                    value={sortOrder} 
+                    onChange={e => setSortOrder(e.target.value)}
+                    className="w-full p-3 bg-surface-container border border-outline-variant rounded-xl text-sm focus:outline-none focus:border-primary"
+                  >
+                    <option value="ASC">Ascending</option>
+                    <option value="DESC">Descending</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Concert Status */}
+              <div>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Concert Timeline</h4>
+                <div className="space-y-2">
+                  {['', 'FUTURE', 'SOON', 'ONGOING', 'ENDED'].map(status => (
+                    <label key={status} className="flex items-center gap-3 cursor-pointer group">
+                      <input 
+                        type="radio" 
+                        name="concertStatus"
+                        checked={concertStatus === status} 
+                        onChange={() => setConcertStatus(status)}
+                        className="w-4 h-4 text-primary bg-surface-container border-outline-variant focus:ring-primary"
+                      />
+                      <span className="text-sm font-medium text-on-surface group-hover:text-primary transition-colors">
+                        {status || 'All'}
                       </span>
-                    </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Ticket Status */}
+              <div>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Ticket Status</h4>
+                <div className="space-y-2">
+                  {['', 'NOT_OPEN', 'ON_SALE', 'SOLD_OUT', 'CLOSED'].map(status => (
+                    <label key={status} className="flex items-center gap-3 cursor-pointer group">
+                      <input 
+                        type="radio" 
+                        name="ticketStatus"
+                        checked={ticketStatus === status} 
+                        onChange={() => setTicketStatus(status)}
+                        className="w-4 h-4 text-primary bg-surface-container border-outline-variant focus:ring-primary"
+                      />
+                      <span className="text-sm font-medium text-on-surface group-hover:text-primary transition-colors">
+                        {status ? status.replace('_', ' ') : 'All'}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Genres */}
+              <div>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Genres</h4>
+                <div className="flex flex-wrap gap-2">
+                  {availableGenres.map(genre => (
+                    <button
+                      key={genre}
+                      onClick={() => toggleGenre(genre)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                        genres.includes(genre) 
+                        ? 'bg-primary text-on-primary border-primary' 
+                        : 'bg-surface-container text-on-surface-variant border-outline-variant hover:border-primary hover:text-primary'
+                      }`}
+                    >
+                      {genre}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Price Range */}
+              <div>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Price Range</h4>
+                <div className="flex gap-2 items-center">
+                  <input 
+                    type="number" 
+                    placeholder="Min" 
+                    value={minPrice} 
+                    onChange={e => setMinPrice(e.target.value)}
+                    className="w-full p-2 bg-surface-container border border-outline-variant rounded-lg text-sm focus:outline-none focus:border-primary"
+                  />
+                  <span className="text-outline-variant">-</span>
+                  <input 
+                    type="number" 
+                    placeholder="Max" 
+                    value={maxPrice} 
+                    onChange={e => setMaxPrice(e.target.value)}
+                    className="w-full p-2 bg-surface-container border border-outline-variant rounded-lg text-sm focus:outline-none focus:border-primary"
+                  />
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          {/* Concert Grid */}
+          <div className="flex-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+              {loading ? (
+                Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="animate-pulse flex flex-col bg-surface rounded-[16px] overflow-hidden border border-outline-variant">
+                      <div className="bg-surface-container-high aspect-[4/3] w-full"></div>
+                      <div className="p-4 space-y-3">
+                        <div className="h-5 bg-surface-container-high rounded w-3/4"></div>
+                        <div className="h-4 bg-surface-container-high rounded w-1/2"></div>
+                        <div className="h-8 bg-surface-container-high rounded w-full mt-4"></div>
+                      </div>
                   </div>
-                  
-                  <div className="p-5 flex flex-col flex-1 relative z-20 bg-surface">
-                    <h3 className="font-sora text-[20px] font-bold mb-2 group-hover:text-primary-fixed-dim transition-colors line-clamp-2 leading-[1.3]">
-                      {concert.title}
-                    </h3>
-                    
-                    <div className="space-y-2 text-sm text-on-surface-variant font-medium mb-6">
-                      <div className="flex items-center gap-2">
-                        <Calendar size={16} className="text-tertiary opacity-70" />
-                        <span>{formatDate(concert.eventDate || concert.date)}</span>
+                ))
+              ) : concerts.length === 0 ? (
+                <div className="col-span-full py-20 flex flex-col items-center justify-center text-on-surface-variant bg-surface border border-outline-variant rounded-[16px] border-dashed">
+                  <Ticket size={64} className="mb-4 text-outline-variant opacity-50" />
+                  <h3 className="font-sora text-xl font-semibold mb-2 text-on-surface">{t('home.empty.title')}</h3>
+                  <p>{t('home.empty.subtitle')}</p>
+                </div>
+              ) : (
+                concerts.map((concert) => {
+                  const badge = getStatusBadge(concert.status);
+                  return (
+                    <Link 
+                      to={`/concerts/${concert.id}`} 
+                      key={concert.id}
+                      className="group flex flex-col bg-surface border border-outline-variant rounded-[16px] overflow-hidden hover:shadow-[0_8px_24px_rgba(157,0,255,0.15)] hover:border-primary-container transition-all duration-300 transform hover:-translate-y-1"
+                    >
+                      <div className="relative aspect-[4/3] bg-surface-container-high flex items-center justify-center overflow-hidden">
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#121214] to-transparent opacity-80 z-10" />
+                        
+                        {concert.coverImage || concert.bannerUrl ? (
+                            <img src={concert.coverImage || concert.bannerUrl} alt={concert.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0" />
+                        ) : (
+                            <div className="text-6xl group-hover:scale-110 transition-transform duration-500 z-0">🎵</div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-tr from-primary-container to-transparent z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+
+                        <div className="absolute top-4 left-4 z-20 flex gap-2 flex-wrap max-w-[80%]">
+                          {concert.genres && concert.genres.slice(0,2).map(g => (
+                            <span key={g} className="px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-black/50 backdrop-blur-sm border border-white/20 text-white">
+                              {g}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <MapPin size={16} className="text-secondary opacity-70" />
-                        <span className="truncate">{concert.venue}</span>
+                      
+                      <div className="p-5 flex flex-col flex-1 relative z-20 bg-surface">
+                        <h3 className="font-sora text-[20px] font-bold mb-2 group-hover:text-primary-fixed-dim transition-colors line-clamp-2 leading-[1.3]">
+                          {concert.title}
+                        </h3>
+                        
+                        <div className="space-y-2 text-sm text-on-surface-variant font-medium mb-6">
+                          <div className="flex items-center gap-2">
+                            <Calendar size={16} className="text-tertiary opacity-70" />
+                            <span>{formatDate(concert.eventDate || concert.date)}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <MapPin size={16} className="text-secondary opacity-70" />
+                            <span className="truncate">{concert.venue}</span>
+                          </div>
+                        </div>
+                        
+                        <div className="mt-auto pt-4 border-t border-outline-variant flex justify-between items-end">
+                          <div>
+                            <p className="text-xs text-outline-variant mb-1 uppercase tracking-wider">Từ</p>
+                            <p className="font-sora font-bold text-lg text-primary-fixed-dim">
+                              {formatCurrency(concert.minPrice || 0)}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-center w-10 h-10 rounded-full bg-surface-container border border-outline-variant group-hover:bg-primary group-hover:text-on-primary group-hover:border-primary transition-all duration-300 shadow-sm">
+                              <ChevronRight size={20} />
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    
-                    <div className="mt-auto pt-4 border-t border-outline-variant flex justify-between items-end">
-                      <div>
-                                                <p className="font-sora font-bold text-lg text-primary-fixed-dim">
-                          {formatCurrency(getMinPrice(concert.ticketTypes))}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-center w-10 h-10 rounded-full bg-surface-container border border-outline-variant group-hover:bg-primary group-hover:text-on-primary group-hover:border-primary transition-all duration-300 shadow-sm">
-                          <ChevronRight size={20} />
-                      </div>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })
-          )}
+                    </Link>
+                  );
+                })
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

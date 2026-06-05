@@ -1,10 +1,10 @@
-const { Ticket, TicketType, Order, Concert } = require('../../models');
+const prisma = require('../../config/prisma');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * GET /api/tickets
- * Token — Xem tất cả vé của user hiện tại
+ * Token — Xem tất cả vé của user hiện tại với bộ lọc động (Dynamic Filtering)
  */
 exports.listTickets = async (req, res) => {
   const userId = req.user.id;
@@ -12,30 +12,122 @@ exports.listTickets = async (req, res) => {
   const limit = parseInt(req.query.limit) || 20;
   const offset = (page - 1) * limit;
 
+  // Lấy các tham số lọc từ query
+  const { search, status, ticketTypeId, fromDate, toDate, sortBy = 'purchased_at', sortOrder = 'desc' } = req.query;
+
   try {
-    const { count, rows } = await Ticket.findAndCountAll({
-      where: { userId },
-      include: [
+    const whereClause = { user_id: userId };
+
+    if (search) {
+      whereClause.OR = [
+        { qr_code: { contains: search, mode: 'insensitive' } },
         {
-          model: TicketType,
-          attributes: ['id', 'name', 'price', 'zoneId']
-        },
-        {
-          model: Order,
-          attributes: ['id', 'concertId', 'status'],
-          include: [{
-            model: Concert,
-            attributes: ['id', 'title', 'venue', 'eventDate', 'coverImage']
-          }]
+          orders: {
+            concerts: {
+              OR: [
+                { title: { contains: search, mode: 'insensitive' } },
+                { artist_name: { contains: search, mode: 'insensitive' } }
+              ]
+            }
+          }
         }
-      ],
-      order: [['createdAt', 'DESC']],
-      limit,
-      offset
-    });
+      ];
+    }
+
+    if (status) {
+      whereClause.status = status;
+    }
+
+    if (ticketTypeId) {
+      whereClause.ticket_type_id = ticketTypeId;
+    }
+
+    if (fromDate || toDate) {
+      whereClause.orders = {
+        concerts: {
+          event_date: {
+            gte: fromDate ? new Date(fromDate) : undefined,
+            lte: toDate ? new Date(toDate) : undefined,
+          }
+        }
+      };
+    }
+
+    // Xử lý logic sắp xếp
+    let orderByClause = [];
+    if (sortBy === 'event_date') {
+      orderByClause = [
+        {
+          orders: {
+            concerts: {
+              event_date: sortOrder
+            }
+          }
+        }
+      ];
+    } else {
+      // Mặc định sắp xếp theo purchased_at (createdAt)
+      orderByClause = [{ createdAt: sortOrder }];
+    }
+
+    const [count, rows] = await Promise.all([
+      prisma.tickets.count({ where: whereClause }),
+      prisma.tickets.findMany({
+        where: whereClause,
+        include: {
+          ticket_types: {
+            select: { id: true, name: true, price: true, zone_id: true }
+          },
+          orders: {
+            select: {
+              id: true,
+              concert_id: true,
+              status: true,
+              concerts: {
+                select: { id: true, title: true, venue: true, event_date: true, cover_image: true }
+              }
+            }
+          }
+        },
+        orderBy: orderByClause,
+        skip: offset,
+        take: limit
+      })
+    ]);
+
+    // Format lại response cho giống với Sequelize (nếu cần) hoặc trả nguyên bản Prisma
+    // Ở đây ta map keys lại cho đồng nhất API cũ
+    const formattedTickets = rows.map(t => ({
+      id: t.id,
+      orderId: t.order_id,
+      ticketTypeId: t.ticket_type_id,
+      userId: t.user_id,
+      qrCode: t.qr_code,
+      status: t.status,
+      checkedInAt: t.checked_in_at,
+      createdAt: t.createdAt,
+      TicketType: {
+        id: t.ticket_types.id,
+        name: t.ticket_types.name,
+        price: t.ticket_types.price,
+        zoneId: t.ticket_types.zone_id
+      },
+      Order: {
+        id: t.orders.id,
+        concertId: t.orders.concert_id,
+        status: t.orders.status,
+        Concert: {
+          id: t.orders.concerts.id,
+          title: t.orders.concerts.title,
+          venue: t.orders.concerts.venue,
+          eventDate: t.orders.concerts.event_date,
+          coverImage: t.orders.concerts.cover_image
+        }
+      }
+    }));
 
     return res.json({
-      tickets: rows,
+      tickets: formattedTickets,
       pagination: {
         total: count,
         page,
@@ -62,29 +154,70 @@ exports.getTicket = async (req, res) => {
   }
 
   try {
-    const ticket = await Ticket.findOne({
-      where: { id, userId },
-      include: [
-        {
-          model: TicketType,
-          attributes: ['id', 'name', 'price', 'zoneId']
+    const ticket = await prisma.tickets.findFirst({
+      where: { id, user_id: userId },
+      include: {
+        ticket_types: {
+          select: { id: true, name: true, price: true, zone_id: true }
         },
-        {
-          model: Order,
-          attributes: ['id', 'concertId', 'totalAmount', 'status', 'paidAt'],
-          include: [{
-            model: Concert,
-            attributes: ['id', 'title', 'description', 'artistName', 'venue', 'address', 'eventDate', 'doorsOpen', 'coverImage']
-          }]
+        orders: {
+          select: {
+            id: true,
+            concert_id: true,
+            total_amount: true,
+            status: true,
+            paid_at: true,
+            concerts: {
+              select: { 
+                id: true, title: true, description: true, artist_name: true, 
+                venue: true, address: true, event_date: true, doors_open: true, cover_image: true 
+              }
+            }
+          }
         }
-      ]
+      }
     });
 
     if (!ticket) {
       return res.status(404).json({ error: 'Vé không tồn tại hoặc không thuộc về bạn.' });
     }
 
-    return res.json({ ticket });
+    const formattedTicket = {
+      id: ticket.id,
+      orderId: ticket.order_id,
+      ticketTypeId: ticket.ticket_type_id,
+      userId: ticket.user_id,
+      qrCode: ticket.qr_code,
+      status: ticket.status,
+      checkedInAt: ticket.checked_in_at,
+      createdAt: ticket.createdAt,
+      TicketType: {
+        id: ticket.ticket_types.id,
+        name: ticket.ticket_types.name,
+        price: ticket.ticket_types.price,
+        zoneId: ticket.ticket_types.zone_id
+      },
+      Order: {
+        id: ticket.orders.id,
+        concertId: ticket.orders.concert_id,
+        totalAmount: ticket.orders.total_amount,
+        status: ticket.orders.status,
+        paidAt: ticket.orders.paid_at,
+        Concert: {
+          id: ticket.orders.concerts.id,
+          title: ticket.orders.concerts.title,
+          description: ticket.orders.concerts.description,
+          artistName: ticket.orders.concerts.artist_name,
+          venue: ticket.orders.concerts.venue,
+          address: ticket.orders.concerts.address,
+          eventDate: ticket.orders.concerts.event_date,
+          doorsOpen: ticket.orders.concerts.doors_open,
+          coverImage: ticket.orders.concerts.cover_image
+        }
+      }
+    };
+
+    return res.json({ ticket: formattedTicket });
   } catch (err) {
     console.error('[Ticket] Get error:', err);
     return res.status(500).json({ error: 'Lỗi server khi lấy chi tiết vé.' });

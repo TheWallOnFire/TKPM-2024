@@ -44,7 +44,7 @@ Thành phần Backend của hệ thống TicketBox xử lý toàn bộ logic ngh
 
 ## 🛠️ Cách 1: Chạy Local (Không qua Docker)
 
-> **Yêu cầu:** Node.js >= 18, PostgreSQL >= 16, Redis >= 7 đã được cài sẵn trên máy.
+> **Yêu cầu:** Node.js >= 22, PostgreSQL >= 16, Redis >= 7 đã được cài sẵn trên máy.
 
 **Bước 1.** Cài đặt dependencies:
 ```bash
@@ -71,12 +71,19 @@ JWT_SECRET=your_jwt_secret_key_here
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
-**Bước 3.** Khởi chạy API Server (chế độ dev, tự restart khi sửa code):
+**Bước 3.** Khởi tạo Database với Prisma:
+```bash
+npx prisma generate
+npx prisma migrate dev
+npx prisma db seed
+```
+
+**Bước 4.** Khởi chạy API Server (chế độ dev, tự restart khi sửa code):
 ```bash
 npm run dev
 ```
 
-**Bước 4.** Mở terminal thứ hai, khởi chạy Background Worker:
+**Bước 5.** Mở terminal thứ hai, khởi chạy Background Worker:
 ```bash
 npm run worker
 ```

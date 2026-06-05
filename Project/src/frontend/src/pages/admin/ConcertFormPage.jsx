@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import concertService from '../../services/concertService';
+import artistService from '../../services/artistService';
 import Button from '../../components/Button/Button';
 import Input from '../../components/Input/Input';
 import { TICKET_TYPES } from '../../utils/constants';
@@ -42,7 +43,7 @@ function normalizeConcertForm(concert) {
     seatMapConfig: concert.seatMapConfig ? JSON.stringify(concert.seatMapConfig, null, 2) : defaultSeatMapConfig,
     totalCapacity: concert.ticketTypes?.reduce((sum, ticketType) => sum + Number(ticketType.totalQuantity || 0), 0) || '',
     organizer: concert.creator?.fullName || '',
-    artists: [{ name: concert.artistName || '', bio: concert.artistBio || '' }],
+    artistIds: concert.artists?.map(a => a.id) || [],
     ticketTypes: concert.ticketTypes?.length
       ? concert.ticketTypes.map(ticketType => ({
         id: ticketType.id,
@@ -67,9 +68,10 @@ export default function ConcertFormPage() {
   const [form, setForm] = useState({
     title:'', subtitle:'', description:'', date:'', saleStartDate:'',
     venue:'', venueAddress:'', city:'Hà Nội', totalCapacity:'',
-    organizer:'', artists: [{ name:'', bio:'' }],
+    organizer:'', artistIds: [],
     ticketTypes: [{ ...emptyTicket }],
   });
+  const [availableArtists, setAvailableArtists] = useState([]);
 
   useEffect(() => {
     if (id) {
@@ -79,15 +81,23 @@ export default function ConcertFormPage() {
       }).catch(err => toast.error(t('admin.concert.errorLoad')))
       .finally(() => setLoading(false));
     }
+
+    artistService.getAll({ limit: 1000 }).then(data => {
+      setAvailableArtists(data.artists || []);
+    }).catch(console.error);
   }, [id]);
 
   const set = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }));
 
-  const setArtist = (i, k) => (e) => {
-    const a = [...form.artists]; a[i] = { ...a[i], [k]: e.target.value }; setForm(p => ({ ...p, artists: a }));
+  const toggleArtist = (artistId) => {
+    setForm(p => {
+      const current = p.artistIds || [];
+      const updated = current.includes(artistId) 
+        ? current.filter(id => id !== artistId)
+        : [...current, artistId];
+      return { ...p, artistIds: updated };
+    });
   };
-  const addArtist = () => setForm(p => ({ ...p, artists: [...p.artists, { name:'', bio:'' }] }));
-  const removeArtist = (i) => setForm(p => ({ ...p, artists: p.artists.filter((_, j) => j !== i) }));
 
   const setTicket = (i, k) => (e) => {
     const tickets = [...form.ticketTypes];
@@ -119,12 +129,10 @@ export default function ConcertFormPage() {
 
     setLoading(true);
     try {
-      const primaryArtist = form.artists[0] || {};
       const data = {
         title: form.title,
         description: form.description,
-        artistName: primaryArtist.name || null,
-        artistBio: primaryArtist.bio || null,
+        artistIds: form.artistIds,
         venue: form.venue,
         address: form.venueAddress || form.city || null,
         eventDate: form.date,
@@ -208,22 +216,32 @@ export default function ConcertFormPage() {
               <Users size={18} className="text-secondary" />
               <h4 className="font-sora font-bold text-on-surface text-lg">{t('admin.concert.artists')}</h4>
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={addArtist} className="py-1.5 px-3">
-              <Plus size={14} className="mr-1" /> {t('admin.concert.addArtist')}
-            </Button>
           </div>
           <div className="p-6 space-y-4">
-            {form.artists.map((a, i) => (
-              <div key={i} className="flex flex-col md:flex-row items-start md:items-end gap-4 p-4 bg-surface-container rounded-xl border border-outline-variant">
-                <div className="flex-1 w-full"><Input label={t('admin.concert.artistName')} value={a.name} onChange={setArtist(i, 'name')} placeholder="HIEUTHUHAI" /></div>
-                <div className="flex-[2] w-full"><Input label={t('admin.concert.artistBio')} value={a.bio} onChange={setArtist(i, 'bio')} placeholder="Ca sĩ, rapper..." /></div>
-                {form.artists.length > 1 && (
-                  <button type="button" className="shrink-0 w-12 h-[42px] flex items-center justify-center rounded-lg bg-error-container text-on-error-container text-error hover:bg-error-container/40 transition-colors border border-error" onClick={() => removeArtist(i)} title={t('admin.concert.removeArtist')}>
-                    <Trash2 size={18} />
-                  </button>
-                )}
-              </div>
-            ))}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {availableArtists.map((artist) => {
+                const isSelected = form.artistIds.includes(artist.id);
+                return (
+                  <label key={artist.id} className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${isSelected ? 'border-primary bg-primary-container/10' : 'border-outline-variant hover:bg-surface-container'}`}>
+                    <input 
+                      type="checkbox" 
+                      className="w-5 h-5 rounded border-outline text-primary focus:ring-primary"
+                      checked={isSelected}
+                      onChange={() => toggleArtist(artist.id)}
+                    />
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold shrink-0">
+                        {artist.name.charAt(0)}
+                      </div>
+                      <span className="font-medium text-sm text-on-surface line-clamp-1">{artist.name}</span>
+                    </div>
+                  </label>
+                );
+              })}
+              {availableArtists.length === 0 && (
+                <div className="col-span-full text-center text-outline-variant py-4">Chưa có nghệ sĩ nào trong hệ thống.</div>
+              )}
+            </div>
           </div>
         </div>
 

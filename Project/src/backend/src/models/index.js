@@ -83,14 +83,6 @@ const Concert = sequelize.define('Concert', {
   description: {
     type: DataTypes.TEXT
   },
-  artistName: {
-    type: DataTypes.STRING(255),
-    field: 'artist_name'
-  },
-  artistBio: {
-    type: DataTypes.TEXT,
-    field: 'artist_bio'
-  },
   venue: {
     type: DataTypes.STRING(255),
     allowNull: false
@@ -127,6 +119,36 @@ const Concert = sequelize.define('Concert', {
     type: DataTypes.DATE,
     allowNull: false,
     field: 'sale_start_date'
+  },
+  saleEndDate: {
+    type: DataTypes.DATE,
+    field: 'sale_end_date'
+  },
+  genres: {
+    type: DataTypes.ARRAY(DataTypes.STRING),
+    defaultValue: []
+  },
+  endTime: {
+    type: DataTypes.DATE,
+    field: 'end_time'
+  },
+  minPrice: {
+    type: DataTypes.DECIMAL(12, 2),
+    field: 'min_price'
+  },
+  maxPrice: {
+    type: DataTypes.DECIMAL(12, 2),
+    field: 'max_price'
+  },
+  totalTickets: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
+    field: 'total_tickets'
+  },
+  availableTickets: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
+    field: 'available_tickets'
   },
   createdBy: {
     type: DataTypes.UUID,
@@ -583,9 +605,72 @@ const Review = sequelize.define('Review', {
   timestamps: false
 });
 
+const Artist = sequelize.define('Artist', {
+  id: {
+    type: DataTypes.UUID,
+    primaryKey: true,
+    defaultValue: DataTypes.UUIDV4
+  },
+  name: {
+    type: DataTypes.STRING(255),
+    allowNull: false
+  },
+  bio: {
+    type: DataTypes.TEXT
+  },
+  avatar: {
+    type: DataTypes.STRING(255)
+  },
+  pdfUrl: {
+    type: DataTypes.STRING(255),
+    field: 'pdf_url'
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    defaultValue: DataTypes.NOW,
+    field: 'created_at'
+  },
+  updatedAt: {
+    type: DataTypes.DATE,
+    defaultValue: DataTypes.NOW,
+    field: 'updated_at'
+  }
+}, {
+  tableName: 'artists'
+});
+
+const ConcertArtist = sequelize.define('ConcertArtist', {
+  id: {
+    type: DataTypes.UUID,
+    primaryKey: true,
+    defaultValue: DataTypes.UUIDV4
+  },
+  concertId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    field: 'concert_id'
+  },
+  artistId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    field: 'artist_id'
+  },
+  createdAt: {
+    type: DataTypes.DATE,
+    defaultValue: DataTypes.NOW,
+    field: 'created_at'
+  }
+}, {
+  tableName: 'concert_artists',
+  timestamps: false
+});
+
 // Associations
 User.hasMany(Concert, { foreignKey: 'createdBy' });
 Concert.belongsTo(User, { foreignKey: 'createdBy', as: 'creator' });
+
+Concert.belongsToMany(Artist, { through: ConcertArtist, foreignKey: 'concertId', as: 'artists' });
+Artist.belongsToMany(Concert, { through: ConcertArtist, foreignKey: 'artistId', as: 'concerts' });
 
 Concert.hasMany(TicketType, { foreignKey: 'concertId', as: 'ticketTypes' });
 TicketType.belongsTo(Concert, { foreignKey: 'concertId' });
@@ -662,5 +747,8 @@ module.exports = {
   EventMetric,
   CheckerAssignment,
   Review,
-  Transaction
+  Transaction,
+  Artist,
+  ConcertArtist
 };
+

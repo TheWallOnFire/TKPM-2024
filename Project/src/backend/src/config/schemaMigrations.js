@@ -2,6 +2,14 @@ async function ensureRuntimeSchema(sequelize) {
   await sequelize.query('CREATE EXTENSION IF NOT EXISTS "uuid-ossp";');
   await sequelize.query('ALTER TABLE concerts ADD COLUMN IF NOT EXISTS seat_map_config JSONB;');
   await sequelize.query('ALTER TABLE ticket_types ADD COLUMN IF NOT EXISTS benefits TEXT;');
+  
+  await sequelize.query('ALTER TABLE concerts ADD COLUMN IF NOT EXISTS genres VARCHAR(255)[] DEFAULT \'{}\';');
+  await sequelize.query('ALTER TABLE concerts ADD COLUMN IF NOT EXISTS end_time TIMESTAMP;');
+  await sequelize.query('ALTER TABLE concerts ADD COLUMN IF NOT EXISTS sale_end_date TIMESTAMP;');
+  await sequelize.query('ALTER TABLE concerts ADD COLUMN IF NOT EXISTS min_price DECIMAL(12, 2);');
+  await sequelize.query('ALTER TABLE concerts ADD COLUMN IF NOT EXISTS max_price DECIMAL(12, 2);');
+  await sequelize.query('ALTER TABLE concerts ADD COLUMN IF NOT EXISTS total_tickets INTEGER DEFAULT 0;');
+  await sequelize.query('ALTER TABLE concerts ADD COLUMN IF NOT EXISTS available_tickets INTEGER DEFAULT 0;');
 
   await sequelize.query(`
     CREATE TABLE IF NOT EXISTS checker_assignments (

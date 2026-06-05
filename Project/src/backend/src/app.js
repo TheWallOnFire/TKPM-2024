@@ -118,9 +118,13 @@ console.log('✅ [DEBUG] Swagger UI available at /api-docs');
 app.use('/api/auth', require('./modules/auth/auth.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/auth');
 
-// Concerts (CRUD + upload-pdf + import-guests + guests)
+// Concerts (CRUD + import-guests + guests)
 app.use('/api/concerts', require('./modules/concert/concert.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/concerts');
+
+// Artists (CRUD + upload-pdf)
+app.use('/api/artists', require('./modules/artist/artist.routes'));
+console.log('✅ [DEBUG] Route mounted: /api/artists');
 
 // Orders (create, list, detail, pay)
 app.use('/api/orders', require('./modules/order/order.routes'));

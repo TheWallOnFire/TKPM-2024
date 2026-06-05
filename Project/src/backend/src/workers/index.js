@@ -272,8 +272,8 @@ const csvWorker = new Worker('csv-import-queue', async (job) => {
 
 // 3. Worker for AI Artist Bio Processing
 const aiWorker = new Worker('ai-bio-queue', async (job) => {
-  const { filePath, concertId } = job.data;
-  console.log(`[AI Worker] Processing job ${job.id}: Generate bio for concert ${concertId} using PDF ${filePath}`);
+  const { filePath, artistId } = job.data;
+  console.log(`[AI Worker] Processing job ${job.id}: Generate bio for artist ${artistId} using PDF ${filePath}`);
 
   if (!fs.existsSync(filePath)) {
     throw new Error(`PDF file not found at path: ${filePath}`);
@@ -291,10 +291,11 @@ const aiWorker = new Worker('ai-bio-queue', async (job) => {
       .trim()
       .substring(0, 4000); // Limit context size for prompt
 
-    // Fetch Concert details to construct fallback or metadata context
-    const concert = await Concert.findByPk(concertId);
-    if (!concert) {
-      throw new Error(`Concert ${concertId} not found in database.`);
+    // Fetch Artist details to construct fallback or metadata context
+    const { Artist } = require('../models');
+    const artist = await Artist.findByPk(artistId);
+    if (!artist) {
+      throw new Error(`Artist ${artistId} not found in database.`);
     }
 
     let artistBio = '';
@@ -303,7 +304,7 @@ const aiWorker = new Worker('ai-bio-queue', async (job) => {
     if (apiKey && apiKey !== 'YOUR_GEMINI_API_KEY') {
       try {
         console.log('[AI Worker] Calling Gemini API for bio generation...');
-        const prompt = `Bạn là một trợ lý AI phục vụ cho nền tảng bán vé TicketBox. Dưới đây là thông tin thô trích xuất từ hồ sơ nghệ sĩ hoặc press kit của concert '${concert.title}'. Hãy viết một đoạn giới thiệu ngắn gọn, hấp dẫn và chuyên nghiệp về nghệ sĩ/concert này (bằng tiếng Việt, khoảng 150-200 từ) để hiển thị trên trang chi tiết concert. Không thêm các ký tự định dạng markdown tiêu đề lớn, không cần tiêu đề hay lời dẫn, hãy trả về trực tiếp đoạn văn bản nội dung bio.\n\nHồ sơ nghệ sĩ thô:\n${cleanText}`;
+        const prompt = `Bạn là một trợ lý AI. Dưới đây là thông tin thô trích xuất từ hồ sơ nghệ sĩ hoặc press kit của nghệ sĩ '${artist.name}'. Hãy viết một đoạn giới thiệu ngắn gọn, hấp dẫn và chuyên nghiệp về nghệ sĩ này (bằng tiếng Việt, khoảng 150-200 từ). Không thêm các ký tự định dạng markdown tiêu đề lớn, không cần tiêu đề hay lời dẫn, hãy trả về trực tiếp đoạn văn bản nội dung bio.\n\nHồ sơ nghệ sĩ thô:\n${cleanText}`;
 
         const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
         const response = await fetch(url, {
@@ -334,13 +335,13 @@ const aiWorker = new Worker('ai-bio-queue', async (job) => {
       throw new Error('GEMINI_API_KEY is not configured.');
     }
 
-    // 3.2 Update Concert artist_bio
-    await Concert.update(
-      { artistBio, updatedAt: new Date() },
-      { where: { id: concertId } }
+    // 3.2 Update Artist bio
+    await Artist.update(
+      { bio: artistBio, updatedAt: new Date() },
+      { where: { id: artistId } }
     );
 
-    console.log(`[AI Worker] Updated bio for concert ${concertId}`);
+    console.log(`[AI Worker] Updated bio for artist ${artistId}`);
 
     // Clean up temporary file
     try {
