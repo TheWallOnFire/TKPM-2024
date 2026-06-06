@@ -21,31 +21,31 @@ const SEAT_MAP_SVG = `<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/s
 </svg>`;
 
 const ARTISTS = [
-  "Sơn Tùng M-TP", "Đen Vâu", "Hồ Ngọc Hà", "Mỹ Tâm", "Noo Phước Thịnh",
-  "Đông Nhi", "Bích Phương", "Vũ Cát Tường", "Tóc Tiên", "Hoàng Thuỳ Linh",
-  "Binz", "Karik", "Suboi", "JustaTee", "Rhymastic",
-  "Soobin", "Trúc Nhân", "Mono", "HIEUTHUHAI", "Amee"
+  'Sơn Tùng M-TP', 'Đen Vâu', 'Hồ Ngọc Hà', 'Mỹ Tâm', 'Noo Phước Thịnh',
+  'Đông Nhi', 'Bích Phương', 'Vũ Cát Tường', 'Tóc Tiên', 'Hoàng Thuỳ Linh',
+  'Binz', 'Karik', 'Suboi', 'JustaTee', 'Rhymastic',
+  'Soobin', 'Trúc Nhân', 'Mono', 'HIEUTHUHAI', 'Amee'
 ];
 
 const VENUES = [
-  { name: "Sân vận động Mỹ Đình", address: "Số 1 Lê Đức Thọ, Nam Từ Liêm, Hà Nội" },
-  { name: "Nhà hát Hòa Bình", address: "240 Đường 3 Tháng 2, Phường 12, Quận 10, TP.HCM" },
-  { name: "SECC Quận 7", address: "799 Nguyễn Văn Linh, Tân Phú, Quận 7, TP.HCM" },
-  { name: "Sân vận động Quân khu 7", address: "2 Phổ Quang, Phường 2, Tân Bình, TP.HCM" },
-  { name: "Cung Văn hóa Hữu nghị Việt Xô", address: "91 Trần Hưng Đạo, Hoàn Kiếm, Hà Nội" }
+  { name: 'Sân vận động Mỹ Đình', address: 'Số 1 Lê Đức Thọ, Nam Từ Liêm, Hà Nội' },
+  { name: 'Nhà hát Hòa Bình', address: '240 Đường 3 Tháng 2, Phường 12, Quận 10, TP.HCM' },
+  { name: 'SECC Quận 7', address: '799 Nguyễn Văn Linh, Tân Phú, Quận 7, TP.HCM' },
+  { name: 'Sân vận động Quân khu 7', address: '2 Phổ Quang, Phường 2, Tân Bình, TP.HCM' },
+  { name: 'Cung Văn hóa Hữu nghị Việt Xô', address: '91 Trần Hưng Đạo, Hoàn Kiếm, Hà Nội' }
 ];
 
-const GENRES = ["Pop", "Rap", "Hip Hop", "Ballad", "Indie", "R&B", "EDM", "Rock"];
+const GENRES = ['Pop', 'Rap', 'Hip Hop', 'Ballad', 'Indie', 'R&B', 'EDM', 'Rock'];
 
 const IMAGES = [
-  "https://images.unsplash.com/photo-1540520857313-2d2c1840cb0d?q=80&w=2070",
-  "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=2070",
-  "https://images.unsplash.com/photo-1493225457124-a1a2a5f5f4a7?q=80&w=2070",
-  "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?q=80&w=2070",
-  "https://images.unsplash.com/photo-1470229722913-7c092bb5ace1?q=80&w=2070"
+  'https://images.unsplash.com/photo-1540520857313-2d2c1840cb0d?q=80&w=2070',
+  'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=2070',
+  'https://images.unsplash.com/photo-1493225457124-a1a2a5f5f4a7?q=80&w=2070',
+  'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?q=80&w=2070',
+  'https://images.unsplash.com/photo-1470229722913-7c092bb5ace1?q=80&w=2070'
 ];
 
-const STATUSES = ["PUBLISHED", "PUBLISHED", "COMPLETED", "DRAFT", "CANCELLED", "PUBLISHED", "PUBLISHED"];
+const STATUSES = ['PUBLISHED', 'PUBLISHED', 'COMPLETED', 'DRAFT', 'CANCELLED', 'PUBLISHED', 'PUBLISHED'];
 
 // Helper function to get random items from array
 function getRandomItems(arr, count) {
@@ -89,7 +89,7 @@ async function seedConcerts(prisma, adminUser, organizer) {
 
     const now = new Date();
     let eventDate;
-    if (status === "COMPLETED") {
+    if (status === 'COMPLETED') {
       eventDate = getRandomDate(new Date(now.getFullYear() - 1, 0, 1), new Date(now.getTime() - 86400000));
     } else {
       eventDate = getRandomDate(new Date(now.getTime() + 86400000 * 30), new Date(now.getFullYear() + 2, 11, 31));
@@ -103,7 +103,7 @@ async function seedConcerts(prisma, adminUser, organizer) {
     const maxPrice = minPrice + 2000000 + Math.floor(Math.random() * 10) * 500000;
     
     const totalTickets = 1000 + Math.floor(Math.random() * 9000);
-    const availableTickets = status === "COMPLETED" ? 0 : totalTickets;
+    const availableTickets = status === 'COMPLETED' ? 0 : totalTickets;
 
     const concertTitle = `Đại Nhạc Hội ${selectedArtists[0].name} và Những Người Bạn - Vol ${i}`;
 
@@ -128,9 +128,9 @@ async function seedConcerts(prisma, adminUser, organizer) {
         available_tickets: availableTickets,
         ticket_types: {
           create: [
-            { name: 'GA', price: minPrice, total_quantity: Math.floor(totalTickets * 0.7), remaining_quantity: status === "COMPLETED" ? 0 : Math.floor(totalTickets * 0.7), max_per_user: 4, zone_id: 'ZONE_GA', benefits: 'Khu vực đứng chung' },
-            { name: 'VIP', price: minPrice + (maxPrice - minPrice) / 2, total_quantity: Math.floor(totalTickets * 0.2), remaining_quantity: status === "COMPLETED" ? 0 : Math.floor(totalTickets * 0.2), max_per_user: 2, zone_id: 'ZONE_VIP_LEFT', benefits: 'Khu vực sát sân khấu, ưu tiên check-in' },
-            { name: 'SVIP', price: maxPrice, total_quantity: Math.floor(totalTickets * 0.1), remaining_quantity: status === "COMPLETED" ? 0 : Math.floor(totalTickets * 0.1), max_per_user: 2, zone_id: 'ZONE_SVIP', benefits: 'Khu vực ngay giữa sân khấu, vé VIP LOUNGE, quà tặng độc quyền' }
+            { name: 'GA', price: minPrice, total_quantity: Math.floor(totalTickets * 0.7), remaining_quantity: status === 'COMPLETED' ? 0 : Math.floor(totalTickets * 0.7), max_per_user: 4, zone_id: 'ZONE_GA', benefits: 'Khu vực đứng chung' },
+            { name: 'VIP', price: minPrice + (maxPrice - minPrice) / 2, total_quantity: Math.floor(totalTickets * 0.2), remaining_quantity: status === 'COMPLETED' ? 0 : Math.floor(totalTickets * 0.2), max_per_user: 2, zone_id: 'ZONE_VIP_LEFT', benefits: 'Khu vực sát sân khấu, ưu tiên check-in' },
+            { name: 'SVIP', price: maxPrice, total_quantity: Math.floor(totalTickets * 0.1), remaining_quantity: status === 'COMPLETED' ? 0 : Math.floor(totalTickets * 0.1), max_per_user: 2, zone_id: 'ZONE_SVIP', benefits: 'Khu vực ngay giữa sân khấu, vé VIP LOUNGE, quà tặng độc quyền' }
           ]
         },
         concert_artists: {

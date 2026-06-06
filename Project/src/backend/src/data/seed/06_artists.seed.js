@@ -1,16 +1,16 @@
 async function seedArtists(prisma) {
   console.log('⏳ Đang nạp 20 Artists...');
   const ARTISTS = [
-    "Sơn Tùng M-TP", "Đen Vâu", "Hồ Ngọc Hà", "Mỹ Tâm", "Noo Phước Thịnh",
-    "Đông Nhi", "Bích Phương", "Vũ Cát Tường", "Tóc Tiên", "Hoàng Thuỳ Linh",
-    "Binz", "Karik", "Suboi", "JustaTee", "Rhymastic",
-    "Soobin", "Trúc Nhân", "Mono", "HIEUTHUHAI", "Amee",
-    "Phương Ly", "Trọng Hiếu", "Min", "Erik", "Đức Phúc"
+    'Sơn Tùng M-TP', 'Đen Vâu', 'Hồ Ngọc Hà', 'Mỹ Tâm', 'Noo Phước Thịnh',
+    'Đông Nhi', 'Bích Phương', 'Vũ Cát Tường', 'Tóc Tiên', 'Hoàng Thuỳ Linh',
+    'Binz', 'Karik', 'Suboi', 'JustaTee', 'Rhymastic',
+    'Soobin', 'Trúc Nhân', 'Mono', 'HIEUTHUHAI', 'Amee',
+    'Phương Ly', 'Trọng Hiếu', 'Min', 'Erik', 'Đức Phúc'
   ];
   const IMAGES = [
-    "https://images.unsplash.com/photo-1540520857313-2d2c1840cb0d?q=80&w=2070",
-    "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=2070",
-    "https://images.unsplash.com/photo-1493225457124-a1a2a5f5f4a7?q=80&w=2070"
+    'https://images.unsplash.com/photo-1540520857313-2d2c1840cb0d?q=80&w=2070',
+    'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=2070',
+    'https://images.unsplash.com/photo-1493225457124-a1a2a5f5f4a7?q=80&w=2070'
   ];
 
   const created = [];

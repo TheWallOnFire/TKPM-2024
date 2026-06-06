@@ -98,8 +98,8 @@ exports.guest = async (req, res) => {
       return res.status(409).json({ error: 'Email này đã đăng ký tài khoản chính thức. Vui lòng đăng nhập.' });
     }
 
-    let userFullName = user?.profile?.fullName || fullName.trim();
-    let userPhone = user?.profile?.phone || phone.trim();
+    const userFullName = user?.profile?.fullName || fullName.trim();
+    const userPhone = user?.profile?.phone || phone.trim();
 
     if (!user) {
       // Create random password for guest

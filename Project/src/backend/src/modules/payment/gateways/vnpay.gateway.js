@@ -12,8 +12,8 @@ class VNPayGateway extends PaymentGatewayInterface {
   }
 
   async createPaymentUrl(orderId, amount, orderInfo = 'Thanh toan ve TicketBox') {
-    let date = new Date();
-    let createDate = 
+    const date = new Date();
+    const createDate = 
       date.getFullYear() +
       ('0' + (date.getMonth() + 1)).slice(-2) +
       ('0' + date.getDate()).slice(-2) +
@@ -75,8 +75,8 @@ class VNPayGateway extends PaymentGatewayInterface {
   }
 
   _sortObject(obj) {
-    let sorted = {};
-    let str = [];
+    const sorted = {};
+    const str = [];
     let key;
     for (key in obj) {
       if (obj.hasOwnProperty(key)) {

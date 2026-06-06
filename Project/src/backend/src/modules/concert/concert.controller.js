@@ -266,44 +266,44 @@ exports.listConcerts = async (req, res) => {
     // 3. Concert Status
     if (concertStatus) {
       switch (concertStatus.toUpperCase()) {
-        case 'FUTURE':
-          whereClause.event_date = { gt: next24h };
-          break;
-        case 'SOON':
-          whereClause.event_date = { gte: now, lte: next24h };
-          break;
-        case 'ONGOING':
-          whereClause.event_date = { lte: now };
-          whereClause.end_time = { gte: now };
-          break;
-        case 'ENDED':
-          whereClause.OR = [
-            { end_time: { lt: now } },
-            {
-              end_time: null,
-              event_date: { lt: new Date(now.getTime() - 5 * 60 * 60 * 1000) }
-            }
-          ];
-          break;
+      case 'FUTURE':
+        whereClause.event_date = { gt: next24h };
+        break;
+      case 'SOON':
+        whereClause.event_date = { gte: now, lte: next24h };
+        break;
+      case 'ONGOING':
+        whereClause.event_date = { lte: now };
+        whereClause.end_time = { gte: now };
+        break;
+      case 'ENDED':
+        whereClause.OR = [
+          { end_time: { lt: now } },
+          {
+            end_time: null,
+            event_date: { lt: new Date(now.getTime() - 5 * 60 * 60 * 1000) }
+          }
+        ];
+        break;
       }
     }
 
     // 4. Ticket Status
     if (ticketStatus) {
       switch (ticketStatus.toUpperCase()) {
-        case 'NOT_OPEN':
-          whereClause.sale_start_date = { gt: now };
-          break;
-        case 'ON_SALE':
-          whereClause.sale_start_date = { lte: now };
-          whereClause.sale_end_date = { gte: now };
-          break;
-        case 'SOLD_OUT':
-          // Ignored in 3NF to avoid complex joins
-          break;
-        case 'CLOSED':
-          whereClause.sale_end_date = { lt: now };
-          break;
+      case 'NOT_OPEN':
+        whereClause.sale_start_date = { gt: now };
+        break;
+      case 'ON_SALE':
+        whereClause.sale_start_date = { lte: now };
+        whereClause.sale_end_date = { gte: now };
+        break;
+      case 'SOLD_OUT':
+        // Ignored in 3NF to avoid complex joins
+        break;
+      case 'CLOSED':
+        whereClause.sale_end_date = { lt: now };
+        break;
       }
     }
 
@@ -328,7 +328,7 @@ exports.listConcerts = async (req, res) => {
     // Ignored in 3NF
 
     // 9. Sorting
-    let orderByClause = [];
+    const orderByClause = [];
     const validSortFields = ['event_date', 'title', 'createdAt'];
     const mappedSortBy = sortBy === 'eventDate' ? 'event_date' : sortBy;
 
