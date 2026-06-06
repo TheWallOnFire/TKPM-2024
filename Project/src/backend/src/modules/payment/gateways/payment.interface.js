@@ -16,12 +16,23 @@ class PaymentGatewayInterface {
   }
 
   /**
-     * Verifies the webhook signature sent by the payment provider.
-     * @param {Object} payload - The webhook payload.
-     * @returns {boolean} True if the signature is valid, false otherwise.
-     */
+   * Bước 2: Xác minh tính hợp lệ của Webhook (Chữ ký bảo mật)
+   * Phải được ghi đè bởi lớp con.
+   * @param {Object} payload 
+   * @returns {boolean}
+   */
   verifyWebhookSignature(payload) {
-    throw new Error('Method "verifyWebhookSignature" must be implemented.');
+    throw new Error(`[${this.providerName}] Phương thức verifyWebhookSignature() chưa được xây dựng.`);
+  }
+
+  /**
+   * Bước 3: (Tùy chọn) Chủ động gọi sang cổng thanh toán để hỏi trạng thái đơn
+   * Phải được ghi đè bởi lớp con.
+   * @param {string} orderId 
+   * @returns {Object} { status: 'PAID' | 'UNPAID', transactionId?: string }
+   */
+  async checkPaymentStatus(orderId) {
+    throw new Error(`[${this.providerName}] Phương thức checkPaymentStatus() chưa được xây dựng.`);
   }
 }
 

@@ -16,6 +16,10 @@ async function main() {
   console.log('🌱 Bắt đầu nạp dữ liệu (Seeding)...');
 
   // Xóa dữ liệu cũ (từ bảng con lên bảng cha)
+  await prisma.transactions.deleteMany();
+  await prisma.tickets.deleteMany();
+  await prisma.order_items.deleteMany();
+  await prisma.orders.deleteMany();
   await prisma.seats.deleteMany();
   await prisma.zones.deleteMany();
   await prisma.ticket_types.deleteMany();

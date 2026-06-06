@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import authService, { parseToken } from '../services/authService';
 import { normalizeUser } from '../utils/user';
+import { LoadingOverlay } from '../components/LoadingSpinner/LoadingSpinner';
 
 const AuthContext = createContext(null);
 
@@ -8,6 +9,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem('ticketbox_token'));
   const [isLoading, setIsLoading] = useState(true);
+  const [isAuthProcessing, setIsAuthProcessing] = useState(false);
 
   const isAuthenticated = !!user && !!token;
   const role = user?.role || null;
@@ -40,27 +42,43 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (email, password) => {
-    const result = await authService.login(email, password);
-    localStorage.setItem('ticketbox_token', result.token);
-    setToken(result.token);
-    const normalized = normalizeUser(result.user);
-    setUser(normalized);
-    return normalized;
+    setIsAuthProcessing(true);
+    try {
+      const result = await authService.login(email, password);
+      localStorage.setItem('ticketbox_token', result.token);
+      setToken(result.token);
+      const normalized = normalizeUser(result.user);
+      setUser(normalized);
+      return normalized;
+    } finally {
+      setIsAuthProcessing(false);
+    }
   }, []);
 
   const register = useCallback(async (data) => {
-    const result = await authService.register(data);
-    localStorage.setItem('ticketbox_token', result.token);
-    setToken(result.token);
-    const normalized = normalizeUser(result.user);
-    setUser(normalized);
-    return normalized;
+    setIsAuthProcessing(true);
+    try {
+      const result = await authService.register(data);
+      localStorage.setItem('ticketbox_token', result.token);
+      setToken(result.token);
+      const normalized = normalizeUser(result.user);
+      setUser(normalized);
+      return normalized;
+    } finally {
+      setIsAuthProcessing(false);
+    }
   }, []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem('ticketbox_token');
-    setToken(null);
-    setUser(null);
+  const logout = useCallback(async () => {
+    setIsAuthProcessing(true);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 500)); // Small UX delay
+      localStorage.removeItem('ticketbox_token');
+      setToken(null);
+      setUser(null);
+    } finally {
+      setIsAuthProcessing(false);
+    }
   }, []);
 
   const updateUser = useCallback((updatedFields) => {
@@ -82,6 +100,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
+      {isAuthProcessing && <LoadingOverlay text="Đang xử lý..." fullscreen={true} />}
     </AuthContext.Provider>
   );
 }

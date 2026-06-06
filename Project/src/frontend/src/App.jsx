@@ -38,6 +38,9 @@ import CheckinPage from './pages/checker/CheckinPage';
 import ForbiddenPage from './pages/ForbiddenPage';
 import NotFoundPage from './pages/NotFoundPage';
 import UserHomePage from './pages/public/UserHomePage';
+import MockPaymentPage from './pages/public/MockPaymentPage';
+import ArtistListPage from './pages/admin/ArtistListPage';
+import ArtistFormPage from './pages/admin/ArtistFormPage';
 
 function AdminGuard() {
   return (
@@ -118,6 +121,7 @@ const router = createBrowserRouter([
           },
           { path: 'orders/pending/:id', element: <AudienceGuard><PendingOrderPage /></AudienceGuard> },
           { path: 'payment-result', element: <AudienceGuard><PaymentResultPage /></AudienceGuard> },
+          { path: 'mock-payment', element: <AudienceGuard><MockPaymentPage /></AudienceGuard> },
           {
             path: 'my-tickets',
             element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
@@ -164,6 +168,9 @@ const router = createBrowserRouter([
       { path: 'guests', element: <GuestListPage /> },
       { path: 'users', element: <AdminOnlyGuard><UserListPage /></AdminOnlyGuard> },
       { path: 'orders', element: <OrderListPage /> },
+      { path: 'artists', element: <ArtistListPage /> },
+      { path: 'artists/new', element: <ArtistFormPage /> },
+      { path: 'artists/:id/edit', element: <ArtistFormPage /> },
     ],
   },
   {

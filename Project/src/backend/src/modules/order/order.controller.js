@@ -1,4 +1,4 @@
-const { Order, OrderItem, TicketType, Concert, Ticket, sequelize } = require('../../models');
+const { Order, OrderItem, TicketType, Concert, Ticket, Venue, sequelize } = require('../../models');
 const { redis } = require('../../config/redis');
 const { deleteCache, deleteCachePattern } = require('../../config/redis');
 const { orderExpiryQueue } = require('../../config/queue');
@@ -468,8 +468,12 @@ exports.getOrder = async (req, res) => {
       where: userId ? { id, userId } : { id, userId: null },
       include: [
         { model: OrderItem, as: 'items' },
-        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate', 'coverImage'] },
-        { model: Ticket }
+        {
+          model: Concert,
+          attributes: ['id', 'title', 'eventDate', 'coverImage'],
+          include: [{ model: Venue, as: 'venue', attributes: ['name', 'address'] }]
+        },
+        { model: Ticket, as: 'tickets' }
       ]
     });
 

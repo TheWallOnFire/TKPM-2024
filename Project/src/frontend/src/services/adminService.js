@@ -117,6 +117,31 @@ const adminService = {
   async markNotificationRead(id) {
     return api.put(`/notifications/${id}/read`, {});
   },
+
+  // Artist Management
+  async getArtists(page = 1, limit = 20, search = '') {
+    const params = new URLSearchParams({ page, limit });
+    if (search) params.append('search', search);
+    return api.get(`/artists?${params.toString()}`);
+  },
+
+  async getArtist(id) {
+    return api.get(`/artists/${id}`);
+  },
+
+  async createArtist(data) {
+    return api.post('/artists', data);
+  },
+
+  async updateArtist(id, data) {
+    return api.put(`/artists/${id}`, data);
+  },
+
+  async uploadArtistPdf(id, file) {
+    const formData = new FormData();
+    formData.append('pdf', file);
+    return api.upload(`/artists/${id}/upload-pdf`, formData);
+  },
 };
 
 export default adminService;

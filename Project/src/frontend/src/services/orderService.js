@@ -50,7 +50,7 @@ const orderService = {
   },
 
   async markValidating(orderId) {
-    return api.post(`/payment/mark-validating/${orderId}`);
+    return api.post(`/payments/mark-validating/${orderId}`);
   },
 
   async getAllOrders() {

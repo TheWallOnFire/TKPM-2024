@@ -8,12 +8,14 @@ import { CreditCard, Clock, Shield, ArrowLeft, User, Mail, Phone } from 'lucide-
 import { useAuth } from '../../contexts/AuthContext';
 import Input from '../../components/Input/Input';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useCart } from '../../contexts/CartContext';
 import toast from 'react-hot-toast';
 
 export default function CheckoutPage() {
   const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
+  const { removeFromCart } = useCart();
   const order = location.state;
 
   const { isAuthenticated, user } = useAuth();
@@ -37,7 +39,7 @@ export default function CheckoutPage() {
   const [createdOrderId, setCreatedOrderId] = useState(null);
   const [createdOrderData, setCreatedOrderData] = useState(null);
   const [initError, setInitError] = useState('');
-  const initAttempted = React.useRef(false); // prevent double init in strict mode
+  const initAttempted = useRef(false); // prevent double init in strict mode
 
   useEffect(() => {
     if (!order || initAttempted.current) return;
@@ -66,6 +68,11 @@ export default function CheckoutPage() {
 
         setCreatedOrderId(result.order.id);
         setCreatedOrderData(result.order);
+
+        // Remove ordered items from cart
+        itemsPayload.forEach(item => {
+          removeFromCart(item.ticketTypeId);
+        });
 
         // Calculate timer
         const createdAtTime = new Date(result.order.createdAt).getTime();
@@ -103,18 +110,12 @@ export default function CheckoutPage() {
     setLoading(true);
     let navigating = false;
     try {
-      if (paymentMethod === 'MOCK') {
-        await orderService.markValidating(createdOrderId);
+      const result = await orderService.payOrder(createdOrderId);
+      if (result.payment && result.payment.paymentUrl) {
+        window.location.href = result.payment.paymentUrl;
+      } else {
         navigating = true;
         navigate(`/orders/pending/${createdOrderId}`);
-      } else {
-        const result = await orderService.payOrder(createdOrderId);
-        if (result.payment && result.payment.paymentUrl) {
-          window.location.href = result.payment.paymentUrl;
-        } else {
-          navigating = true;
-          navigate(`/orders/pending/${createdOrderId}`);
-        }
       }
     } catch (err) {
       toast.error(err.response?.data?.error || err.message || t('checkout.error.createOrderFailed'));

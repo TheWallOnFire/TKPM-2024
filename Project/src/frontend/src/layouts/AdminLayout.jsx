@@ -21,6 +21,7 @@ export default function AdminLayout() {
   const navItems = [
     { path: '/admin', icon: LayoutDashboard, label: t('admin.dashboard'), exact: true },
     { path: '/admin/concerts', icon: Music, label: t('admin.concerts') },
+    { path: '/admin/artists', icon: Users, label: 'Nghệ sĩ' },
     { path: '/admin/guests', icon: Users, label: t('admin.guests') },
     ...(user?.role === 'ADMIN' ? [{ path: '/admin/users', icon: Users, label: t('admin.users') }] : []),
     { path: '/admin/orders', icon: ShoppingBag, label: t('admin.orders') },
