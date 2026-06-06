@@ -8,6 +8,9 @@ function App() {
 	const [activeTab, setActiveTab] = useState("scan");
 	const [onlineStatus, setOnlineStatus] = useState(navigator.onLine);
 	const [outboxCount, setOutboxCount] = useState(0);
+	// syncState drives the network banner's sync-progress text
+	// null | { status: 'syncing' | 'success' | 'error' | 'skip', count?: number }
+	const [syncState, setSyncState] = useState(null);
 
 	const refreshBadge = useCallback(async () => {
 		const items = await getOutboxAll();
@@ -18,12 +21,36 @@ function App() {
 		initDB().then(() => refreshBadge());
 
 		const handleOnline = () => setOnlineStatus(true);
-		const handleOffline = () => setOnlineStatus(false);
+		const handleOffline = () => {
+			setOnlineStatus(false);
+			setSyncState(null); // reset stale sync state when going offline
+		};
 		window.addEventListener("online", handleOnline);
 		window.addEventListener("offline", handleOffline);
+
+		// ── Auto-sync event listeners ──────────────────────────────────────────
+		const onSyncStart = () => setSyncState({ status: "syncing" });
+		const onSyncComplete = (e) => {
+			setSyncState({ status: "success", count: e.detail?.count ?? 0 });
+			refreshBadge();
+		};
+		const onSyncError = (e) => {
+			setSyncState({ status: "error", message: e.detail?.message });
+		};
+		const onSyncSkip = () => setSyncState({ status: "skip" });
+
+		window.addEventListener("pwa:sync-start", onSyncStart);
+		window.addEventListener("pwa:sync-complete", onSyncComplete);
+		window.addEventListener("pwa:sync-error", onSyncError);
+		window.addEventListener("pwa:sync-skip", onSyncSkip);
+
 		return () => {
 			window.removeEventListener("online", handleOnline);
 			window.removeEventListener("offline", handleOffline);
+			window.removeEventListener("pwa:sync-start", onSyncStart);
+			window.removeEventListener("pwa:sync-complete", onSyncComplete);
+			window.removeEventListener("pwa:sync-error", onSyncError);
+			window.removeEventListener("pwa:sync-skip", onSyncSkip);
 		};
 	}, [refreshBadge]);
 
@@ -43,7 +70,7 @@ function App() {
 			</header>
 
 			{/* ── Network status toast ── */}
-			<NetworkStatusBanner onlineStatus={onlineStatus} />
+			<NetworkStatusBanner onlineStatus={onlineStatus} syncState={syncState} />
 
 			{/* ── Page content ── */}
 			<main style={appStyles.content}>

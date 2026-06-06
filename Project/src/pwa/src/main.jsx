@@ -45,24 +45,41 @@ navigator.serviceWorker.addEventListener("message", (event) => {
 	const { type, synced } = event.data ?? {};
 
 	if (type === "REQUEST_APP_SYNC") {
-		// SW had no auth token stored; the app must perform the sync
 		triggerAppSync();
 	}
 
 	if (type === "SYNC_COMPLETE") {
-		console.log(`[PWA] Đồng bộ hoàn tất: ${synced} bản ghi đã gửi.`);
+		// SW completed a background sync — notify the UI
+		window.dispatchEvent(new CustomEvent("pwa:sync-complete", { detail: { count: synced ?? 0 } }));
 	}
 });
 
-async function triggerAppSync() {
+// ── Auto-sync with exponential-backoff retry ──────────────────────────────────
+const RETRY_DELAYS = [5_000, 15_000, 45_000]; // 5 s → 15 s → 45 s
+
+async function triggerAppSync(retryCount = 0) {
+	// Signal the UI that a sync attempt is in progress (first attempt only)
+	if (retryCount === 0) {
+		window.dispatchEvent(new CustomEvent("pwa:sync-start"));
+	}
+
 	try {
 		const token = await getAuthToken();
-		if (!token) return; // Not authenticated yet
-		const count = await syncOutbox(token, import.meta.env.VITE_API_URL);
-		if (count > 0) {
-			console.log(`[PWA] App-layer sync: ${count} bản ghi đã đồng bộ.`);
+		if (!token) {
+			// Not authenticated — cancel the syncing indicator silently
+			window.dispatchEvent(new CustomEvent("pwa:sync-skip"));
+			return;
 		}
+
+		const count = await syncOutbox(token, import.meta.env.VITE_API_URL);
+		window.dispatchEvent(new CustomEvent("pwa:sync-complete", { detail: { count } }));
 	} catch (err) {
-		console.warn("[PWA] App-layer sync thất bại:", err.message);
+		// TypeError = network unreachable; retry with backoff
+		const isNetworkError = err instanceof TypeError || !navigator.onLine;
+		if (isNetworkError && retryCount < RETRY_DELAYS.length) {
+			setTimeout(() => triggerAppSync(retryCount + 1), RETRY_DELAYS[retryCount]);
+		} else {
+			window.dispatchEvent(new CustomEvent("pwa:sync-error", { detail: { message: err.message } }));
+		}
 	}
 }
