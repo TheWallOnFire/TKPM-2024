@@ -5,7 +5,7 @@ import artistService from '../../services/artistService';
 import Button from '../../components/Button/Button';
 import Input from '../../components/Input/Input';
 import { TICKET_TYPES } from '../../utils/constants';
-import { Plus, Trash2, Save, ArrowLeft, Info, Users, Ticket as TicketIcon } from 'lucide-react';
+import { Plus, Trash2, Save, ArrowLeft, Info, Users, Ticket as TicketIcon, UploadCloud } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -72,6 +72,14 @@ export default function ConcertFormPage() {
     ticketTypes: [{ ...emptyTicket }],
   });
   const [availableArtists, setAvailableArtists] = useState([]);
+  const [artistDraft, setArtistDraft] = useState({ name: '', bio: '', avatar: '' });
+  const [artistEdits, setArtistEdits] = useState({});
+  const [artistBusy, setArtistBusy] = useState({});
+
+  const loadArtists = async () => {
+    const data = await artistService.getAll({ limit: 1000 });
+    setAvailableArtists(data.artists || []);
+  };
 
   useEffect(() => {
     if (id) {
@@ -82,9 +90,7 @@ export default function ConcertFormPage() {
       .finally(() => setLoading(false));
     }
 
-    artistService.getAll({ limit: 1000 }).then(data => {
-      setAvailableArtists(data.artists || []);
-    }).catch(console.error);
+    loadArtists().catch(console.error);
   }, [id]);
 
   const set = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }));
@@ -97,6 +103,72 @@ export default function ConcertFormPage() {
         : [...current, artistId];
       return { ...p, artistIds: updated };
     });
+  };
+
+  const setArtistEdit = (artistId, field, value) => {
+    setArtistEdits(prev => ({
+      ...prev,
+      [artistId]: {
+        ...prev[artistId],
+        [field]: value
+      }
+    }));
+  };
+
+  const selectedArtists = availableArtists.filter(artist => form.artistIds.includes(artist.id));
+
+  const getArtistEdit = (artist) => ({
+    name: artistEdits[artist.id]?.name ?? artist.name ?? '',
+    bio: artistEdits[artist.id]?.bio ?? artist.bio ?? '',
+    avatar: artistEdits[artist.id]?.avatar ?? artist.avatar ?? ''
+  });
+
+  const setBusy = (key, value) => {
+    setArtistBusy(prev => ({ ...prev, [key]: value }));
+  };
+
+  const handleCreateArtist = async () => {
+    setBusy('create', true);
+    try {
+      const response = await artistService.create(artistDraft);
+      const createdArtist = response.artist;
+      setArtistDraft({ name: '', bio: '', avatar: '' });
+      await loadArtists();
+      setForm(prev => ({ ...prev, artistIds: [...new Set([...(prev.artistIds || []), createdArtist.id])] }));
+      toast.success('Artist created');
+    } catch (err) {
+      toast.error(err.message || 'Cannot create artist');
+    } finally {
+      setBusy('create', false);
+    }
+  };
+
+  const handleSaveArtist = async (artist) => {
+    const edit = getArtistEdit(artist);
+    setBusy(`save-${artist.id}`, true);
+    try {
+      await artistService.update(artist.id, edit);
+      await loadArtists();
+      toast.success('Artist saved');
+    } catch (err) {
+      toast.error(err.message || 'Cannot save artist');
+    } finally {
+      setBusy(`save-${artist.id}`, false);
+    }
+  };
+
+  const handleUploadArtistPdf = async (artist, file) => {
+    if (!file) return;
+    setBusy(`upload-${artist.id}`, true);
+    try {
+      await artistService.uploadPdf(artist.id, file);
+      toast.success('PDF accepted. Bio will update after worker processing.');
+      setTimeout(() => loadArtists().catch(console.error), 4000);
+    } catch (err) {
+      toast.error(err.message || 'Cannot upload PDF');
+    } finally {
+      setBusy(`upload-${artist.id}`, false);
+    }
   };
 
   const setTicket = (i, k) => (e) => {
@@ -218,30 +290,120 @@ export default function ConcertFormPage() {
             </div>
           </div>
           <div className="p-6 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-end border border-outline-variant rounded-xl p-4 bg-surface-container/50">
+              <Input
+                label="Artist name"
+                value={artistDraft.name}
+                onChange={(e) => setArtistDraft(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="Leave blank if unknown"
+              />
+              <Input
+                label="Avatar URL"
+                value={artistDraft.avatar}
+                onChange={(e) => setArtistDraft(prev => ({ ...prev, avatar: e.target.value }))}
+                placeholder="https://..."
+              />
+              <Button type="button" variant="outline" loading={artistBusy.create} onClick={handleCreateArtist} className="h-[42px]">
+                <Plus size={16} className="mr-2" /> {t('admin.concert.addArtist')}
+              </Button>
+              <div className="md:col-span-3">
+                <Input
+                  label={t('admin.concert.artistBio')}
+                  textarea
+                  value={artistDraft.bio}
+                  onChange={(e) => setArtistDraft(prev => ({ ...prev, bio: e.target.value }))}
+                  placeholder="Artist bio"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {availableArtists.map((artist) => {
                 const isSelected = form.artistIds.includes(artist.id);
                 return (
                   <label key={artist.id} className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${isSelected ? 'border-primary bg-primary-container/10' : 'border-outline-variant hover:bg-surface-container'}`}>
-                    <input 
-                      type="checkbox" 
+                    <input
+                      type="checkbox"
                       className="w-5 h-5 rounded border-outline text-primary focus:ring-primary"
                       checked={isSelected}
                       onChange={() => toggleArtist(artist.id)}
                     />
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold shrink-0">
-                        {artist.name.charAt(0)}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
+                        {artist.avatar ? <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" /> : (artist.name || '?').charAt(0)}
                       </div>
-                      <span className="font-medium text-sm text-on-surface line-clamp-1">{artist.name}</span>
+                      <span className="font-medium text-sm text-on-surface line-clamp-1">{artist.name || 'Unnamed artist'}</span>
                     </div>
                   </label>
                 );
               })}
               {availableArtists.length === 0 && (
-                <div className="col-span-full text-center text-outline-variant py-4">Chưa có nghệ sĩ nào trong hệ thống.</div>
+                <div className="col-span-full text-center text-outline-variant py-4">No artists yet.</div>
               )}
             </div>
+
+            {selectedArtists.length > 0 && (
+              <div className="space-y-4 pt-2">
+                {selectedArtists.map((artist) => {
+                  const edit = getArtistEdit(artist);
+                  return (
+                    <div key={artist.id} className="border border-outline-variant rounded-xl p-4 bg-surface-container/50 space-y-4">
+                      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-sm font-bold shrink-0 overflow-hidden">
+                            {edit.avatar ? <img src={edit.avatar} alt={edit.name} className="w-full h-full object-cover" /> : (edit.name || '?').charAt(0)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-on-surface truncate">{edit.name || 'Unnamed artist'}</div>
+                            <div className="text-xs text-on-surface-variant truncate">{artist.id}</div>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <input
+                            id={`artist-pdf-${artist.id}`}
+                            type="file"
+                            accept="application/pdf"
+                            className="hidden"
+                            onChange={(e) => handleUploadArtistPdf(artist, e.target.files?.[0])}
+                          />
+                          <label
+                            htmlFor={`artist-pdf-${artist.id}`}
+                            className={`inline-flex items-center justify-center h-[38px] px-3 rounded-lg border border-outline-variant text-sm font-semibold cursor-pointer hover:bg-surface-container transition-colors ${artistBusy[`upload-${artist.id}`] ? 'opacity-50 pointer-events-none' : ''}`}
+                          >
+                            <UploadCloud size={16} className="mr-2" /> Upload PDF
+                          </label>
+                          <Button type="button" variant="outline" size="sm" loading={artistBusy[`save-${artist.id}`]} onClick={() => handleSaveArtist(artist)}>
+                            <Save size={14} className="mr-2" /> Save
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <Input
+                          label="Artist name"
+                          value={edit.name}
+                          onChange={(e) => setArtistEdit(artist.id, 'name', e.target.value)}
+                          placeholder="Leave blank and edit later"
+                        />
+                        <Input
+                          label="Avatar URL"
+                          value={edit.avatar}
+                          onChange={(e) => setArtistEdit(artist.id, 'avatar', e.target.value)}
+                          placeholder="https://..."
+                        />
+                      </div>
+                      <Input
+                        label={t('admin.concert.artistBio')}
+                        textarea
+                        value={edit.bio}
+                        onChange={(e) => setArtistEdit(artist.id, 'bio', e.target.value)}
+                        placeholder="AI-generated bio appears here after worker processing"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 

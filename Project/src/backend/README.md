@@ -69,6 +69,7 @@ REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 JWT_SECRET=your_jwt_secret_key_here
 GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
 **Bước 3.** Khởi tạo Database với Prisma:

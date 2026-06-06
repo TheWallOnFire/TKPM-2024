@@ -77,7 +77,7 @@ class ApiClient {
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || 'Upload failed');
+      throw new Error(errorData.error || errorData.message || 'Upload failed');
     }
 
     return await response.json();

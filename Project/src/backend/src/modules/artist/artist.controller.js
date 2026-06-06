@@ -1,9 +1,19 @@
+const fs = require('fs');
 const { Artist } = require('../../models');
+
+function removeUploadedFile(filePath) {
+  if (!filePath) return;
+  try {
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+  } catch (err) {
+    console.warn('[Artist Controller] Failed to delete uploaded PDF:', err.message);
+  }
+}
 
 exports.createArtist = async (req, res) => {
   try {
     const { name, bio, avatar } = req.body;
-    if (!name) {
+    if (name === undefined) {
       return res.status(400).json({ error: 'Tên nghệ sĩ là bắt buộc.' });
     }
 
@@ -30,7 +40,7 @@ exports.updateArtist = async (req, res) => {
       return res.status(404).json({ error: 'Nghệ sĩ không tồn tại.' });
     }
 
-    if (name) artist.name = name;
+    if (name !== undefined) artist.name = name;
     if (bio !== undefined) artist.bio = bio;
     if (avatar !== undefined) artist.avatar = avatar;
     artist.updatedAt = new Date();
@@ -100,6 +110,7 @@ exports.uploadPdf = async (req, res) => {
   try {
     const artist = await Artist.findByPk(artistId);
     if (!artist) {
+      removeUploadedFile(file.path);
       return res.status(404).json({ error: `Artist with ID ${artistId} not found` });
     }
 
@@ -113,9 +124,11 @@ exports.uploadPdf = async (req, res) => {
 
     return res.status(202).json({
       message: 'Hồ sơ nghệ sĩ (PDF) đã tải lên thành công. Đang tiến hành xử lý ngầm bằng AI...',
+      artistId: artist.id,
       jobId: job.id
     });
   } catch (err) {
+    removeUploadedFile(file?.path);
     console.error('[Artist Controller] Error uploading PDF:', err);
     return res.status(500).json({ error: 'Internal Server Error' });
   }
