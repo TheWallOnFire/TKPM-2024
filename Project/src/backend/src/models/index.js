@@ -193,15 +193,13 @@ const Ticket = sequelize.define('Ticket', {
   orderId: { type: DataTypes.UUID, allowNull: false, field: 'order_id' },
   ticketTypeId: { type: DataTypes.UUID, allowNull: false, field: 'ticket_type_id' },
   userId: { type: DataTypes.UUID, allowNull: true, field: 'user_id' },
-  seatId: { type: DataTypes.UUID, field: 'seat_id' },
   qrCode: { type: DataTypes.STRING(255), unique: true, allowNull: false, field: 'qr_code' },
-  status: { type: DataTypes.STRING(50), defaultValue: 'UNUSED' },
-  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'created_at' },
-  usedAt: { type: DataTypes.DATE, field: 'used_at' }
+  status: { type: DataTypes.STRING(50), defaultValue: 'VALID' },
+  checkedInAt: { type: DataTypes.DATE, field: 'checked_in_at' },
+  checkedInBy: { type: DataTypes.UUID, field: 'checked_in_by' },
+  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'createdAt' },
+  updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'updatedAt' }
 }, { tableName: 'tickets', timestamps: false });
-
-Ticket.belongsTo(Seat, { foreignKey: 'seatId', as: 'seat' });
-Seat.hasMany(Ticket, { foreignKey: 'seatId' });
 
 // 8. CheckInSync Model
 const CheckInSync = sequelize.define('CheckInSync', {

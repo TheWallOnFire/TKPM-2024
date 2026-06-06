@@ -37,7 +37,7 @@ export default function CheckoutPage() {
   const [createdOrderId, setCreatedOrderId] = useState(null);
   const [createdOrderData, setCreatedOrderData] = useState(null);
   const [initError, setInitError] = useState('');
-  const initAttempted = React.useRef(false); // prevent double init in strict mode
+  const initAttempted = useRef(false); // prevent double init in strict mode
 
   useEffect(() => {
     if (!order || initAttempted.current) return;
@@ -103,18 +103,12 @@ export default function CheckoutPage() {
     setLoading(true);
     let navigating = false;
     try {
-      if (paymentMethod === 'MOCK') {
-        await orderService.markValidating(createdOrderId);
+      const result = await orderService.payOrder(createdOrderId);
+      if (result.payment && result.payment.paymentUrl) {
+        window.location.href = result.payment.paymentUrl;
+      } else {
         navigating = true;
         navigate(`/orders/pending/${createdOrderId}`);
-      } else {
-        const result = await orderService.payOrder(createdOrderId);
-        if (result.payment && result.payment.paymentUrl) {
-          window.location.href = result.payment.paymentUrl;
-        } else {
-          navigating = true;
-          navigate(`/orders/pending/${createdOrderId}`);
-        }
       }
     } catch (err) {
       toast.error(err.response?.data?.error || err.message || t('checkout.error.createOrderFailed'));

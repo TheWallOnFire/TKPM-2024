@@ -38,6 +38,7 @@ import CheckinPage from './pages/checker/CheckinPage';
 import ForbiddenPage from './pages/ForbiddenPage';
 import NotFoundPage from './pages/NotFoundPage';
 import UserHomePage from './pages/public/UserHomePage';
+import MockPaymentPage from './pages/public/MockPaymentPage';
 
 function AdminGuard() {
   return (
@@ -118,6 +119,7 @@ const router = createBrowserRouter([
           },
           { path: 'orders/pending/:id', element: <AudienceGuard><PendingOrderPage /></AudienceGuard> },
           { path: 'payment-result', element: <AudienceGuard><PaymentResultPage /></AudienceGuard> },
+          { path: 'mock-payment', element: <AudienceGuard><MockPaymentPage /></AudienceGuard> },
           {
             path: 'my-tickets',
             element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
