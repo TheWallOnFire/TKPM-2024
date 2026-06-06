@@ -10,6 +10,18 @@ export function LoadingSpinner({ size = 40, text }) {
   );
 }
 
+export function LoadingOverlay({ text, fullscreen = true }) {
+  const positionClasses = fullscreen ? 'fixed inset-0 z-[100]' : 'absolute inset-0 z-10';
+
+  return (
+    <div className={`${positionClasses} flex items-center justify-center bg-background/70 backdrop-blur-sm`}>
+      <div className="rounded-2xl border border-outline-variant bg-surface/95 shadow-2xl">
+        <LoadingSpinner size={44} text={text} />
+      </div>
+    </div>
+  );
+}
+
 export function Skeleton({ width, height = 20, radius = 8, className = '' }) {
   return (
     <div

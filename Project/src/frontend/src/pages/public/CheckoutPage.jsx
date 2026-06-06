@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import orderService from '../../services/orderService';
 import Button from '../../components/Button/Button';
@@ -8,6 +8,7 @@ import { CreditCard, Clock, Shield, ArrowLeft, User, Mail, Phone } from 'lucide-
 import { useAuth } from '../../contexts/AuthContext';
 import Input from '../../components/Input/Input';
 import { useLanguage } from '../../contexts/LanguageContext';
+import toast from 'react-hot-toast';
 
 export default function CheckoutPage() {
   const { t } = useLanguage();
@@ -23,6 +24,7 @@ export default function CheckoutPage() {
   const [guestPhone, setGuestPhone] = useState(user?.phone || '');
   const [guestFacebook, setGuestFacebook] = useState(user?.facebookLink || '');
   const [loading, setLoading] = useState(false);
+  const paymentLockRef = useRef(false);
   const [timeLeft, setTimeLeft] = useState(10 * 60); // 10 min local countdown
 
   const PAYMENT_METHODS = [
@@ -96,24 +98,31 @@ export default function CheckoutPage() {
   const secs = Math.max(0, timeLeft) % 60;
 
   const handlePlaceOrder = async () => {
-    if (!createdOrderId) return;
+    if (!createdOrderId || paymentLockRef.current) return;
+    paymentLockRef.current = true;
     setLoading(true);
+    let navigating = false;
     try {
       if (paymentMethod === 'MOCK') {
         await orderService.markValidating(createdOrderId);
+        navigating = true;
         navigate(`/orders/pending/${createdOrderId}`);
       } else {
         const result = await orderService.payOrder(createdOrderId);
         if (result.payment && result.payment.paymentUrl) {
           window.location.href = result.payment.paymentUrl;
         } else {
+          navigating = true;
           navigate(`/orders/pending/${createdOrderId}`);
         }
       }
     } catch (err) {
-      alert(err.response?.data?.error || err.message || t('checkout.error.createOrderFailed'));
+      toast.error(err.response?.data?.error || err.message || t('checkout.error.createOrderFailed'));
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        paymentLockRef.current = false;
+        setLoading(false);
+      }
     }
   };
 
@@ -258,7 +267,7 @@ export default function CheckoutPage() {
               </div>
 
               <Button fullWidth size="lg" loading={loading} onClick={handlePlaceOrder} id="confirm-payment-btn" className="shadow-xl">
-                {t('checkout.createOrder')} {formatCurrency(order.totalAmount)}
+                {loading ? t('common.processing') : `${t('checkout.createOrder')} ${formatCurrency(order.totalAmount)}`}
               </Button>
             </div>
           </div>

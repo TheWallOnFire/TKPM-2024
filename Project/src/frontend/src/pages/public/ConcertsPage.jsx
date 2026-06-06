@@ -2,9 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import concertService from '../../services/concertService';
 import { useLanguage } from '../../contexts/LanguageContext';
+import Pagination from '../../components/Pagination/Pagination';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
 import { Search, MapPin, Calendar, Ticket, ChevronRight, Filter, X } from 'lucide-react';
+
+const PAGE_SIZE = 8;
 
 export default function ConcertsPage() {
   const [concerts, setConcerts] = useState([]);
@@ -21,13 +24,18 @@ export default function ConcertsPage() {
   const [sortOrder, setSortOrder] = useState('ASC');
   
   const [showFilters, setShowFilters] = useState(false);
-  
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: PAGE_SIZE, totalPages: 1 });
   const { t } = useLanguage();
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, genres, concertStatus, ticketStatus, minPrice, maxPrice, sortBy, sortOrder]);
 
   const loadConcerts = useCallback(async () => {
     setLoading(true);
     try {
-      const filters = { limit: 50 };
+      const filters = { page, limit: PAGE_SIZE };
       if (search) filters.search = search;
       if (genres.length > 0) filters.genres = genres.join(',');
       if (concertStatus) filters.concertStatus = concertStatus;
@@ -38,13 +46,16 @@ export default function ConcertsPage() {
       if (sortOrder) filters.sortOrder = sortOrder;
 
       const data = await concertService.getAll(filters);
-      setConcerts(data.concerts);
+      setConcerts(data.concerts || []);
+      setPagination(data.pagination || { total: data.concerts?.length || 0, page, limit: PAGE_SIZE, totalPages: 1 });
     } catch (err) {
       console.error(err);
+      setConcerts([]);
+      setPagination({ total: 0, page, limit: PAGE_SIZE, totalPages: 1 });
     } finally {
       setLoading(false);
     }
-  }, [search, genres, concertStatus, ticketStatus, minPrice, maxPrice, sortBy, sortOrder]);
+  }, [page, search, genres, concertStatus, ticketStatus, minPrice, maxPrice, sortBy, sortOrder]);
 
   useEffect(() => {
     // Add debounce for search
@@ -324,6 +335,15 @@ export default function ConcertsPage() {
             </div>
           </div>
         </div>
+
+        {!loading && filtered.length > 0 && (
+          <Pagination
+            page={page}
+            totalPages={pagination.totalPages}
+            onPageChange={setPage}
+            disabled={loading}
+          />
+        )}
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import Button from '../../components/Button/Button';
 import Input from '../../components/Input/Input';
+import { LoadingOverlay } from '../../components/LoadingSpinner/LoadingSpinner';
 import { Mail, Lock, User, Phone, Ticket } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -36,6 +37,7 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     if (!validate()) return;
     setError('');
     setLoading(true);
@@ -43,7 +45,8 @@ export default function RegisterPage() {
       await register(form);
       navigate('/home');
     } catch (err) {
-      setError(t(err.message) || err.message);
+      setError('');
+      toast.error(t(err.message || 'auth.error.registerFailed'));
     } finally {
       setLoading(false);
     }
@@ -53,6 +56,8 @@ export default function RegisterPage() {
 
   return (
     <div className="bg-surface/80 backdrop-blur-[20px] border border-outline-variant rounded-[24px] p-8 shadow-[0_8px_32px_rgba(0,0,0,0.5)] my-8">
+      {loading && <LoadingOverlay text={t('auth.register.processing')} />}
+
       <div className="text-center mb-8">
         <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-white mb-4 shadow-[0_0_20px_rgba(157,0,255,0.3)]">
           <Ticket size={28} />
@@ -69,17 +74,19 @@ export default function RegisterPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input label={t('auth.register.name')} icon={User} required id="register-fullName"
-          placeholder={t('auth.register.namePlaceholder')} value={form.fullName} error={errors.fullName} onChange={set('fullName')} />
+          placeholder={t('auth.register.namePlaceholder')} value={form.fullName} error={errors.fullName} disabled={loading} onChange={set('fullName')} />
         <Input label={t('auth.register.email')} type="email" icon={Mail} required id="register-email"
-          placeholder="you@example.com" value={form.email} error={errors.email} onChange={set('email')} />
+          placeholder="you@example.com" value={form.email} error={errors.email} disabled={loading} onChange={set('email')} />
         <Input label={t('auth.register.phone')} type="tel" icon={Phone} id="register-phone"
-          placeholder={t('auth.register.phonePlaceholder')} value={form.phone} onChange={set('phone')} />
+          placeholder={t('auth.register.phonePlaceholder')} value={form.phone} disabled={loading} onChange={set('phone')} />
         <Input label={t('auth.register.password')} type="password" icon={Lock} required id="register-password"
-          placeholder={t('auth.register.passwordPlaceholder')} value={form.password} error={errors.password} onChange={set('password')} />
+          placeholder={t('auth.register.passwordPlaceholder')} value={form.password} error={errors.password} disabled={loading} onChange={set('password')} />
         <Input label={t('auth.register.confirm')} type="password" icon={Lock} required id="register-confirm"
-          placeholder={t('auth.register.confirmPlaceholder')} value={form.confirmPassword} error={errors.confirmPassword} onChange={set('confirmPassword')} />
+          placeholder={t('auth.register.confirmPlaceholder')} value={form.confirmPassword} error={errors.confirmPassword} disabled={loading} onChange={set('confirmPassword')} />
         <div className="pt-4">
-          <Button type="submit" fullWidth loading={loading} id="register-submit-btn">{t('auth.register.submit')}</Button>
+          <Button type="submit" fullWidth loading={loading} id="register-submit-btn">
+            {loading ? t('auth.register.processing') : t('auth.register.submit')}
+          </Button>
         </div>
       </form>
 

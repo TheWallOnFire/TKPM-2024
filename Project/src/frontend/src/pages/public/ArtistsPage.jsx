@@ -1,18 +1,26 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import artistService from '../../services/artistService';
+import Pagination from '../../components/Pagination/Pagination';
 import { Users, Music, Search } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
+
+const PAGE_SIZE = 8;
 
 export default function ArtistsPage() {
   const [artists, setArtists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const { t, locale } = useLanguage();
 
   useEffect(() => {
     loadArtists();
   }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
 
   const loadArtists = async () => {
     try {
@@ -32,6 +40,9 @@ export default function ArtistsPage() {
     return true;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginatedArtists = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   return (
     <div className="min-h-screen bg-background pt-24 pb-20">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-[64px]">
@@ -42,9 +53,9 @@ export default function ArtistsPage() {
             </div>
             <div>
               <h2 className="font-sora text-3xl font-extrabold text-on-surface">{t('artist.page.title')}</h2>
-<p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
-  {t('artist.page.subtitle')}
-</p>
+              <p className="text-sm font-semibold text-outline-variant tracking-wider uppercase mt-1">
+                {t('artist.page.subtitle')}
+              </p>
             </div>
           </div>
         </div>
@@ -54,9 +65,9 @@ export default function ArtistsPage() {
             <Search size={20} />
           </div>
           <input
-            type="text" 
+            type="text"
             placeholder={t('artist.search.placeholder')}
-            value={search} 
+            value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full h-12 pl-12 pr-4 bg-surface text-on-surface placeholder:text-outline-variant rounded-full border border-outline-variant focus:outline-none focus:border-tertiary focus:bg-surface-container-high transition-all shadow-sm text-sm"
           />
@@ -66,9 +77,9 @@ export default function ArtistsPage() {
           {loading ? (
             Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="animate-pulse flex flex-col bg-surface rounded-[16px] overflow-hidden border border-outline-variant p-6">
-                 <div className="w-20 h-20 rounded-full bg-surface-container-high mx-auto mb-4"></div>
-                 <div className="h-5 bg-surface-container-high rounded w-3/4 mx-auto mb-2"></div>
-                 <div className="h-4 bg-surface-container-high rounded w-1/2 mx-auto"></div>
+                <div className="w-20 h-20 rounded-full bg-surface-container-high mx-auto mb-4"></div>
+                <div className="h-5 bg-surface-container-high rounded w-3/4 mx-auto mb-2"></div>
+                <div className="h-4 bg-surface-container-high rounded w-1/2 mx-auto"></div>
               </div>
             ))
           ) : filtered.length === 0 ? (
@@ -78,7 +89,7 @@ export default function ArtistsPage() {
               <p>{t('artist.empty.subtitle')}</p>
             </div>
           ) : (
-            filtered.map((artist, idx) => (
+            paginatedArtists.map((artist, idx) => (
               <Link to={`/artists/${artist.id}`} key={idx} className="group flex flex-col bg-surface border border-outline-variant rounded-[16px] overflow-hidden hover:shadow-[0_8px_24px_rgba(157,0,255,0.15)] hover:border-tertiary-container transition-all duration-300 transform hover:-translate-y-1 p-6 text-center">
                 <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-tertiary-container to-primary-container text-on-surface flex items-center justify-center text-4xl font-bold mb-4 shadow-lg overflow-hidden">
                   {artist.avatar ? <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" /> : artist.name.charAt(0)}
@@ -89,18 +100,18 @@ export default function ArtistsPage() {
                 <p className="text-sm text-on-surface-variant font-medium mb-6 line-clamp-3">
                   {artist.bio || t('artist.noBio')}
                 </p>
-                
+
                 <div className="mt-auto pt-4 border-t border-outline-variant text-left">
-<p className="text-xs text-outline-variant mb-2 font-medium uppercase tracking-wider flex items-center gap-1">
-  <Music size={14}/> {t('artist.concertsCount', { count: artist.concerts.length })}
-</p>
+                  <p className="text-xs text-outline-variant mb-2 font-medium uppercase tracking-wider flex items-center gap-1">
+                    <Music size={14} /> {t('artist.concertsCount', { count: artist.concerts?.length || 0 })}
+                  </p>
                   <div className="space-y-1">
-                    {artist.concerts.slice(0, 2).map(c => (
+                    {artist.concerts?.slice(0, 2).map(c => (
                       <Link key={c.id} to={`/concerts/${c.id}`} className="block text-sm font-semibold text-primary-fixed-dim hover:underline truncate">
                         {c.title}
                       </Link>
                     ))}
-                    {artist.concerts.length > 2 && (
+                    {artist.concerts?.length > 2 && (
                       <span className="text-xs text-outline-variant italic">+{artist.concerts.length - 2} {t('artist.moreEvents')}</span>
                     )}
                   </div>
@@ -109,6 +120,14 @@ export default function ArtistsPage() {
             ))
           )}
         </div>
+
+        {!loading && filtered.length > 0 && (
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+          />
+        )}
       </div>
     </div>
   );

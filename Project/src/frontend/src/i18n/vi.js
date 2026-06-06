@@ -12,6 +12,7 @@ const vi = {
   'nav.login': 'Đăng nhập',
   'nav.register': 'Đăng ký',
   'nav.logout': 'Đăng xuất',
+  'nav.loggingOut': 'Đang đăng xuất...',
   'nav.dashboard': 'Dashboard Admin',
 
   // Homepage
@@ -99,6 +100,7 @@ const vi = {
   'auth.login.email': 'Email',
   'auth.login.password': 'Mật khẩu',
   'auth.login.submit': 'Đăng nhập',
+  'auth.login.processing': 'Đang đăng nhập...',
   'auth.login.noAccount': 'Chưa có tài khoản?',
   'auth.login.register': 'Đăng ký',
   'auth.register.title': 'Tạo tài khoản',
@@ -109,6 +111,7 @@ const vi = {
   'auth.register.password': 'Mật khẩu',
   'auth.register.confirm': 'Xác nhận mật khẩu',
   'auth.register.submit': 'Tạo tài khoản',
+  'auth.register.processing': 'Đang tạo tài khoản...',
   'auth.register.hasAccount': 'Đã có tài khoản?',
   'auth.register.login': 'Đăng nhập',
 
@@ -232,6 +235,7 @@ const vi = {
 
   // Common
   'common.loading': 'Đang tải...',
+  'common.processing': 'Đang xử lý...',
   'common.error': 'Đã xảy ra lỗi',
   'common.noData': 'Không có dữ liệu',
   'common.language': 'Ngôn ngữ',
@@ -342,6 +346,8 @@ const vi = {
   'auth.error.missingName': 'Vui lòng nhập họ tên',
   'auth.error.passwordComplexity': 'Mật khẩu phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.',
   'auth.error.passwordMismatch': 'Mật khẩu không khớp',
+  'auth.error.loginFailed': 'Đăng nhập thất bại. Vui lòng thử lại.',
+  'auth.error.registerFailed': 'Đăng ký thất bại. Vui lòng thử lại.',
   
   'auth.register.namePlaceholder': 'Nguyễn Văn A',
   'auth.register.phonePlaceholder': '0901234567',

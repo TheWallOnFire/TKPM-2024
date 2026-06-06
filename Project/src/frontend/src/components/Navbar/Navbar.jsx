@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useCart } from '../../contexts/CartContext';
+import { LoadingOverlay } from '../LoadingSpinner/LoadingSpinner';
 import { Ticket, Menu, X, LogOut, User, LayoutDashboard, Globe, ShoppingCart, Settings } from 'lucide-react';
 import { getUserDisplayName, isAdminRole } from '../../utils/user';
 
@@ -14,6 +15,7 @@ export default function Navbar() {
   const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
   const dropdownRef = useRef(null);
 
   useEffect(() => {
@@ -30,10 +32,15 @@ export default function Navbar() {
     setMobileOpen(false);
   }, [location.pathname]);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    if (logoutLoading) return;
+    setLogoutLoading(true);
     setDropdownOpen(false);
+    setMobileOpen(false);
+    await new Promise(resolve => setTimeout(resolve, 250));
+    logout();
     navigate('/');
+    setLogoutLoading(false);
   };
 
   const isActive = (path) => location.pathname === path;
@@ -54,6 +61,8 @@ export default function Navbar() {
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-surface/80 backdrop-blur-[20px] border-b border-outline-variant h-[72px]" id="main-navbar">
+      {logoutLoading && <LoadingOverlay text={t('nav.loggingOut')} />}
+
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-[64px] h-full flex items-center justify-between">
         
         {/* Logo */}
@@ -172,11 +181,16 @@ export default function Navbar() {
                   <div className="h-px bg-outline-variant my-2" />
                   
                   <button
-                    className="w-full px-4 py-2.5 text-sm font-medium text-error flex items-center gap-3 hover:bg-error-container/10 transition-colors"
+                    className="w-full px-4 py-2.5 text-sm font-medium text-error flex items-center gap-3 hover:bg-error-container/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     onClick={handleLogout}
+                    disabled={logoutLoading}
                   >
-                    <LogOut size={16} />
-                    {t('nav.logout')}
+                    {logoutLoading ? (
+                      <span className="h-4 w-4 rounded-full border-2 border-error/30 border-t-error animate-spin" />
+                    ) : (
+                      <LogOut size={16} />
+                    )}
+                    {logoutLoading ? t('nav.loggingOut') : t('nav.logout')}
                   </button>
                 </div>
               )}
