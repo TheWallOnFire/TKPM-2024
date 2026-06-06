@@ -5,6 +5,20 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
 
 /**
  * @openapi
+ * /api/tickets/grouped:
+ *   get:
+ *     summary: Danh sách vé gom nhóm theo loại và sự kiện
+ *     tags: [General - Ticket]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Danh sách vé gom nhóm
+ */
+router.get('/grouped', authenticateToken, ticketController.getGroupedTickets);
+
+/**
+ * @openapi
  * /api/tickets:
  *   get:
  *     summary: Danh sách vé của user hiện tại

@@ -29,6 +29,8 @@ const orderService = {
     const query = new URLSearchParams();
     if (params.cursor) query.append('cursor', params.cursor);
     if (params.limit) query.append('limit', params.limit);
+    if (params.status && params.status !== 'ALL') query.append('status', params.status);
+    if (params.page) query.append('page', params.page);
     
     return api.get(`/orders?${query.toString()}`).then(res => res);
   },

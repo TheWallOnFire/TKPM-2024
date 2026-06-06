@@ -11,6 +11,7 @@ export default function ArtistsPage() {
   const [artists, setArtists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState('name_asc');
   const [page, setPage] = useState(1);
   const { t, locale } = useLanguage();
 
@@ -20,7 +21,7 @@ export default function ArtistsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search]);
+  }, [search, sortBy]);
 
   const loadArtists = async () => {
     try {
@@ -40,8 +41,20 @@ export default function ArtistsPage() {
     return true;
   });
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const paginatedArtists = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const sorted = [...filtered].sort((a, b) => {
+    if (sortBy === 'name_asc') return a.name.localeCompare(b.name);
+    if (sortBy === 'name_desc') return b.name.localeCompare(a.name);
+    
+    const countA = a.concerts?.length || 0;
+    const countB = b.concerts?.length || 0;
+    
+    if (sortBy === 'concerts_desc') return countB - countA;
+    if (sortBy === 'concerts_asc') return countA - countB;
+    return 0;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const paginatedArtists = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="min-h-screen bg-background pt-24 pb-20">
@@ -60,17 +73,32 @@ export default function ArtistsPage() {
           </div>
         </div>
 
-        <div className="relative w-full md:w-96 mb-10">
-          <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-outline-variant">
-            <Search size={20} />
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-10">
+          <div className="relative w-full md:w-96">
+            <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-outline-variant">
+              <Search size={20} />
+            </div>
+            <input
+              type="text"
+              placeholder={t('artist.search.placeholder')}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="w-full h-12 pl-12 pr-4 bg-surface text-on-surface placeholder:text-outline-variant rounded-full border border-outline-variant focus:outline-none focus:border-tertiary focus:bg-surface-container-high transition-all shadow-sm text-sm"
+            />
           </div>
-          <input
-            type="text"
-            placeholder={t('artist.search.placeholder')}
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="w-full h-12 pl-12 pr-4 bg-surface text-on-surface placeholder:text-outline-variant rounded-full border border-outline-variant focus:outline-none focus:border-tertiary focus:bg-surface-container-high transition-all shadow-sm text-sm"
-          />
+          
+          <div className="flex w-full sm:w-auto items-center gap-2 bg-surface px-4 py-2 rounded-full border border-outline-variant h-12">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="bg-transparent text-sm font-medium text-on-surface outline-none cursor-pointer w-full"
+            >
+              <option value="name_asc">Tên (A-Z)</option>
+              <option value="name_desc">Tên (Z-A)</option>
+              <option value="concerts_desc">Nhiều sự kiện nhất</option>
+              <option value="concerts_asc">Ít sự kiện nhất</option>
+            </select>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">

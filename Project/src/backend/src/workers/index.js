@@ -419,9 +419,9 @@ const ticketWorker = new Worker('ticket-generation-queue', async (job) => {
       transaction
     });
 
-    if (!order || order.status !== 'PAID') {
+    if (!order || (order.status !== 'PAID' && order.status !== 'SUCCESS')) {
       await transaction.rollback();
-      return { success: false, message: 'Order is not PAID or does not exist.' };
+      return { success: false, message: 'Order is not PAID/SUCCESS or does not exist.' };
     }
 
     const crypto = require('crypto');

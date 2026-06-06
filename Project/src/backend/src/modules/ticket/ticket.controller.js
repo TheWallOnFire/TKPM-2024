@@ -225,3 +225,86 @@ exports.getTicket = async (req, res) => {
     return res.status(500).json({ error: 'Lỗi server khi lấy chi tiết vé.' });
   }
 };
+
+/**
+ * GET /api/tickets/grouped
+ * Token — Lấy danh sách vé đã gom nhóm theo loại và sự kiện
+ */
+exports.getGroupedTickets = async (req, res) => {
+  const userId = req.user.id;
+
+  try {
+    const rawTickets = await prisma.tickets.findMany({
+      where: { user_id: userId },
+      include: {
+        ticket_types: {
+          select: { id: true, name: true, price: true, zone_id: true }
+        },
+        orders: {
+          select: {
+            id: true,
+            concert_id: true,
+            status: true,
+            concerts: {
+              select: {
+                id: true, title: true, event_date: true, cover_image: true,
+                venues: { select: { name: true } }
+              }
+            }
+          }
+        }
+      },
+      orderBy: [
+        {
+          orders: {
+            concerts: {
+              event_date: 'asc'
+            }
+          }
+        }
+      ]
+    });
+
+    const grouped = {};
+
+    rawTickets.forEach(t => {
+      // Group key by concert ID + ticket type ID
+      const concertId = t.orders?.concerts?.id;
+      const ticketTypeId = t.ticket_types?.id;
+      if (!concertId || !ticketTypeId) return;
+
+      const groupKey = `${concertId}_${ticketTypeId}`;
+
+      if (!grouped[groupKey]) {
+        grouped[groupKey] = {
+          concertId: concertId,
+          concertTitle: t.orders.concerts.title,
+          eventDate: t.orders.concerts.event_date,
+          venue: t.orders.concerts.venues?.name || null,
+          coverImage: t.orders.concerts.cover_image,
+          ticketTypeId: ticketTypeId,
+          ticketTypeName: t.ticket_types.name,
+          price: t.ticket_types.price,
+          zoneId: t.ticket_types.zone_id,
+          tickets: []
+        };
+      }
+
+      grouped[groupKey].tickets.push({
+        id: t.id,
+        qrCode: t.qr_code,
+        status: t.status,
+        checkedInAt: t.checked_in_at,
+        orderId: t.order_id,
+        purchaseDate: t.createdAt
+      });
+    });
+
+    const result = Object.values(grouped).sort((a, b) => new Date(a.eventDate) - new Date(b.eventDate));
+
+    return res.json({ groups: result });
+  } catch (err) {
+    console.error('[Ticket] Grouped error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi lấy danh sách vé gom nhóm.' });
+  }
+};

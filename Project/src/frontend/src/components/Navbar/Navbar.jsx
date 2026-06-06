@@ -216,7 +216,7 @@ export default function Navbar() {
       </div>
 
       {/* Mobile Menu */}
-      <div className={`md:hidden absolute top-[72px] left-0 w-full bg-surface border-b border-outline-variant transition-all duration-300 origin-top overflow-hidden ${mobileOpen ? 'max-h-[400px] opacity-100' : 'max-h-0 opacity-0'}`}>
+      <div className={`md:hidden absolute top-[72px] left-0 w-full bg-surface border-b border-outline-variant transition-all duration-300 origin-top overflow-hidden ${mobileOpen ? 'max-h-[400px] opacity-100 pointer-events-auto' : 'max-h-0 opacity-0 pointer-events-none'}`}>
         <div className="flex flex-col p-4 gap-2">
           <Link to={isAuthenticated ? "/home" : "/"} className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.home')}</Link>
           {isAuthenticated && (

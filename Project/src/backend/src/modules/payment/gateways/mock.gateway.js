@@ -3,7 +3,7 @@ const PaymentGatewayInterface = require('./payment.interface');
 class MockGateway extends PaymentGatewayInterface {
   async createPaymentUrl(orderId, amount) {
     // Returns a local route for the frontend to render the mock payment page
-    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
     return {
       status: 'SUCCESS',
       provider: 'MOCK',

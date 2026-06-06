@@ -29,6 +29,10 @@ const ticketService = {
     });
   },
 
+  async getMyGroupedTickets() {
+    return api.get('/tickets/grouped').then(res => res.groups || []);
+  },
+
   async getMyTicketsPage(params = {}) {
     const query = new URLSearchParams(params).toString();
     return api.get(`/tickets${query ? `?${query}` : ''}`).then(res => {

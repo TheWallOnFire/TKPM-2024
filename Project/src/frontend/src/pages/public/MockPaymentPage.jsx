@@ -26,7 +26,8 @@ export default function MockPaymentPage() {
   const simulatePayment = async () => {
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:5000/api/payment/webhook', {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+      const response = await fetch(`${apiUrl}/payments/webhook`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

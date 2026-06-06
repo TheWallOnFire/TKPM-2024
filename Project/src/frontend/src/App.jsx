@@ -18,6 +18,7 @@ import ConcertDetailPage from './pages/public/ConcertDetailPage';
 import CheckoutPage from './pages/public/CheckoutPage';
 import PaymentResultPage from './pages/public/PaymentResultPage';
 import PendingOrderPage from './pages/public/PendingOrderPage';
+import TicketDetailPage from './pages/public/TicketDetailPage';
 import MyTicketsPage from './pages/public/MyTicketsPage';
 import ProfilePage from './pages/public/ProfilePage';
 import TransactionHistoryPage from './pages/public/TransactionHistoryPage';
@@ -127,6 +128,10 @@ const router = createBrowserRouter([
             element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
           },
           {
+            path: 'my-tickets/:id',
+            element: <AudienceGuard><TicketDetailPage /></AudienceGuard>,
+          },
+          {
             path: 'profile',
             element: <AudienceGuard><ProfilePage /></AudienceGuard>,
           },
@@ -196,6 +201,7 @@ export default function App() {
                   borderRadius: '12px',
                 },
               }}
+              containerStyle={{ pointerEvents: 'none' }}
             />
           </CartProvider>
         </AuthProvider>

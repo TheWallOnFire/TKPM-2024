@@ -4,7 +4,7 @@ import orderService from '../../services/orderService';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
 import Pagination from '../../components/Pagination/Pagination';
 import { formatDate } from '../../utils/formatDate';
-import { History, Receipt, Calendar, Ticket, Hash, AlertCircle } from 'lucide-react';
+import { History, Receipt, Calendar, Ticket, Hash, AlertCircle, Filter } from 'lucide-react';
 
 const PAGE_SIZE = 10;
 
@@ -13,13 +13,18 @@ export default function TransactionHistoryPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [maxKnownPage, setMaxKnownPage] = useState(1);
   const [pagination, setPagination] = useState({ nextCursor: null, hasMore: false, limit: PAGE_SIZE });
   const pageCacheRef = useRef(new Map());
   const cursorByPageRef = useRef(new Map([[1, null]]));
 
   const fetchOrders = async (targetPage = 1) => {
-    const cached = pageCacheRef.current.get(targetPage);
+    // If status filter changed, we might not want to use cached pages from a different status.
+    // For simplicity, we can just clear cache when status changes.
+    const cacheKey = `${targetPage}_${statusFilter}`;
+    const cached = pageCacheRef.current.get(cacheKey);
+    
     if (cached) {
       setOrders(cached.orders);
       setPagination(cached.pagination);
@@ -27,21 +32,26 @@ export default function TransactionHistoryPage() {
       return;
     }
 
-    const cursor = cursorByPageRef.current.get(targetPage);
+    const cursor = cursorByPageRef.current.get(`${targetPage}_${statusFilter}`);
     if (targetPage > 1 && !cursor) return;
 
     try {
       setLoading(true);
-      const res = await orderService.getMyOrders({ cursor, limit: PAGE_SIZE });
+      const res = await orderService.getMyOrders({ 
+        cursor, 
+        limit: PAGE_SIZE, 
+        page: targetPage,
+        status: statusFilter !== 'ALL' ? statusFilter : undefined 
+      });
       const nextOrders = res.orders || [];
       const nextPagination = res.pagination || { nextCursor: null, hasMore: false, limit: PAGE_SIZE };
       setOrders(nextOrders);
       setPagination(nextPagination);
       setPage(targetPage);
-      pageCacheRef.current.set(targetPage, { orders: nextOrders, pagination: nextPagination });
+      pageCacheRef.current.set(cacheKey, { orders: nextOrders, pagination: nextPagination });
 
       if (nextPagination.nextCursor) {
-        cursorByPageRef.current.set(targetPage + 1, nextPagination.nextCursor);
+        cursorByPageRef.current.set(`${targetPage + 1}_${statusFilter}`, nextPagination.nextCursor);
       }
       setMaxKnownPage(prev => Math.max(prev, targetPage + (nextPagination.hasMore ? 1 : 0)));
     } catch (err) {
@@ -52,8 +62,13 @@ export default function TransactionHistoryPage() {
   };
 
   useEffect(() => {
+    // Reset pagination when status filter changes
+    pageCacheRef.current.clear();
+    cursorByPageRef.current.clear();
+    cursorByPageRef.current.set(`1_${statusFilter}`, null);
+    setMaxKnownPage(1);
     fetchOrders(1);
-  }, []);
+  }, [statusFilter]);
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -87,7 +102,7 @@ export default function TransactionHistoryPage() {
   return (
     <div className="min-h-screen bg-background pt-24 pb-20">
       <div className="max-w-[1024px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between mb-10 pb-6 border-b border-outline-variant">
+        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-10 pb-6 border-b border-outline-variant gap-4">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-primary-container text-on-primary-container border-primary text-primary flex items-center justify-center border border-primary">
               <History size={24} />
@@ -97,6 +112,22 @@ export default function TransactionHistoryPage() {
               <p className="text-sm font-semibold text-outline-variant mt-1">
                 Theo dõi và đối soát các giao dịch mua vé của bạn
               </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 bg-surface-container px-3 py-2 rounded-xl border border-outline-variant">
+              <Filter size={18} className="text-outline-variant" />
+              <select 
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="bg-transparent text-sm font-medium text-on-surface outline-none cursor-pointer"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="SUCCESS">Thành công</option>
+                <option value="PENDING">Đang chờ</option>
+                <option value="VALIDATING">Chờ xác thực</option>
+                <option value="CANCEL">Đã hủy/Thất bại</option>
+              </select>
             </div>
           </div>
         </div>
