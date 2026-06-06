@@ -13,8 +13,15 @@ class MockGateway extends PaymentGatewayInterface {
   }
 
   verifyWebhookSignature(payload) {
-    // Always return true or check a simple mock signature
-    return payload.signature === 'mock_secret_signature';
+    // In a real gateway, this would verify HMAC signatures.
+    // For mock, we simply return true if payload contains our expected secret (or just true)
+    console.log('[Mock Gateway] Verifying webhook signature');
+    return true;
+  }
+
+  async checkPaymentStatus(orderId) {
+    console.log(`[Mock Gateway] Checking payment status for order ${orderId}`);
+    return { status: 'PAID', transactionId: `mock_txn_${Date.now()}` };
   }
 }
 

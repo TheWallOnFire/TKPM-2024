@@ -164,12 +164,26 @@ export default function TransactionHistoryPage() {
                         </div>
                       </div>
                       
-                      {order.status === 'SUCCESS' && (
+                      {order.status === 'SUCCESS' ? (
                         <a 
                           href="/my-tickets"
                           className="mt-4 md:mt-0 inline-block text-center px-6 py-2.5 bg-primary text-on-primary font-bold rounded-xl hover:shadow-[0_0_15px_rgba(157,0,255,0.4)] transition-all"
                         >
                           Xem vé ngay
+                        </a>
+                      ) : order.status === 'PENDING' ? (
+                        <a 
+                          href={`/orders/pending/${order.id}`}
+                          className="mt-4 md:mt-0 inline-block text-center px-6 py-2.5 bg-secondary text-on-secondary font-bold rounded-xl hover:shadow-[0_0_15px_rgba(33,150,243,0.4)] transition-all"
+                        >
+                          Thanh toán tiếp
+                        </a>
+                      ) : (
+                        <a 
+                          href={`/orders/pending/${order.id}`}
+                          className="mt-4 md:mt-0 inline-block text-center px-6 py-2.5 border border-outline-variant text-on-surface font-bold rounded-xl hover:bg-surface-container transition-all"
+                        >
+                          Xem chi tiết
                         </a>
                       )}
                     </div>

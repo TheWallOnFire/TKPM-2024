@@ -7,9 +7,11 @@ import { Clock, Shield, CheckCircle, XCircle, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatDateRaw } from '../../utils/formatDate';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useCart } from '../../contexts/CartContext';
 
 export default function PendingOrderPage() {
   const { t } = useLanguage();
+  const { removeFromCart } = useCart();
   const { id } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
@@ -29,6 +31,15 @@ export default function PendingOrderPage() {
       const data = await orderService.getOrder(id);
       setOrder(data.order);
       
+      // Cleanup cart if order is no longer pending (success or cancelled)
+      if (data.order.status === 'SUCCESS' || data.order.status === 'CANCEL') {
+        if (data.order.items) {
+          data.order.items.forEach(item => {
+            removeFromCart(item.ticketTypeId);
+          });
+        }
+      }
+      
       // Calculate time left based on createdAt
       const createdAt = new Date(data.order.createdAt).getTime();
       const expiryTime = createdAt + 10 * 60 * 1000; // 10 mins
@@ -41,6 +52,11 @@ export default function PendingOrderPage() {
           setTimeLeft(0);
           if (data.order.status === 'PENDING') {
             setIsExpired(true);
+            if (data.order.items) {
+              data.order.items.forEach(item => {
+                removeFromCart(item.ticketTypeId);
+              });
+            }
           }
         } else {
           setTimeLeft(diff);
@@ -89,6 +105,14 @@ export default function PendingOrderPage() {
     setCancelLoading(true);
     try {
       await orderService.cancelOrder(id);
+      
+      // Remove cancelled items from the cart
+      if (order && order.items) {
+        order.items.forEach(item => {
+          removeFromCart(item.ticketTypeId);
+        });
+      }
+      
       toast.success(t('pending.cancelSuccess'));
       setOrder(prev => ({ ...prev, status: 'CANCEL' }));
       setTimeLeft(0);

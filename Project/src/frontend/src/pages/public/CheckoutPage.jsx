@@ -8,12 +8,14 @@ import { CreditCard, Clock, Shield, ArrowLeft, User, Mail, Phone } from 'lucide-
 import { useAuth } from '../../contexts/AuthContext';
 import Input from '../../components/Input/Input';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useCart } from '../../contexts/CartContext';
 import toast from 'react-hot-toast';
 
 export default function CheckoutPage() {
   const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
+  const { removeFromCart } = useCart();
   const order = location.state;
 
   const { isAuthenticated, user } = useAuth();
@@ -66,6 +68,11 @@ export default function CheckoutPage() {
 
         setCreatedOrderId(result.order.id);
         setCreatedOrderData(result.order);
+
+        // Remove ordered items from cart
+        itemsPayload.forEach(item => {
+          removeFromCart(item.ticketTypeId);
+        });
 
         // Calculate timer
         const createdAtTime = new Date(result.order.createdAt).getTime();

@@ -46,12 +46,21 @@ breaker.on('halfOpen', () => console.log('[Payment Circuit Breaker] HALF_OPEN'))
 
 module.exports = {
   createPaymentLink: (orderId, totalAmount) => breaker.fire(orderId, totalAmount),
-  
-  // Mock query transaction status for cross-checking
+
+  // Query transaction status for cross-checking
   queryTransactionStatus: async (orderId) => {
     console.log(`[Payment Service] Querying transaction status for order ${orderId} from gateway...`);
-    // Giả lập trong môi trường Dev: Luôn trả về UNPAID
-    // Khi có VNPAY thật, đây sẽ là nơi gọi API vnpay.querydr()
-    return { status: 'UNPAID' };
+
+    // Fallback order to determine provider (ideally passed as an argument, but we can check DB or assume env default)
+    // For now, we will use the environment default or a mock since the order is not passed in full here
+    // But ideally, the worker should pass the order.paymentMethod.
+    const provider = process.env.PAYMENT_PROVIDER || 'MOCK';
+    try {
+      const gateway = getPaymentGateway(provider);
+      return await gateway.checkPaymentStatus(orderId);
+    } catch (err) {
+      console.warn(`[Payment Service] Failed to query transaction status: ${err.message}`);
+      return { status: 'UNPAID' };
+    }
   }
 };
