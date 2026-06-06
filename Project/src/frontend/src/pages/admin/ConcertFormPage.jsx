@@ -30,17 +30,36 @@ function toDateTimeLocal(value) {
   return offsetDate.toISOString().slice(0, 16);
 }
 
+function normalizeSeatMapConfig(concert) {
+  if (concert.seatMapConfig) {
+    return JSON.stringify(concert.seatMapConfig, null, 2);
+  }
+  if (concert.seatMapSvg) {
+    try {
+      return JSON.stringify(JSON.parse(concert.seatMapSvg), null, 2);
+    } catch (err) {
+      return defaultSeatMapConfig;
+    }
+  }
+  return defaultSeatMapConfig;
+}
+
 function normalizeConcertForm(concert) {
   return {
     title: concert.title || '',
     subtitle: '',
     description: concert.description || '',
     date: toDateTimeLocal(concert.eventDate),
+    doorsOpen: toDateTimeLocal(concert.doorsOpen),
+    endTime: toDateTimeLocal(concert.endTime),
     saleStartDate: toDateTimeLocal(concert.saleStartDate),
+    saleEndDate: toDateTimeLocal(concert.saleEndDate),
+    coverImage: concert.coverImage || '',
     venue: concert.venue || '',
     venueAddress: concert.address || '',
-    city: concert.city || 'Ha Noi',
-    seatMapConfig: concert.seatMapConfig ? JSON.stringify(concert.seatMapConfig, null, 2) : defaultSeatMapConfig,
+    city: concert.city || 'Hà Nội',
+    status: concert.status || 'DRAFT',
+    seatMapConfig: normalizeSeatMapConfig(concert),
     totalCapacity: concert.ticketTypes?.reduce((sum, ticketType) => sum + Number(ticketType.totalQuantity || 0), 0) || '',
     organizer: concert.creator?.fullName || '',
     artistIds: concert.artists?.map(a => a.id) || [],
@@ -66,8 +85,9 @@ export default function ConcertFormPage() {
   const { id } = useParams();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
-    title:'', subtitle:'', description:'', date:'', saleStartDate:'',
-    venue:'', venueAddress:'', city:'Hà Nội', totalCapacity:'',
+    title:'', subtitle:'', description:'', date:'', doorsOpen:'', endTime:'', saleStartDate:'', saleEndDate:'',
+    coverImage:'', venue:'', venueAddress:'', city:'Hà Nội', status:'',
+    totalCapacity:'',
     organizer:'', artistIds: [],
     ticketTypes: [{ ...emptyTicket }],
   });
@@ -187,6 +207,9 @@ export default function ConcertFormPage() {
     if (new Date(form.saleStartDate) >= new Date(form.date)) {
       return toast.error(t('admin.concert.errorSaleDate'));
     }
+    if (form.saleEndDate && new Date(form.saleEndDate) <= new Date(form.saleStartDate)) {
+      return toast.error(t('admin.concert.errorSaleEndDate'));
+    }
     if (form.ticketTypes.length === 0) {
       return toast.error(t('admin.concert.errorMinTicket'));
     }
@@ -208,9 +231,13 @@ export default function ConcertFormPage() {
         venue: form.venue,
         address: form.venueAddress || form.city || null,
         eventDate: form.date,
+        doorsOpen: form.doorsOpen || null,
+        endTime: form.endTime || null,
         saleStartDate: form.saleStartDate,
+        saleEndDate: form.saleEndDate || null,
+        coverImage: form.coverImage || null,
         seatMapConfig,
-        status: user?.role === 'ADMIN' ? 'PUBLISHED' : 'PENDING_REVIEW',
+        status: user?.role === 'ADMIN' ? (form.status || 'PUBLISHED') : 'PENDING_REVIEW',
         ticketTypes: form.ticketTypes.map(ticket => ({
           id: ticket.id,
           name: ticket.name,
@@ -261,9 +288,29 @@ export default function ConcertFormPage() {
               <Input label={t('admin.concert.form.title')} required id="concert-title" value={form.title} onChange={set('title')} placeholder="Anh Trai Say Hi" />
               <Input label={t('admin.concert.form.subtitle')} id="concert-subtitle" value={form.subtitle} onChange={set('subtitle')} placeholder="Live Concert 2025" />
               <Input label={t('admin.concert.form.date')} type="datetime-local" required id="concert-date" value={form.date} onChange={set('date')} />
+              <Input label={t('admin.concert.form.doorsOpen')} type="datetime-local" id="concert-doors-open" value={form.doorsOpen} onChange={set('doorsOpen')} />
+              <Input label={t('admin.concert.form.endTime')} type="datetime-local" id="concert-end-time" value={form.endTime} onChange={set('endTime')} />
               <Input label={t('admin.concert.form.saleDate')} type="datetime-local" required id="concert-sale-date" value={form.saleStartDate} onChange={set('saleStartDate')} />
+              <Input label={t('admin.concert.form.saleEndDate')} type="datetime-local" id="concert-sale-end-date" value={form.saleEndDate} onChange={set('saleEndDate')} />
+              {user?.role === 'ADMIN' && (
+                <Input
+                  label={t('admin.concert.status')}
+                  select
+                  id="concert-status"
+                  value={form.status || 'PUBLISHED'}
+                  onChange={set('status')}
+                  options={[
+                    { value: 'DRAFT', label: t('admin.status.draft') },
+                    { value: 'PENDING_REVIEW', label: t('admin.status.pendingReview') },
+                    { value: 'PUBLISHED', label: t('admin.status.published') },
+                    { value: 'CANCELLED', label: t('admin.status.cancelled') },
+                  ]}
+                />
+              )}
               <Input label={t('admin.concert.form.venue')} required id="concert-venue" value={form.venue} onChange={set('venue')} placeholder="Sân vận động Mỹ Đình" />
+              <Input label={t('admin.concert.form.address')} id="concert-address" value={form.venueAddress} onChange={set('venueAddress')} placeholder="Địa chỉ cụ thể" />
               <Input label={t('admin.concert.form.city')} id="concert-city" value={form.city} onChange={set('city')} />
+              <Input label={t('admin.concert.form.coverImage')} id="concert-cover-image" value={form.coverImage} onChange={set('coverImage')} placeholder="https://..." />
               <Input label={t('admin.concert.form.capacity')} type="number" id="concert-capacity" value={form.totalCapacity} onChange={set('totalCapacity')} placeholder="30000" />
               <Input label={t('admin.concert.form.organizer')} id="concert-organizer" value={form.organizer} onChange={set('organizer')} placeholder="Công ty XYZ" />
             </div>

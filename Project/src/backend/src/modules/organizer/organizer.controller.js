@@ -128,7 +128,7 @@ exports.listEvents = async (req, res) => {
   try {
     const concerts = await Concert.findAll({
       where: getOrganizerConcertWhere(req),
-      include: [{ model: TicketType, as: 'ticketTypes' }],
+      include: [{ model: TicketType, as: 'ticketTypes' }, { model: Venue, as: 'venue' }],
       order: [['eventDate', 'ASC']]
     });
 

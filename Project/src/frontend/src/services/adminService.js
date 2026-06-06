@@ -86,6 +86,10 @@ const adminService = {
     });
   },
 
+  async updateConcertStatus(concertId, status) {
+    return api.put(`/concerts/${concertId}`, { status });
+  },
+
   async getUsers(page = 1, limit = 20, role = '') {
     const params = new URLSearchParams({ page, limit });
     if (role) params.append('role', role);
