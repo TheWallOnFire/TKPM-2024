@@ -1,5 +1,5 @@
 const bcrypt = require('bcrypt');
-const { Order, OrderItem, Concert, TicketType, Ticket, User, EventMetric, Notification, sequelize } = require('../../models');
+const { Order, OrderItem, Concert, TicketType, Ticket, User, UserProfile, Venue, EventMetric, Notification, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 const { redis, deleteCache, deleteCachePattern } = require('../../config/redis');
 
@@ -34,8 +34,12 @@ async function buildEventSummaries(concerts) {
   return Promise.all(concerts.map(async concert => {
     const ticketTypes = concert.ticketTypes || [];
     const totalCapacity = ticketTypes.reduce((sum, type) => sum + toNumber(type.totalQuantity), 0);
-    const remaining = ticketTypes.reduce((sum, type) => sum + toNumber(type.remainingQuantity), 0);
-    const soldFromInventory = Math.max(0, totalCapacity - remaining);
+
+    // Compute sold from OrderItem aggregation instead of remainingQuantity
+    const soldCount = await OrderItem.sum('quantity', {
+      include: [{ model: Order, where: { concertId: concert.id, status: { [Op.in]: [...paidStatuses, 'SUCCESS'] } }, attributes: [] }]
+    }) || 0;
+    const remaining = Math.max(0, totalCapacity - soldCount);
 
     const revenue = await Order.sum('totalAmount', {
       where: { concertId: concert.id, status: { [Op.in]: paidStatuses } }
@@ -54,14 +58,14 @@ async function buildEventSummaries(concerts) {
     return {
       id: concert.id,
       title: concert.title,
-      venue: concert.venue,
+      venue: concert.venue?.name || null,
       eventDate: concert.eventDate,
       status: concert.status,
       totalCapacity,
-      sold: soldFromInventory,
+      sold: soldCount,
       remaining,
       revenue: toNumber(revenue),
-      fillPercent: totalCapacity > 0 ? Math.round((soldFromInventory / totalCapacity) * 100) : 0,
+      fillPercent: totalCapacity > 0 ? Math.round((soldCount / totalCapacity) * 100) : 0,
       pageViews: toNumber(latestTraffic?.pageViews),
       uniqueVisitors: toNumber(latestTraffic?.uniqueVisitors),
       conversionRate: toNumber(latestTraffic?.conversionRate),
@@ -79,7 +83,10 @@ exports.getDashboard = async (req, res) => {
     const concertWhere = getScopedConcertWhere(req);
     const scopedConcerts = await Concert.findAll({
       where: concertWhere,
-      include: [{ model: TicketType, as: 'ticketTypes' }],
+      include: [
+        { model: TicketType, as: 'ticketTypes' },
+        { model: Venue, as: 'venue' }
+      ],
       order: [['eventDate', 'ASC']]
     });
     const concertIds = scopedConcerts.map(concert => concert.id);
@@ -126,7 +133,7 @@ exports.getDashboard = async (req, res) => {
     const recentOrders = await Order.findAll({
       where: scopedIds ? { concertId: { [Op.in]: scopedIds.length ? scopedIds : [null] } } : {},
       include: [
-        { model: User, attributes: ['fullName', 'email'] },
+        { model: User, attributes: ['id', 'email'], include: [{ model: UserProfile, as: 'profile', attributes: ['fullName'] }] },
         { model: Concert, attributes: ['title'] }
       ],
       order: [['createdAt', 'DESC']],
@@ -208,7 +215,7 @@ exports.listPendingConcerts = async (req, res) => {
       where: { status: 'PENDING_REVIEW' },
       include: [
         { model: TicketType, as: 'ticketTypes' },
-        { model: User, as: 'creator', attributes: ['id', 'email', 'fullName', 'isVerified', 'status'] }
+        { model: User, as: 'creator', attributes: ['id', 'email', 'isVerified', 'status'], include: [{ model: UserProfile, as: 'profile', attributes: ['fullName'] }] }
       ],
       order: [['updatedAt', 'ASC'], ['createdAt', 'ASC']]
     });
@@ -245,7 +252,7 @@ exports.updateConcertApproval = async (req, res) => {
 
     if (status === 'PUBLISHED') {
       for (const ticketType of concert.ticketTypes || []) {
-        await redis.set(`concert:${concert.id}:ticket:${ticketType.id}:stock`, ticketType.remainingQuantity);
+        await redis.set(`concert:${concert.id}:ticket:${ticketType.id}:stock`, ticketType.totalQuantity);
       }
     }
 
@@ -327,14 +334,24 @@ exports.listUsers = async (req, res) => {
 
     const { count, rows } = await User.findAndCountAll({
       where: whereClause,
-      attributes: ['id', 'email', 'fullName', 'phone', 'role', 'status', 'lastActivityAt', 'isVerified', 'createdAt'],
+      attributes: ['id', 'email', 'role', 'status', 'lastActivityAt', 'isVerified', 'createdAt'],
+      include: [{ model: UserProfile, as: 'profile', attributes: ['fullName', 'phone'] }],
       order: [['createdAt', 'DESC']],
       limit,
       offset
     });
 
+    // Flatten profile for frontend
+    const flattenedRows = rows.map(u => {
+      const json = u.toJSON();
+      json.fullName = json.profile?.fullName || null;
+      json.phone = json.profile?.phone || null;
+      delete json.profile;
+      return json;
+    });
+
     return res.json({
-      users: rows,
+      users: flattenedRows,
       pagination: {
         total: count,
         page,
@@ -364,23 +381,32 @@ exports.createUser = async (req, res) => {
 
   try {
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = await User.create({
-      email,
-      passwordHash,
-      fullName,
-      phone,
-      role,
-      status,
-      isVerified,
-      lastActivityAt: new Date()
+
+    const user = await sequelize.transaction(async (t) => {
+      const newUser = await User.create({
+        email,
+        passwordHash,
+        role,
+        status,
+        isVerified,
+        lastActivityAt: new Date()
+      }, { transaction: t });
+
+      await UserProfile.create({
+        userId: newUser.id,
+        fullName,
+        phone: phone || null
+      }, { transaction: t });
+
+      return newUser;
     });
 
     return res.status(201).json({
       user: {
         id: user.id,
         email: user.email,
-        fullName: user.fullName,
-        phone: user.phone,
+        fullName,
+        phone: phone || null,
         role: user.role,
         status: user.status,
         isVerified: user.isVerified
@@ -492,7 +518,8 @@ exports.listOrders = async (req, res) => {
     const { count, rows } = await Order.findAndCountAll({
       where: whereClause,
       include: [
-        { model: User, attributes: ['id', 'email', 'fullName'] },
+        { model: User, attributes: ['id', 'email'], include: [{ model: require('../../models').UserProfile, as: 'profile', attributes: ['fullName'] }] },
+        { model: require('../../models').Guest, as: 'guest', attributes: ['id', 'name', 'email', 'phone'] },
         { model: Concert, attributes: ['id', 'title'] }
       ],
       order: [['createdAt', 'DESC']],
@@ -500,8 +527,16 @@ exports.listOrders = async (req, res) => {
       offset
     });
 
+    // Map profile/guest back to frontend format
+    const formattedRows = rows.map(order => {
+      const o = order.toJSON();
+      if (o.User && o.User.profile) o.User.fullName = o.User.profile.fullName;
+      if (o.guest) o.guestName = o.guest.name;
+      return o;
+    });
+
     return res.json({
-      orders: rows,
+      orders: formattedRows,
       pagination: {
         total: count,
         page,
@@ -528,8 +563,9 @@ exports.getOrderDetails = async (req, res) => {
   try {
     const order = await Order.findByPk(id, {
       include: [
-        { model: User, attributes: ['id', 'email', 'fullName', 'phone'] },
-        { model: Concert, attributes: ['id', 'title', 'venue', 'eventDate', 'createdBy'] },
+        { model: User, attributes: ['id', 'email', 'phone'], include: [{ model: require('../../models').UserProfile, as: 'profile', attributes: ['fullName'] }] },
+        { model: require('../../models').Guest, as: 'guest', attributes: ['id', 'name', 'email', 'phone'] },
+        { model: Concert, attributes: ['id', 'title', 'eventDate', 'createdBy'], include: [{ model: require('../../models').Venue, as: 'venue' }] },
         {
           model: OrderItem,
           as: 'items',
@@ -550,7 +586,12 @@ exports.getOrderDetails = async (req, res) => {
       return res.status(404).json({ error: 'Order not found for this organizer.' });
     }
 
-    return res.json({ order });
+    const o = order.toJSON();
+    if (o.User && o.User.profile) o.User.fullName = o.User.profile.fullName;
+    if (o.guest) { o.guestName = o.guest.name; o.guestEmail = o.guest.email; }
+    if (o.Concert && o.Concert.venue) o.Concert.venue = o.Concert.venue.name;
+
+    return res.json({ order: o });
   } catch (err) {
     console.error('[Admin] Get order details error:', err);
     return res.status(500).json({ error: 'Server error while loading order details.' });

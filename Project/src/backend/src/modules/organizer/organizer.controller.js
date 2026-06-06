@@ -1,4 +1,4 @@
-const { Concert, TicketType, Order, Ticket, EventMetric, sequelize } = require('../../models');
+const { Concert, TicketType, Order, OrderItem, Ticket, EventMetric, Venue, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 
 const paidStatuses = ['PAID', 'COMPLETED'];
@@ -22,8 +22,13 @@ function toNumber(value) {
 async function summarizeConcert(concert) {
   const ticketTypes = concert.ticketTypes || [];
   const totalCapacity = ticketTypes.reduce((sum, type) => sum + toNumber(type.totalQuantity), 0);
-  const remaining = ticketTypes.reduce((sum, type) => sum + toNumber(type.remainingQuantity), 0);
-  const sold = Math.max(0, totalCapacity - remaining);
+
+  // Compute sold from OrderItem instead of remainingQuantity
+  const soldCount = await OrderItem.sum('quantity', {
+    include: [{ model: Order, where: { concertId: concert.id, status: { [Op.in]: [...paidStatuses, 'SUCCESS'] } }, attributes: [] }]
+  }) || 0;
+  const remaining = Math.max(0, totalCapacity - soldCount);
+
   const revenue = await Order.sum('totalAmount', {
     where: { concertId: concert.id, status: { [Op.in]: paidStatuses } }
   }) || 0;
@@ -44,14 +49,14 @@ async function summarizeConcert(concert) {
   return {
     id: concert.id,
     title: concert.title,
-    venue: concert.venue,
+    venue: concert.venue?.name || null,
     eventDate: concert.eventDate,
     status: concert.status,
     totalCapacity,
     remaining,
-    sold: Math.max(sold, ticketCount),
+    sold: Math.max(soldCount, ticketCount),
     revenue: toNumber(revenue),
-    fillPercent: totalCapacity > 0 ? Math.round((sold / totalCapacity) * 100) : 0,
+    fillPercent: totalCapacity > 0 ? Math.round((soldCount / totalCapacity) * 100) : 0,
     pageViews: toNumber(traffic?.pageViews),
     uniqueVisitors: toNumber(traffic?.uniqueVisitors),
     conversionRate: toNumber(traffic?.conversionRate),
@@ -64,7 +69,7 @@ exports.getDashboard = async (req, res) => {
     const where = getOrganizerConcertWhere(req);
     const concerts = await Concert.findAll({
       where,
-      include: [{ model: TicketType, as: 'ticketTypes' }],
+      include: [{ model: TicketType, as: 'ticketTypes' }, { model: Venue, as: 'venue' }],
       order: [['eventDate', 'ASC']]
     });
     const concertIds = concerts.map(concert => concert.id);

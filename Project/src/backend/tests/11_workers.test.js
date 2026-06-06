@@ -76,7 +76,13 @@ jest.mock('../src/models', () => {
     Order: {
       findByPk: jest.fn()
     },
-    User: {},
+    User: {
+      findOne: jest.fn(),
+      create: jest.fn()
+    },
+    UserProfile: {
+      create: jest.fn()
+    },
     TicketType: {
       increment: jest.fn()
     }
@@ -179,7 +185,7 @@ describe('Background Workers Logic', () => {
         id: 'c123',
         title: 'Super Concert 2024',
         artistName: 'Artist Name',
-        venue: 'Stadium'
+        venue: { name: 'Stadium' }
       });
 
       delete process.env.GEMINI_API_KEY;
@@ -207,7 +213,7 @@ describe('Background Workers Logic', () => {
         id: 'c123',
         title: 'Super Concert 2024',
         artistName: 'Artist Name',
-        venue: 'Stadium'
+        venue: { name: 'Stadium' }
       });
 
       const pdfParse = require('pdf-parse');
@@ -265,10 +271,6 @@ describe('Background Workers Logic', () => {
       expect(result.success).toBe(true);
       expect(mockOrderObj.status).toBe('EXPIRED');
       expect(mockOrderObj.save).toHaveBeenCalled();
-      expect(mockTicketType.increment).toHaveBeenCalledWith(
-        { remainingQuantity: 2 },
-        expect.any(Object)
-      );
 
       expect(mockRedisInstance.incrby).toHaveBeenCalledWith(
         'concert:c123:ticket:tt1:stock',
@@ -289,11 +291,11 @@ describe('Background Workers Logic', () => {
       const { emailQueue } = require('../src/config/queue');
 
       mockConcert.findAll.mockResolvedValueOnce([
-        { id: 'c0000000-0000-0000-0000-000000000001', title: 'Concert A', eventDate: new Date(), venue: 'Venue A' }
+        { id: 'c0000000-0000-0000-0000-000000000001', title: 'Concert A', eventDate: new Date(), venue: { name: 'Venue A' } }
       ]);
 
       mockTicket.findAll.mockResolvedValueOnce([
-        { id: 't-1', qrCode: 'QR123', User: { id: 'a0000000-0000-0000-0000-000000000001', email: 'test@example.com', fullName: 'John Doe' } }
+        { id: 't-1', qrCode: 'QR123', User: { id: 'a0000000-0000-0000-0000-000000000001', email: 'test@example.com', profile: { fullName: 'John Doe' } } }
       ]);
 
       mockNotification.findOne.mockResolvedValueOnce(null); // No existing notification

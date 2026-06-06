@@ -41,7 +41,7 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await register(form);
-      navigate('/');
+      navigate('/home');
     } catch (err) {
       setError(t(err.message) || err.message);
     } finally {

@@ -57,7 +57,7 @@ export default function Navbar() {
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-[64px] h-full flex items-center justify-between">
         
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-2 group">
+        <Link to={isAuthenticated ? "/home" : "/"} className="flex items-center gap-2 group">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-white shadow-[0_0_15px_rgba(157,0,255,0.3)] group-hover:shadow-[0_0_20px_rgba(157,0,255,0.5)] transition-shadow">
             <Ticket size={18} />
           </div>
@@ -66,7 +66,7 @@ export default function Navbar() {
 
         {/* Desktop Links */}
         <div className="hidden md:flex items-center gap-8">
-          <Link to="/" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/') ? 'text-primary' : 'text-on-surface-variant'}`}>
+          <Link to={isAuthenticated ? "/home" : "/"} className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive(isAuthenticated ? '/home' : '/') ? 'text-primary' : 'text-on-surface-variant'}`}>
             {t('nav.home')}
           </Link>
           <Link to="/concerts" className={`font-inter text-sm font-semibold transition-colors hover:text-primary ${isActive('/concerts') ? 'text-primary' : 'text-on-surface-variant'}`}>
@@ -204,7 +204,7 @@ export default function Navbar() {
       {/* Mobile Menu */}
       <div className={`md:hidden absolute top-[72px] left-0 w-full bg-surface border-b border-outline-variant transition-all duration-300 origin-top overflow-hidden ${mobileOpen ? 'max-h-[400px] opacity-100' : 'max-h-0 opacity-0'}`}>
         <div className="flex flex-col p-4 gap-2">
-          <Link to="/" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.home')}</Link>
+          <Link to={isAuthenticated ? "/home" : "/"} className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.home')}</Link>
           {isAuthenticated && (
             <>
               <Link to="/history" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.history')}</Link>

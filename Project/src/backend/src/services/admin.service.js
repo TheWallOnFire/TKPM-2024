@@ -1,4 +1,4 @@
-const { Order, OrderItem, Concert, TicketType, Ticket, sequelize } = require('../models');
+const { Order, OrderItem, Concert, TicketType, Ticket, Venue, sequelize } = require('../models');
 const { Op } = require('sequelize');
 
 const paidStatuses = ['PAID', 'COMPLETED'];
@@ -9,11 +9,10 @@ class AdminService {
    */
   async getConcertRevenueStats(concertId) {
     const concert = await Concert.findByPk(concertId, {
-      include: [{
-        model: TicketType,
-        as: 'ticketTypes',
-        attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'zoneId']
-      }]
+      include: [
+        { model: TicketType, as: 'ticketTypes', attributes: ['id', 'name', 'price', 'totalQuantity', 'zoneId'] },
+        { model: Venue, as: 'venue' }
+      ]
     });
 
     if (!concert) {
@@ -40,7 +39,7 @@ class AdminService {
     const typeMap = {};
     if (concert.ticketTypes) {
       concert.ticketTypes.forEach(tt => {
-        typeMap[tt.id] = { name: tt.name, price: tt.price, totalQuantity: tt.totalQuantity, remainingQuantity: tt.remainingQuantity, zoneId: tt.zoneId };
+        typeMap[tt.id] = { name: tt.name, price: tt.price, totalQuantity: tt.totalQuantity, zoneId: tt.zoneId };
       });
     }
 
@@ -57,24 +56,41 @@ class AdminService {
     // Order count
     const orderCount = await Order.count({ where: { concertId: concertId, status: { [Op.in]: paidStatuses } } });
 
-    // Fill rate per zone
+    // Fill rate per zone — compute sold from OrderItem aggregation
+    const soldByTicketType = await OrderItem.findAll({
+      attributes: [
+        'ticketTypeId',
+        [sequelize.fn('SUM', sequelize.col('quantity')), 'totalSold']
+      ],
+      include: [{
+        model: Order,
+        where: { concertId: concertId, status: { [Op.in]: [...paidStatuses, 'SUCCESS'] } },
+        attributes: []
+      }],
+      group: ['ticketTypeId'],
+      raw: true
+    });
+    const soldMap = {};
+    soldByTicketType.forEach(r => { soldMap[r.ticketTypeId] = parseInt(r.totalSold || 0); });
+
     const fillRate = concert.ticketTypes.map(tt => {
-      const sold = tt.totalQuantity - tt.remainingQuantity;
+      const sold = soldMap[tt.id] || 0;
+      const remaining = Math.max(0, tt.totalQuantity - sold);
       return {
         ticketTypeId: tt.id,
         name: tt.name,
         zoneId: tt.zoneId,
         totalQuantity: tt.totalQuantity,
         sold,
-        remaining: tt.remainingQuantity,
+        remaining,
         fillPercent: tt.totalQuantity > 0 ? Math.round((sold / tt.totalQuantity) * 100) : 0
       };
     });
 
     const overallFillPercent = (() => {
       const totalCap = concert.ticketTypes.reduce((s, tt) => s + tt.totalQuantity, 0);
-      const totalRemain = concert.ticketTypes.reduce((s, tt) => s + tt.remainingQuantity, 0);
-      return totalCap > 0 ? Math.round(((totalCap - totalRemain) / totalCap) * 100) : 0;
+      const totalSold = concert.ticketTypes.reduce((s, tt) => s + (soldMap[tt.id] || 0), 0);
+      return totalCap > 0 ? Math.round((totalSold / totalCap) * 100) : 0;
     })();
 
     // Check-in statistics
@@ -92,7 +108,7 @@ class AdminService {
       concert: {
         id: concert.id,
         title: concert.title,
-        venue: concert.venue,
+        venue: concert.venue?.name || null,
         eventDate: concert.eventDate,
         status: concert.status
       },
@@ -169,7 +185,7 @@ class AdminService {
         [sequelize.fn('COUNT', sequelize.col('Order.id')), 'orderCount']
       ],
       where: { ...scopedConcertFilter, status: { [Op.in]: paidStatuses } },
-      include: [{ model: Concert, attributes: ['title', 'eventDate', 'venue'] }],
+      include: [{ model: Concert, attributes: ['title', 'eventDate'], include: [{ model: Venue, as: 'venue', attributes: ['name'] }] }],
       group: ['concertId', 'Concert.id'],
       order: [[sequelize.fn('SUM', sequelize.col('total_amount')), 'DESC']],
       limit: 10,

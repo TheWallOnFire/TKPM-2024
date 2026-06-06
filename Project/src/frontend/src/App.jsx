@@ -35,6 +35,8 @@ import UserListPage from './pages/admin/UserListPage';
 import OrderListPage from './pages/admin/OrderListPage';
 import CheckinPage from './pages/checker/CheckinPage';
 import ForbiddenPage from './pages/ForbiddenPage';
+import NotFoundPage from './pages/NotFoundPage';
+import UserHomePage from './pages/public/UserHomePage';
 
 function AdminGuard() {
   return (
@@ -87,43 +89,52 @@ function PublicRoleGate({ children }) {
     return <Navigate to="/admin" replace />;
   }
 
+  if (user?.role === 'AUDIENCE') {
+    return <Navigate to="/home" replace />;
+  }
+
   return children;
 }
 
 const router = createBrowserRouter([
   {
     path: '/',
-    element: <MainLayout />,
     errorElement: <RootErrorBoundary />,
     children: [
       { index: true, element: <PublicRoleGate><HomePage /></PublicRoleGate> },
-      { path: 'concerts', element: <PublicRoleGate><ConcertsPage /></PublicRoleGate> },
-      { path: 'concerts/:id', element: <PublicRoleGate><ConcertDetailPage /></PublicRoleGate> },
-      { path: 'artists', element: <PublicRoleGate><ArtistsPage /></PublicRoleGate> },
-      { path: 'cart', element: <PublicRoleGate><CartPage /></PublicRoleGate> },
       {
-        path: 'checkout',
-        element: <AudienceGuard><CheckoutPage /></AudienceGuard>,
+        element: <MainLayout />,
+        children: [
+          { path: 'home', element: <AudienceGuard><UserHomePage /></AudienceGuard> },
+          { path: 'concerts', element: <AudienceGuard><ConcertsPage /></AudienceGuard> },
+          { path: 'concerts/:id', element: <AudienceGuard><ConcertDetailPage /></AudienceGuard> },
+          { path: 'artists', element: <AudienceGuard><ArtistsPage /></AudienceGuard> },
+          { path: 'cart', element: <AudienceGuard><CartPage /></AudienceGuard> },
+          {
+            path: 'checkout',
+            element: <AudienceGuard><CheckoutPage /></AudienceGuard>,
+          },
+          { path: 'orders/pending/:id', element: <AudienceGuard><PendingOrderPage /></AudienceGuard> },
+          { path: 'payment-result', element: <AudienceGuard><PaymentResultPage /></AudienceGuard> },
+          {
+            path: 'my-tickets',
+            element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
+          },
+          {
+            path: 'profile',
+            element: <AudienceGuard><ProfilePage /></AudienceGuard>,
+          },
+          {
+            path: 'history',
+            element: <AudienceGuard><TransactionHistoryPage /></AudienceGuard>,
+          },
+          {
+            path: 'settings',
+            element: <AudienceGuard><SettingsPage /></AudienceGuard>,
+          },
+          { path: '403', element: <ForbiddenPage /> },
+        ],
       },
-      { path: 'orders/pending/:id', element: <AudienceGuard><PendingOrderPage /></AudienceGuard> },
-      { path: 'payment-result', element: <AudienceGuard><PaymentResultPage /></AudienceGuard> },
-      {
-        path: 'my-tickets',
-        element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
-      },
-      {
-        path: 'profile',
-        element: <AudienceGuard><ProfilePage /></AudienceGuard>,
-      },
-      {
-        path: 'history',
-        element: <AudienceGuard><TransactionHistoryPage /></AudienceGuard>,
-      },
-      {
-        path: 'settings',
-        element: <AudienceGuard><SettingsPage /></AudienceGuard>,
-      },
-      { path: '403', element: <ForbiddenPage /> },
     ],
   },
   {
@@ -152,6 +163,10 @@ const router = createBrowserRouter([
       { path: 'users', element: <AdminOnlyGuard><UserListPage /></AdminOnlyGuard> },
       { path: 'orders', element: <OrderListPage /> },
     ],
+  },
+  {
+    path: '*',
+    element: <NotFoundPage />,
   },
 ]);
 

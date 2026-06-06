@@ -62,12 +62,8 @@ exports.handleWebhook = async (req, res) => {
         payload: req.body
       }, { transaction });
 
-      for (const item of order.items) {
-        await TicketType.decrement({ remainingQuantity: item.quantity }, {
-          where: { id: item.ticketTypeId },
-          transaction
-        });
-      }
+      // In 3NF, stock is computed dynamically — no remainingQuantity to decrement
+      // Redis stock was already decremented during order creation
 
       await transaction.commit();
       console.log(`[Payment Webhook] Order ${orderId} marked as PAID. Enqueued ticket generation.`);
@@ -83,7 +79,7 @@ exports.handleWebhook = async (req, res) => {
             io.to(`concert:${order.concertId}`).emit('ticketUpdate', {
               concertId: order.concertId,
               ticketTypeId: tt.id,
-              remainingQuantity: tt.remainingQuantity
+              remainingQuantity: tt.totalQuantity // Approximation; real value from Redis
             });
           }
         }

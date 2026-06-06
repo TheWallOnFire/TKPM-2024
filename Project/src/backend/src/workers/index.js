@@ -14,7 +14,7 @@ console.log(`🔧 [DEBUG] REDIS_HOST  = ${process.env.REDIS_HOST || 'localhost'}
 console.log(`🔧 [DEBUG] REDIS_PORT  = ${process.env.REDIS_PORT || 6379}`);
 console.log('==========================================');
 
-const { sequelize, Concert, GuestList, Notification, Ticket, Order, User, TicketType, OrderItem } = require('../models');
+const { sequelize, Concert, GuestList, Notification, Ticket, Order, User, UserProfile, Venue, TicketType, OrderItem } = require('../models');
 console.log('✅ [DEBUG] Sequelize models loaded in worker.');
 
 const redisHost = process.env.REDIS_HOST || 'localhost';
@@ -55,7 +55,8 @@ const emailWorker = new Worker('email-queue', async (job) => {
         eventDate: {
           [Op.between]: [startRange, endRange]
         }
-      }
+      },
+      include: [{ model: Venue, as: 'venue' }]
     });
 
     console.log(`[Email Worker] Found ${upcomingConcerts.length} concerts starting in 23-24 hours.`);
@@ -69,7 +70,8 @@ const emailWorker = new Worker('email-queue', async (job) => {
             where: { concertId: concert.id, status: 'PAID' }
           },
           {
-            model: User
+            model: User,
+            include: [{ model: UserProfile, as: 'profile' }]
           }
         ]
       });
@@ -95,7 +97,7 @@ const emailWorker = new Worker('email-queue', async (job) => {
             userId: user.id,
             type: 'CONCERT_REMINDER',
             channel: 'EMAIL',
-            content: `Chào ${user.fullName}, concert '${concert.title}' bạn đặt vé sẽ chính thức diễn ra vào ngày ${concert.eventDate.toLocaleString('vi-VN')} tại ${concert.venue}. Vui lòng mang theo QR Code ${ticket.qrCode} để check-in tại cửa. Chúc bạn có một đêm nhạc tuyệt vời!`,
+            content: `Chào ${user.profile?.fullName || user.email}, concert '${concert.title}' bạn đặt vé sẽ chính thức diễn ra vào ngày ${concert.eventDate.toLocaleString('vi-VN')} tại ${concert.venue?.name || 'N/A'}. Vui lòng mang theo QR Code ${ticket.qrCode} để check-in tại cửa. Chúc bạn có một đêm nhạc tuyệt vời!`,
             status: 'PENDING'
           });
 
@@ -180,27 +182,13 @@ const csvWorker = new Worker('csv-import-queue', async (job) => {
       throw new Error("CSV must contain a 'guest_name' column");
     }
 
-    const guestsToInsert = [];
-    const existingEmails = new Set();
-    const existingPhones = new Set();
-
-    // Query existing guests for this concert to avoid duplicates in this import run
-    const existingGuests = await GuestList.findAll({
-      where: { concertId },
-      attributes: ['guestEmail', 'guestPhone'],
-      transaction
-    });
-
-    existingGuests.forEach(g => {
-      if (g.guestEmail) existingEmails.add(g.guestEmail.toLowerCase().trim());
-      if (g.guestPhone) existingPhones.add(g.guestPhone.trim());
-    });
+    const guestListsToInsert = [];
+    const usersToCreate = [];
 
     for (let i = 1; i < lines.length; i++) {
       const line = lines[i].trim();
-      if (!line) continue; // Skip empty lines
+      if (!line) continue;
 
-      // Handle simple CSV splitting (assuming no quoted fields with commas for simplicity)
       const cols = line.split(',').map(col => col.trim());
       const guestName = cols[nameIdx];
       const guestEmail = emailIdx !== -1 ? cols[emailIdx] : '';
@@ -208,45 +196,38 @@ const csvWorker = new Worker('csv-import-queue', async (job) => {
       const sponsorName = sponsorIdx !== -1 ? cols[sponsorIdx] : '';
       const zone = zoneIdx !== -1 ? (cols[zoneIdx] || 'VIP') : 'VIP';
 
-      if (!guestName) {
-        console.warn(`[CSV Worker] Row ${i} skipped: guest_name is missing.`);
-        continue;
+      if (!guestName) continue;
+
+      const normEmail = guestEmail ? guestEmail.toLowerCase().trim() : `guest_${Date.now()}_${i}@ticketbox.local`;
+      
+      let user = await User.findOne({ where: { email: normEmail }, transaction });
+      if (!user) {
+        user = await User.create({
+          email: normEmail,
+          passwordHash: 'none',
+          role: 'AUDIENCE',
+          phone: guestPhone || null,
+          status: 'ACTIVE'
+        }, { transaction });
+        
+        await UserProfile.create({
+          userId: user.id,
+          fullName: guestName
+        }, { transaction });
       }
 
-      // De-duplicate in CSV or against database
-      const normEmail = guestEmail.toLowerCase().trim();
-      const normPhone = guestPhone.trim();
-
-      if (normEmail && existingEmails.has(normEmail)) {
-        console.log(`[CSV Worker] Row ${i} skipped: Email ${guestEmail} already exists in guest list for this concert.`);
-        continue;
-      }
-      if (normPhone && existingPhones.has(normPhone)) {
-        console.log(`[CSV Worker] Row ${i} skipped: Phone ${guestPhone} already exists in guest list for this concert.`);
-        continue;
-      }
-
-      guestsToInsert.push({
+      guestListsToInsert.push({
         concertId,
-        guestName,
-        guestEmail: guestEmail || null,
-        guestPhone: guestPhone || null,
-        sponsorName: sponsorName || null,
-        zone,
+        userId: user.id,
         status: 'PENDING',
-        csvBatchId: batchId,
-        importedAt: new Date()
+        notes: JSON.stringify({ sponsorName, zone, guestPhone, importedAt: new Date() })
       });
-
-      if (normEmail) existingEmails.add(normEmail);
-      if (normPhone) existingPhones.add(normPhone);
     }
 
-    // Bulk insert guests in batches of 500
     const batchSize = 500;
     let insertedCount = 0;
-    for (let i = 0; i < guestsToInsert.length; i += batchSize) {
-      const batch = guestsToInsert.slice(i, i + batchSize);
+    for (let i = 0; i < guestListsToInsert.length; i += batchSize) {
+      const batch = guestListsToInsert.slice(i, i + batchSize);
       await GuestList.bulkCreate(batch, { transaction });
       insertedCount += batch.length;
       await job.updateProgress(Math.min(100, Math.round((insertedCount / guestsToInsert.length) * 100)));
@@ -393,13 +374,8 @@ const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {
         order.status = 'CANCEL';
         await order.save({ transaction });
 
-        // Revert stock in DB
+        // Revert stock in Redis (no DB remainingQuantity in 3NF)
         for (const item of order.items) {
-          await TicketType.increment({ remainingQuantity: item.quantity }, {
-            where: { id: item.ticketTypeId },
-            transaction
-          });
-
           // Revert stock on Redis
           const redisKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
           await redis.incrby(redisKey, item.quantity);

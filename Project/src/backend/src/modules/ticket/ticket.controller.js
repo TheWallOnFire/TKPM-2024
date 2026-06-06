@@ -24,10 +24,7 @@ exports.listTickets = async (req, res) => {
         {
           orders: {
             concerts: {
-              OR: [
-                { title: { contains: search, mode: 'insensitive' } },
-                { artist_name: { contains: search, mode: 'insensitive' } }
-              ]
+              title: { contains: search, mode: 'insensitive' }
             }
           }
         }
@@ -84,7 +81,10 @@ exports.listTickets = async (req, res) => {
               concert_id: true,
               status: true,
               concerts: {
-                select: { id: true, title: true, venue: true, event_date: true, cover_image: true }
+                select: {
+                  id: true, title: true, event_date: true, cover_image: true,
+                  venues: { select: { name: true } }
+                }
               }
             }
           }
@@ -119,7 +119,7 @@ exports.listTickets = async (req, res) => {
         Concert: {
           id: t.orders.concerts.id,
           title: t.orders.concerts.title,
-          venue: t.orders.concerts.venue,
+          venue: t.orders.concerts.venues?.name || null,
           eventDate: t.orders.concerts.event_date,
           coverImage: t.orders.concerts.cover_image
         }
@@ -169,8 +169,10 @@ exports.getTicket = async (req, res) => {
             paid_at: true,
             concerts: {
               select: { 
-                id: true, title: true, description: true, artist_name: true, 
-                venue: true, address: true, event_date: true, doors_open: true, cover_image: true 
+                id: true, title: true, description: true, 
+                event_date: true, doors_open: true, cover_image: true,
+                venues: { select: { name: true, address: true } },
+                concert_artists: { include: { artists: { select: { id: true, name: true } } } }
               }
             }
           }
@@ -207,9 +209,9 @@ exports.getTicket = async (req, res) => {
           id: ticket.orders.concerts.id,
           title: ticket.orders.concerts.title,
           description: ticket.orders.concerts.description,
-          artistName: ticket.orders.concerts.artist_name,
-          venue: ticket.orders.concerts.venue,
-          address: ticket.orders.concerts.address,
+          artistName: ticket.orders.concerts.concert_artists?.map(ca => ca.artists?.name).filter(Boolean).join(', ') || null,
+          venue: ticket.orders.concerts.venues?.name || null,
+          address: ticket.orders.concerts.venues?.address || null,
           eventDate: ticket.orders.concerts.event_date,
           doorsOpen: ticket.orders.concerts.doors_open,
           coverImage: ticket.orders.concerts.cover_image

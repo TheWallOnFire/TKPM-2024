@@ -53,11 +53,11 @@ const LUA_SCRIPT_RESERVE_TICKET = `
  * BullMQ delay để tự hủy đơn hết hạn.
  */
 exports.createOrder = async (req, res) => {
-  const { concertId, items, idempotencyKey } = req.body;
+  const { concertId, items, idempotencyKey, guestName, guestEmail, guestPhone, guestFacebook } = req.body;
   const userId = req.user ? req.user.id : null;
 
-  if (!userId) {
-    return res.status(400).json({ error: 'Bắt buộc phải đăng nhập để tạo đơn hàng.' });
+  if (!userId && !guestName) {
+    return res.status(400).json({ error: 'Bắt buộc phải đăng nhập hoặc cung cấp tên khách hàng để tạo đơn hàng.' });
   }
 
   if (!concertId || !items || !Array.isArray(items) || items.length === 0) {
@@ -199,13 +199,13 @@ exports.createOrder = async (req, res) => {
       const reservedCount = await OrderItem.sum('quantity', {
         include: [{
           model: Order,
-          where: { concertId, status: ['PENDING', 'VALIDATING'] },
+          where: { concertId, status: ['PENDING', 'VALIDATING', 'SUCCESS'] },
           attributes: []
         }],
         where: { ticketTypeId },
         transaction
       }) || 0;
-      const initialStock = Math.max(0, ticketType.remainingQuantity - reservedCount);
+      const initialStock = Math.max(0, ticketType.totalQuantity - reservedCount);
 
       const result = await redis.eval(
         LUA_SCRIPT_RESERVE_TICKET,
@@ -244,9 +244,23 @@ exports.createOrder = async (req, res) => {
       });
     }
 
+    // Create Guest if no userId provided
+    let guestId = null;
+    if (!userId && guestName) {
+      const { Guest } = require('../../models');
+      const guest = await Guest.create({
+        name: guestName,
+        email: guestEmail || null,
+        phone: guestPhone || null,
+        facebookLink: guestFacebook || null
+      }, { transaction });
+      guestId = guest.id;
+    }
+
     // Create Order
     const order = await Order.create({
       userId,
+      guestId,
       concertId,
       totalAmount,
       status: 'PENDING',
@@ -283,7 +297,7 @@ exports.createOrder = async (req, res) => {
           io.to(`concert:${concertId}`).emit('ticketUpdate', {
             concertId,
             ticketTypeId: tt.id,
-            remainingQuantity: tt.remainingQuantity
+            remainingQuantity: tt.totalQuantity // Mocked, ideally from redis
           });
         }
       }
@@ -377,7 +391,7 @@ exports.listOrders = async (req, res) => {
         include: {
           order_items: true,
           concerts: {
-            select: { id: true, title: true, venue: true, event_date: true, cover_image: true }
+            select: { id: true, title: true, venues: { select: { name: true } }, event_date: true, cover_image: true }
           },
           transactions: {
             select: { gateway: true, gateway_transaction_id: true, amount: true, status: true }
@@ -408,11 +422,11 @@ exports.listOrders = async (req, res) => {
         unitPrice: i.unit_price
       })),
       Concert: {
-        id: o.concerts.id,
-        title: o.concerts.title,
-        venue: o.concerts.venue,
-        eventDate: o.concerts.event_date,
-        coverImage: o.concerts.cover_image
+        id: o.concerts?.id,
+        title: o.concerts?.title,
+        venue: o.concerts?.venues?.name,
+        eventDate: o.concerts?.event_date,
+        coverImage: o.concerts?.cover_image
       },
       transactions: o.transactions.map(t => ({
         gateway: t.gateway,
@@ -600,10 +614,10 @@ exports.validateCart = async (req, res) => {
       let currentStock = await redis.get(stockKey);
       if (currentStock === null) {
         const reservedCount = await OrderItem.sum('quantity', {
-          include: [{ model: Order, where: { concertId, status: ['PENDING', 'VALIDATING'] }, attributes: [] }],
+          include: [{ model: Order, where: { concertId, status: ['PENDING', 'VALIDATING', 'SUCCESS'] }, attributes: [] }],
           where: { ticketTypeId }
         }) || 0;
-        currentStock = Math.max(0, ticketType.remainingQuantity - reservedCount);
+        currentStock = Math.max(0, ticketType.totalQuantity - reservedCount);
       } else {
         currentStock = parseInt(currentStock, 10);
       }

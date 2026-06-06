@@ -1,4 +1,4 @@
-const { Review, Concert, Ticket, Order, User } = require('../../models');
+const { Review, Concert, Ticket, Order, User, UserProfile } = require('../../models');
 const { Op } = require('sequelize');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -70,7 +70,7 @@ exports.listOrganizerReviews = async (req, res) => {
     const reviews = await Review.findAll({
       where: { organizerId, status: 'PUBLISHED' },
       include: [
-        { model: User, as: 'reviewer', attributes: ['id', 'fullName', 'avatar'] },
+        { model: User, as: 'reviewer', attributes: ['id'], include: [{ model: UserProfile, as: 'profile', attributes: ['fullName', 'avatar'] }] },
         { model: Concert, attributes: ['id', 'title', 'eventDate'] }
       ],
       order: [['createdAt', 'DESC']],

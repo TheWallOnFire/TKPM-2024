@@ -1,4 +1,4 @@
-const { Concert, TicketType, Order, OrderItem, Ticket, sequelize } = require('../models');
+const { Concert, TicketType, Order, OrderItem, Ticket, Venue, sequelize } = require('../models');
 const { deleteCache, deleteCachePattern, redis } = require('../config/redis');
 const notificationDispatcher = require('./notification/NotificationDispatcher');
 
@@ -12,7 +12,10 @@ class ConcertService {
 
     try {
       const concert = await Concert.findByPk(concertId, {
-        include: [{ model: TicketType, as: 'ticketTypes' }],
+        include: [
+          { model: TicketType, as: 'ticketTypes' },
+          { model: Venue, as: 'venue' }
+        ],
         transaction
       });
       
@@ -35,7 +38,7 @@ class ConcertService {
       const paidOrders = await Order.findAll({
         where: { concertId: concertId, status: 'PAID' },
         include: [
-          { model: require('../models').User, attributes: ['id', 'email', 'fullName'] },
+          { model: require('../models').User, attributes: ['id', 'email'], include: [{ model: require('../models').UserProfile, as: 'profile', attributes: ['fullName'] }] },
           { model: OrderItem, as: 'items' }
         ],
         transaction
@@ -45,6 +48,7 @@ class ConcertService {
       let totalRefundedTickets = 0;
       const affectedUserIds = new Set();
       const notificationPromises = [];
+      const venueName = concert.venue?.name || 'N/A';
 
       for (const order of paidOrders) {
         // Update order status to REFUNDED
@@ -54,6 +58,7 @@ class ConcertService {
 
         if (order.User) {
           affectedUserIds.add(order.User.id);
+          const userFullName = order.User.profile?.fullName || order.User.email;
           
           // Prepare notification payload
           notificationPromises.push(
@@ -62,18 +67,13 @@ class ConcertService {
               email: order.User.email,
               type: 'CONCERT_CANCELLED',
               subject: `[TicketBox] Concert "${concert.title}" đã bị hủy — Hoàn tiền đơn hàng`,
-              content: `Thông báo: Concert "${concert.title}" tại ${concert.venue} ngày ${concert.eventDate.toLocaleString('vi-VN')} đã bị hủy. Đơn hàng #${order.id.substring(0, 8)} của bạn (${parseFloat(order.totalAmount).toLocaleString('vi-VN')}đ) đã được hoàn tiền tự động. Chúng tôi xin lỗi vì sự bất tiện này.`
+              content: `Thông báo: Concert "${concert.title}" tại ${venueName} ngày ${concert.eventDate.toLocaleString('vi-VN')} đã bị hủy. Đơn hàng #${order.id.substring(0, 8)} của bạn (${parseFloat(order.totalAmount).toLocaleString('vi-VN')}đ) đã được hoàn tiền tự động. Chúng tôi xin lỗi vì sự bất tiện này.`
             })
           );
         }
 
-        // Restore stock in DB and Redis for each order item
+        // Restore stock in Redis (no DB remainingQuantity to increment in 3NF)
         for (const item of order.items) {
-          await TicketType.increment({ remainingQuantity: item.quantity }, {
-            where: { id: item.ticketTypeId },
-            transaction
-          });
-
           const stockKey = `concert:${concertId}:ticket:${item.ticketTypeId}:stock`;
           await redis.incrby(stockKey, item.quantity);
 

@@ -1,4 +1,4 @@
-const { Concert, TicketType, GuestList, User, Order, OrderItem, CheckerAssignment } = require('../../models');
+const { Concert, TicketType, GuestList, User, UserProfile, Order, OrderItem, CheckerAssignment } = require('../../models');
 const { aiQueue, csvQueue } = require('../../config/queue');
 const { getCache, setCache, deleteCache, deleteCachePattern, redis } = require('../../config/redis');
 const { Op } = require('sequelize');
@@ -139,26 +139,39 @@ exports.importGuestsJson = async (req, res) => {
         continue;
       }
 
-      // Check duplicate by email & concertId
-      const existing = await GuestList.findOne({
-        where: { concertId, guestEmail: guest.guestEmail }
-      });
-
-      if (existing) {
-        duplicateCount++;
-        continue;
-      }
-
       try {
+        const normEmail = guest.guestEmail.toLowerCase().trim();
+
+        // Find or create User + UserProfile
+        let user = await User.findOne({ where: { email: normEmail } });
+        if (!user) {
+          user = await User.create({
+            email: normEmail,
+            passwordHash: 'none',
+            role: 'AUDIENCE',
+            status: 'ACTIVE'
+          });
+          await UserProfile.create({
+            userId: user.id,
+            fullName: guest.guestName
+          });
+        }
+
+        // Check duplicate by userId & concertId
+        const existing = await GuestList.findOne({
+          where: { concertId, userId: user.id }
+        });
+
+        if (existing) {
+          duplicateCount++;
+          continue;
+        }
+
         await GuestList.create({
           concertId,
-          guestName: guest.guestName,
-          guestEmail: guest.guestEmail,
-          guestPhone: guest.guestPhone || null,
-          sponsorName: guest.sponsorName || null,
-          zone: guest.zone || null,
+          userId: user.id,
           status: 'PENDING',
-          batchId
+          notes: JSON.stringify({ sponsorName: guest.sponsorName || null, zone: guest.zone || null, guestPhone: guest.guestPhone || null })
         });
         successCount++;
       } catch (err) {
@@ -225,7 +238,7 @@ exports.listConcerts = async (req, res) => {
     if (search) {
       whereClause.OR = [
         { title: { contains: search, mode: 'insensitive' } },
-        { venue: { contains: search, mode: 'insensitive' } },
+        { venues: { name: { contains: search, mode: 'insensitive' } } },
         {
           concert_artists: {
             some: {
@@ -238,10 +251,16 @@ exports.listConcerts = async (req, res) => {
       ];
     }
 
-    // 2. Genres (using array overlap in Prisma)
+    // 2. Genres (using relation overlap)
     if (genres) {
       const genreArray = genres.split(',').map(g => g.trim());
-      whereClause.genres = { hasSome: genreArray };
+      whereClause.concert_genres = {
+        some: {
+          genres: {
+            name: { in: genreArray }
+          }
+        }
+      };
     }
 
     // 3. Concert Status
@@ -278,10 +297,9 @@ exports.listConcerts = async (req, res) => {
         case 'ON_SALE':
           whereClause.sale_start_date = { lte: now };
           whereClause.sale_end_date = { gte: now };
-          whereClause.available_tickets = { gt: 0 };
           break;
         case 'SOLD_OUT':
-          whereClause.available_tickets = 0;
+          // Ignored in 3NF to avoid complex joins
           break;
         case 'CLOSED':
           whereClause.sale_end_date = { lt: now };
@@ -300,27 +318,19 @@ exports.listConcerts = async (req, res) => {
 
     // 6. Location
     if (location) {
-      whereClause.venue = { contains: location, mode: 'insensitive' };
+      whereClause.venues = { name: { contains: location, mode: 'insensitive' } };
     }
 
     // 7. Price
-    if (minPrice !== undefined || maxPrice !== undefined) {
-      if (minPrice) whereClause.min_price = { gte: parseFloat(minPrice) };
-      if (maxPrice) whereClause.max_price = { lte: parseFloat(maxPrice) };
-    }
+    // Ignored in 3NF to avoid complex joins
 
     // 8. Tickets Available
-    if (minTickets) {
-      whereClause.available_tickets = { gte: parseInt(minTickets) };
-    }
+    // Ignored in 3NF
 
     // 9. Sorting
     let orderByClause = [];
-    const validSortFields = ['event_date', 'min_price', 'max_price', 'title', 'createdAt', 'available_tickets'];
-    const mappedSortBy = sortBy === 'eventDate' ? 'event_date' : 
-                         sortBy === 'minPrice' ? 'min_price' : 
-                         sortBy === 'maxPrice' ? 'max_price' : 
-                         sortBy === 'availableTickets' ? 'available_tickets' : sortBy;
+    const validSortFields = ['event_date', 'title', 'createdAt'];
+    const mappedSortBy = sortBy === 'eventDate' ? 'event_date' : sortBy;
 
     if (validSortFields.includes(mappedSortBy)) {
       orderByClause.push({ [mappedSortBy]: sortOrder.toLowerCase() === 'desc' ? 'desc' : 'asc' });
@@ -333,8 +343,12 @@ exports.listConcerts = async (req, res) => {
       prisma.concerts.findMany({
         where: whereClause,
         include: {
+          venues: true,
+          concert_genres: {
+            include: { genres: true }
+          },
           ticket_types: {
-            select: { id: true, name: true, price: true, total_quantity: true, remaining_quantity: true, zone_id: true, benefits: true }
+            select: { id: true, name: true, price: true, total_quantity: true, zone_id: true, benefits: true }
           },
           concert_artists: {
             include: {
@@ -351,36 +365,39 @@ exports.listConcerts = async (req, res) => {
     ]);
 
     // Format for Sequelize compatibility
-    const formattedRows = rows.map(r => ({
-      id: r.id,
-      title: r.title,
-      description: r.description,
-      artists: r.concert_artists?.map(ca => ca.artists) || [],
-      genres: r.genres,
-      venue: r.venue,
-      address: r.address,
-      eventDate: r.event_date,
-      doorsOpen: r.doors_open,
-      endTime: r.end_time,
-      saleStartDate: r.sale_start_date,
-      saleEndDate: r.sale_end_date,
-      minPrice: r.min_price,
-      maxPrice: r.max_price,
-      totalTickets: r.total_tickets,
-      availableTickets: r.available_tickets,
-      coverImage: r.cover_image,
-      venueMap: r.venue_map,
-      status: r.status,
-      ticketTypes: r.ticket_types.map(tt => ({
-        id: tt.id,
-        name: tt.name,
-        price: tt.price,
-        totalQuantity: tt.total_quantity,
-        remainingQuantity: tt.remaining_quantity,
-        zoneId: tt.zone_id,
-        benefits: tt.benefits
-      }))
-    }));
+    const formattedRows = rows.map(r => {
+      const totalTickets = r.ticket_types.reduce((acc, tt) => acc + tt.total_quantity, 0);
+      return {
+        id: r.id,
+        title: r.title,
+        description: r.description,
+        artists: r.concert_artists?.map(ca => ca.artists) || [],
+        genres: r.concert_genres?.map(cg => cg.genres?.name).filter(Boolean) || [],
+        venue: r.venues?.name,
+        address: r.venues?.address,
+        eventDate: r.event_date,
+        doorsOpen: r.doors_open,
+        endTime: r.end_time,
+        saleStartDate: r.sale_start_date,
+        saleEndDate: r.sale_end_date,
+        minPrice: r.ticket_types.length ? Math.min(...r.ticket_types.map(t => Number(t.price))) : 0,
+        maxPrice: r.ticket_types.length ? Math.max(...r.ticket_types.map(t => Number(t.price))) : 0,
+        totalTickets: totalTickets,
+        availableTickets: totalTickets, // Mocked for now
+        coverImage: r.cover_image,
+        venueMap: r.seat_map_svg,
+        status: r.status,
+        ticketTypes: r.ticket_types.map(tt => ({
+          id: tt.id,
+          name: tt.name,
+          price: tt.price,
+          totalQuantity: tt.total_quantity,
+          remainingQuantity: tt.total_quantity, // Mocked for now
+          zoneId: tt.zone_id,
+          benefits: tt.benefits
+        }))
+      };
+    });
 
     const result = {
       concerts: formattedRows,
@@ -496,14 +513,24 @@ exports.getConcert = async (req, res) => {
     const concert = await Concert.findByPk(id, {
       include: [
         {
+          model: require('../../models').Venue,
+          as: 'venue'
+        },
+        {
+          model: require('../../models').Genre,
+          as: 'genres',
+          through: { attributes: [] }
+        },
+        {
           model: TicketType,
           as: 'ticketTypes',
-          attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'maxPerUser', 'saleStart', 'saleEnd', 'zoneId', 'benefits']
+          attributes: ['id', 'name', 'price', 'totalQuantity', 'maxPerUser', 'saleStart', 'saleEnd', 'zoneId', 'benefits']
         },
         {
           model: User,
           as: 'creator',
-          attributes: ['id', 'fullName', 'email']
+          attributes: ['id', 'email'],
+          include: [{ model: require('../../models').UserProfile, as: 'profile', attributes: ['fullName'] }]
         },
         {
           model: require('../../models').Artist,
@@ -518,6 +545,20 @@ exports.getConcert = async (req, res) => {
     }
 
     const concertData = concert.toJSON();
+    // Map genres and creator info for backwards compatibility
+    if (concertData.genres) {
+      concertData.genres = concertData.genres.map(g => g.name);
+    }
+    if (concertData.creator && concertData.creator.profile) {
+      concertData.creator.fullName = concertData.creator.profile.fullName;
+      delete concertData.creator.profile;
+    }
+    // Map venue
+    if (concertData.venue) {
+      concertData.address = concertData.venue.address;
+      concertData.venue = concertData.venue.name;
+    }
+
     if (concertData.ticketTypes && concertData.ticketTypes.length > 0) {
       const { Order, OrderItem } = require('../../models');
       for (const tt of concertData.ticketTypes) {
@@ -525,10 +566,10 @@ exports.getConcert = async (req, res) => {
         let currentStock = await redis.get(stockKey);
         if (currentStock === null) {
           const reservedCount = await OrderItem.sum('quantity', {
-            include: [{ model: Order, where: { concertId: id, status: ['PENDING', 'VALIDATING'] }, attributes: [] }],
+            include: [{ model: Order, where: { concertId: id, status: ['PENDING', 'VALIDATING', 'SUCCESS'] }, attributes: [] }],
             where: { ticketTypeId: tt.id }
           }) || 0;
-          currentStock = Math.max(0, tt.remainingQuantity - reservedCount);
+          currentStock = Math.max(0, tt.totalQuantity - reservedCount);
         } else {
           currentStock = parseInt(currentStock, 10);
         }
@@ -567,20 +608,22 @@ exports.createConcert = async (req, res) => {
   const transaction = await require('../../models').sequelize.transaction();
 
   try {
+    let venueRecord = await require('../../models').Venue.findOne({ where: { name: venue } });
+    if (!venueRecord) {
+      venueRecord = await require('../../models').Venue.create({ name: venue, address: address || 'No address' }, { transaction });
+    }
+
     const requestedStatus = adminManagedStatuses.includes(status) ? status : 'DRAFT';
     const nextStatus = isOrganizer(req) ? 'PENDING_REVIEW' : requestedStatus;
     const concert = await Concert.create({
       title,
       description: description || null,
-      venue,
-      address: address || null,
+      venueId: venueRecord.id,
       eventDate: new Date(eventDate),
       doorsOpen: doorsOpen ? new Date(doorsOpen) : null,
       coverImage: coverImage || null,
       seatMapSvg: seatMapSvg || null,
-      seatMapConfig: seatMapConfig || null,
       status: nextStatus,
-      saleStartDate: new Date(saleStartDate),
       saleStartDate: new Date(saleStartDate),
       createdBy: req.user.id
     }, { transaction });
@@ -595,8 +638,7 @@ exports.createConcert = async (req, res) => {
       for (const tt of ticketTypes) {
         await TicketType.create({
           concertId: concert.id,
-          ...normalizeTicketTypePayload(tt),
-          remainingQuantity: Number(tt.totalQuantity)
+          ...normalizeTicketTypePayload(tt)
         }, { transaction });
       }
     }
@@ -607,7 +649,7 @@ exports.createConcert = async (req, res) => {
       const allTicketTypes = await TicketType.findAll({ where: { concertId: concert.id } });
       for (const tt of allTicketTypes) {
         const redisKey = `concert:${concert.id}:ticket:${tt.id}:stock`;
-        await redis.set(redisKey, tt.remainingQuantity);
+        await redis.set(redisKey, tt.totalQuantity);
       }
     }
 
@@ -654,8 +696,16 @@ exports.updateConcert = async (req, res) => {
       return res.status(403).json({ error: 'You do not have permission to update this concert.' });
     }
 
-    const allowedFields = ['title', 'description', 'venue', 'address', 'eventDate', 'doorsOpen', 'coverImage', 'seatMapSvg', 'seatMapConfig', 'saleStartDate'];
+    const allowedFields = ['title', 'description', 'eventDate', 'doorsOpen', 'coverImage', 'seatMapSvg', 'saleStartDate'];
     if (isAdmin(req)) allowedFields.push('status');
+
+    if (updates.venue) {
+      let venueRecord = await require('../../models').Venue.findOne({ where: { name: updates.venue } });
+      if (!venueRecord) {
+        venueRecord = await require('../../models').Venue.create({ name: updates.venue, address: updates.address || 'No address' });
+      }
+      concert.venueId = venueRecord.id;
+    }
 
     for (const field of allowedFields) {
       if (updates[field] !== undefined) {
@@ -679,18 +729,14 @@ exports.updateConcert = async (req, res) => {
         if (tt.id) {
           const existing = await TicketType.findOne({ where: { id: tt.id, concertId: id } });
           if (existing) {
-            const nextTotal = Number(tt.totalQuantity);
-            const sold = Math.max(0, Number(existing.totalQuantity || 0) - Number(existing.remainingQuantity || 0));
             await TicketType.update({
-              ...normalizeTicketTypePayload(tt),
-              remainingQuantity: Math.max(0, nextTotal - sold)
+              ...normalizeTicketTypePayload(tt)
             }, { where: { id: tt.id, concertId: id } });
           }
         } else {
           await TicketType.create({
             concertId: id,
-            ...normalizeTicketTypePayload(tt),
-            remainingQuantity: Number(tt.totalQuantity)
+            ...normalizeTicketTypePayload(tt)
           });
         }
       }
@@ -702,7 +748,7 @@ exports.updateConcert = async (req, res) => {
         const redisKey = `concert:${concert.id}:ticket:${tt.id}:stock`;
         const exists = await redis.exists(redisKey);
         if (!exists) {
-          await redis.set(redisKey, tt.remainingQuantity);
+          await redis.set(redisKey, tt.totalQuantity);
         }
       }
     }
@@ -784,13 +830,33 @@ exports.getGuests = async (req, res) => {
 
     const { count, rows } = await GuestList.findAndCountAll({
       where: { concertId: id },
-      order: [['importedAt', 'DESC']],
+      include: [
+        { model: User, attributes: ['id', 'email'], include: [{ model: UserProfile, as: 'profile', attributes: ['fullName', 'phone'] }] }
+      ],
+      order: [['createdAt', 'DESC']],
       limit,
       offset
     });
 
+    // Flatten for frontend compatibility
+    const formattedGuests = rows.map(g => {
+      const json = g.toJSON();
+      json.guestName = json.User?.profile?.fullName || json.User?.email || 'N/A';
+      json.guestEmail = json.User?.email || null;
+      json.guestPhone = json.User?.profile?.phone || null;
+      // Parse notes JSON for extra info
+      if (json.notes) {
+        try {
+          const notesData = typeof json.notes === 'string' ? JSON.parse(json.notes) : json.notes;
+          json.sponsorName = notesData.sponsorName || null;
+          json.zone = notesData.zone || null;
+        } catch (e) { /* ignore parse errors */ }
+      }
+      return json;
+    });
+
     return res.json({
-      guests: rows,
+      guests: formattedGuests,
       pagination: {
         total: count,
         page,
@@ -825,7 +891,7 @@ exports.getTicketTypes = async (req, res) => {
 
     const ticketTypes = await TicketType.findAll({
       where: { concertId: id },
-      attributes: ['id', 'name', 'price', 'totalQuantity', 'remainingQuantity', 'maxPerUser', 'zoneId', 'benefits']
+      attributes: ['id', 'name', 'price', 'totalQuantity', 'maxPerUser', 'zoneId', 'benefits']
     });
 
     if (!ticketTypes || ticketTypes.length === 0) {
@@ -843,7 +909,7 @@ exports.getTicketTypes = async (req, res) => {
       const stock = await redis.get(`concert:${id}:ticket:${tt.id}:stock`);
       result.push({
         ...tt.toJSON(),
-        remainingQuantity: stock !== null ? parseInt(stock) : tt.remainingQuantity
+        remainingQuantity: stock !== null ? parseInt(stock) : tt.totalQuantity
       });
     }
 

@@ -1,4 +1,4 @@
-const { Ticket, GuestList, CheckInSync, TicketType, Order, Concert, User, CheckerAssignment, sequelize } = require('../../models');
+const { Ticket, GuestList, CheckInSync, TicketType, Order, Concert, User, UserProfile, Venue, CheckerAssignment, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,7 +45,7 @@ async function buildConcertCheckinSummary(concert) {
   return {
     id: concert.id,
     title: concert.title,
-    venue: concert.venue,
+    venue: concert.venue?.name || null,
     eventDate: concert.eventDate,
     status: concert.status,
     totalTickets,
@@ -72,6 +72,7 @@ exports.listCheckinEvents = async (req, res) => {
     }
     const concerts = await Concert.findAll({
       where: concertWhere,
+      include: [{ model: Venue, as: 'venue' }],
       order: [['eventDate', 'ASC']]
     });
     const events = await Promise.all(concerts.map(buildConcertCheckinSummary));
@@ -104,7 +105,7 @@ exports.verifyCheckin = async (req, res) => {
           {
             model: Order,
             attributes: ['concertId', 'status'],
-            include: [{ model: Concert, attributes: ['title', 'venue'] }]
+            include: [{ model: Concert, attributes: ['title'] }]
           }
         ],
         transaction
@@ -180,7 +181,10 @@ exports.verifyCheckin = async (req, res) => {
     }
 
     const guest = await GuestList.findByPk(guestId, {
-      include: [{ model: Concert, attributes: ['id', 'title', 'venue'] }],
+      include: [
+        { model: Concert, attributes: ['id', 'title'] },
+        { model: User, include: [{ model: require('../../models').UserProfile, as: 'profile' }] }
+      ],
       transaction
     });
 
@@ -194,11 +198,13 @@ exports.verifyCheckin = async (req, res) => {
       return res.status(403).json({ error: 'You are not assigned to check in this concert.' });
     }
 
+    const guestFullName = guest.User?.profile?.fullName || 'Unknown Guest';
+
     if (guest.status === 'CHECKED_IN') {
       await transaction.rollback();
       return res.status(409).json({
         error: 'Guest was already checked in.',
-        guestName: guest.guestName
+        guestName: guestFullName
       });
     }
 
@@ -218,12 +224,12 @@ exports.verifyCheckin = async (req, res) => {
 
     return res.json({
       success: true,
-      message: `Guest "${guest.guestName}" checked in successfully.`,
+      message: `Guest "${guestFullName}" checked in successfully.`,
       guest: {
         id: guest.id,
-        name: guest.guestName,
-        zone: guest.zone,
-        sponsor: guest.sponsorName,
+        name: guestFullName,
+        zone: '', // Not in 3NF GuestList anymore unless joined with TicketType
+        sponsor: '', // Not in 3NF
         concert: guest.Concert ? guest.Concert.title : null
       }
     });
@@ -461,8 +467,11 @@ exports.getRecentScans = async (req, res) => {
             { model: Order, include: [{ model: Concert, attributes: ['id', 'title'] }] }
           ]
         },
-        { model: GuestList, include: [{ model: Concert, attributes: ['id', 'title'] }] },
-        { model: User, as: 'checker', attributes: ['id', 'fullName', 'email'] }
+        { model: GuestList, include: [
+          { model: Concert, attributes: ['id', 'title'] },
+          { model: User, include: [{ model: require('../../models').UserProfile, as: 'profile' }] }
+        ] },
+        { model: User, as: 'checker', attributes: ['id', 'email'], include: [{ model: UserProfile, as: 'profile', attributes: ['fullName'] }] }
       ],
       order: [['checkedAt', 'DESC']],
       limit: 50
@@ -481,23 +490,26 @@ exports.getRecentScans = async (req, res) => {
         return ticketConcertId === concertId || guestConcertId === concertId;
       })
       .slice(0, 20)
-      .map(record => ({
-        id: record.id,
-        checkedAt: record.checkedAt,
-        deviceId: record.deviceId,
-        isSynced: record.isSynced,
-        checker: record.checker ? {
-          id: record.checker.id,
-          name: record.checker.fullName,
-          email: record.checker.email
-        } : null,
-        type: record.ticketId ? 'TICKET' : 'GUEST',
-        code: record.Ticket?.qrCode || record.GuestList?.id,
-        label: record.Ticket?.TicketType?.name || record.GuestList?.guestName,
-        zone: record.Ticket?.TicketType?.zoneId || record.GuestList?.zone,
-        concert: record.Ticket?.Order?.Concert || record.GuestList?.Concert || null,
-        status: 'SUCCESS'
-      }));
+      .map(record => {
+        const guestFullName = record.GuestList?.User?.profile?.fullName || 'Unknown Guest';
+        return {
+          id: record.id,
+          checkedAt: record.checkedAt,
+          deviceId: record.deviceId,
+          isSynced: record.isSynced,
+          checker: record.checker ? {
+            id: record.checker.id,
+            name: record.checker.profile?.fullName || record.checker.email,
+            email: record.checker.email
+          } : null,
+          type: record.ticketId ? 'TICKET' : 'GUEST',
+          code: record.Ticket?.qrCode || record.GuestList?.id,
+          label: record.Ticket?.TicketType?.name || guestFullName,
+          zone: record.Ticket?.TicketType?.zoneId || '',
+          concert: record.Ticket?.Order?.Concert || record.GuestList?.Concert || null,
+          status: 'SUCCESS'
+        };
+      });
 
     return res.json({ scans });
   } catch (err) {
@@ -518,7 +530,8 @@ exports.getOfflineBundle = async (req, res) => {
 
   try {
     const concert = await Concert.findByPk(concertId, {
-      attributes: ['id', 'title', 'venue', 'eventDate']
+      attributes: ['id', 'title', 'eventDate'],
+      include: [{ model: require('../../models').Venue, as: 'venue' }]
     });
     if (!concert) {
       return res.status(404).json({ error: 'Concert not found.' });
@@ -535,13 +548,29 @@ exports.getOfflineBundle = async (req, res) => {
       ],
       attributes: ['id', 'qrCode', 'status', 'checkedInAt']
     });
-    const guests = await GuestList.findAll({
+
+    const guestsData = await GuestList.findAll({
       where: { concertId },
-      attributes: ['id', 'guestName', 'guestEmail', 'sponsorName', 'zone', 'status']
+      include: [
+        { model: User, include: [{ model: require('../../models').UserProfile, as: 'profile' }] }
+      ]
     });
+    const guests = guestsData.map(g => ({
+      id: g.id,
+      guestName: g.User?.profile?.fullName || 'Unknown Guest',
+      guestEmail: g.User?.email || '',
+      sponsorName: '',
+      zone: '',
+      status: g.status
+    }));
 
     return res.json({
-      concert,
+      concert: {
+        id: concert.id,
+        title: concert.title,
+        venue: concert.venue?.name,
+        eventDate: concert.eventDate
+      },
       generatedAt: new Date(),
       tickets,
       guests
