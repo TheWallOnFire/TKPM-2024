@@ -336,7 +336,7 @@ export default function ConcertsPage() {
           </div>
         </div>
 
-        {!loading && filtered.length > 0 && (
+        {!loading && concerts.length > 0 && (
           <Pagination
             page={page}
             totalPages={pagination.totalPages}

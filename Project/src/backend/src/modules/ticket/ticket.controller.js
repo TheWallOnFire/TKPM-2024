@@ -83,7 +83,7 @@ exports.listTickets = async (req, res) => {
               concerts: {
                 select: {
                   id: true, title: true, event_date: true, cover_image: true,
-                  venues: { select: { name: true } }
+                  venue: true
                 }
               }
             }
@@ -119,7 +119,7 @@ exports.listTickets = async (req, res) => {
         Concert: {
           id: t.orders.concerts.id,
           title: t.orders.concerts.title,
-          venue: t.orders.concerts.venues?.name || null,
+          venue: t.orders.concerts.venue || null,
           eventDate: t.orders.concerts.event_date,
           coverImage: t.orders.concerts.cover_image
         }
@@ -171,7 +171,7 @@ exports.getTicket = async (req, res) => {
               select: { 
                 id: true, title: true, description: true, 
                 event_date: true, doors_open: true, cover_image: true,
-                venues: { select: { name: true, address: true } },
+                venue: true, address: true,
                 concert_artists: { include: { artists: { select: { id: true, name: true } } } }
               }
             }
@@ -210,8 +210,8 @@ exports.getTicket = async (req, res) => {
           title: ticket.orders.concerts.title,
           description: ticket.orders.concerts.description,
           artistName: ticket.orders.concerts.concert_artists?.map(ca => ca.artists?.name).filter(Boolean).join(', ') || null,
-          venue: ticket.orders.concerts.venues?.name || null,
-          address: ticket.orders.concerts.venues?.address || null,
+          venue: ticket.orders.concerts.venue || null,
+          address: ticket.orders.concerts.address || null,
           eventDate: ticket.orders.concerts.event_date,
           doorsOpen: ticket.orders.concerts.doors_open,
           coverImage: ticket.orders.concerts.cover_image

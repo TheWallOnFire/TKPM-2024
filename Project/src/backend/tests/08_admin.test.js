@@ -1,6 +1,6 @@
 /* eslint-env jest */
 const adminController = require('../src/modules/admin/admin.controller');
-const { Order, Concert, Ticket, User } = require('../src/models');
+const { Order, Concert, Ticket, User, EventMetric } = require('../src/models');
 
 jest.mock('../src/services/admin.service', () => ({
   getConcertRevenueStats: jest.fn(),
@@ -12,23 +12,44 @@ jest.mock('../src/models', () => ({
   Order: {
     sum: jest.fn(),
     findAll: jest.fn(),
-    count: jest.fn()
+    count: jest.fn(),
+    findAndCountAll: jest.fn(),
+    findByPk: jest.fn()
   },
   OrderItem: {
-    findAll: jest.fn()
+    findAll: jest.fn(),
+    sum: jest.fn()
   },
   Concert: {
     count: jest.fn(),
-    findByPk: jest.fn()
+    findByPk: jest.fn(),
+    findAll: jest.fn(),
+    findOne: jest.fn()
   },
   Ticket: {
     count: jest.fn()
   },
   User: {
     count: jest.fn(),
-    findAndCountAll: jest.fn()
+    findAndCountAll: jest.fn(),
+    findByPk: jest.fn(),
+    findAll: jest.fn()
   },
-  TicketType: {}
+  TicketType: {},
+  Venue: {},
+  EventMetric: { findOne: jest.fn() },
+  Notification: { create: jest.fn() },
+  UserProfile: {},
+  Guest: {}
+}));
+
+jest.mock('../src/config/redis', () => ({
+  redis: {
+    set: jest.fn(),
+    get: jest.fn()
+  },
+  deleteCache: jest.fn(),
+  deleteCachePattern: jest.fn()
 }));
 
 describe('Admin Controller', () => {
@@ -36,7 +57,7 @@ describe('Admin Controller', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    req = { query: {}, params: {}, user: { id: 'admin-1' } };
+    req = { query: {}, params: {}, user: { id: 'admin-1', role: 'ADMIN' } };
     res = {
       status: jest.fn().mockReturnThis(),
       json: jest.fn()
@@ -45,29 +66,31 @@ describe('Admin Controller', () => {
 
   describe('getDashboard', () => {
     it('should aggregate dashboard stats correctly', async () => {
+      Concert.findAll.mockResolvedValueOnce([]);
       Order.sum.mockResolvedValueOnce(5000000);
       Ticket.count.mockResolvedValueOnce(100);
       Concert.count.mockResolvedValueOnce(5).mockResolvedValueOnce(3); // total, published
       User.count.mockResolvedValueOnce(200).mockResolvedValueOnce(190); // total, audience
+      EventMetric.findOne.mockResolvedValueOnce({ pageViews: 1000 });
       Order.findAll.mockResolvedValueOnce([]).mockResolvedValueOnce([]); // status group, recent orders
 
       await adminController.getDashboard(req, res);
 
       expect(Order.sum).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        overview: {
+        overview: expect.objectContaining({
           totalRevenue: 5000000,
           totalTicketsSold: 100,
           totalConcerts: 5,
           publishedConcerts: 3,
           totalUsers: 200,
           audienceCount: 190
-        }
+        })
       }));
     });
 
     it('should return 500 on database error', async () => {
-      Order.sum.mockRejectedValueOnce(new Error('DB error'));
+      Concert.findAll.mockRejectedValueOnce(new Error('DB error'));
       await adminController.getDashboard(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
     });
@@ -75,20 +98,20 @@ describe('Admin Controller', () => {
 
   describe('listUsers', () => {
     it('should list users with pagination', async () => {
-      User.findAndCountAll.mockResolvedValueOnce({ count: 10, rows: [{ id: 'a0000000-0000-0000-0000-000000000001' }] });
+      User.findAndCountAll.mockResolvedValueOnce({ count: 10, rows: [{ id: 'a0000000-0000-0000-0000-000000000001', toJSON: () => ({ id: 'a0000000-0000-0000-0000-000000000001' }) }] });
 
       await adminController.listUsers(req, res);
 
       expect(User.findAndCountAll).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        users: [{ id: 'a0000000-0000-0000-0000-000000000001' }],
+        users: [{ id: 'a0000000-0000-0000-0000-000000000001', fullName: null, phone: null }],
         pagination: expect.any(Object)
       }));
     });
 
     it('should list users with role filter', async () => {
       req.query = { page: 1, limit: 10, role: 'AUDIENCE' };
-      User.findAndCountAll.mockResolvedValueOnce({ count: 5, rows: [{ id: 'a0000000-0000-0000-0000-000000000002' }] });
+      User.findAndCountAll.mockResolvedValueOnce({ count: 5, rows: [{ id: 'a0000000-0000-0000-0000-000000000002', toJSON: () => ({ id: 'a0000000-0000-0000-0000-000000000002' }) }] });
 
       await adminController.listUsers(req, res);
 
@@ -128,7 +151,7 @@ describe('Admin Controller', () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
 
       const adminService = require('../src/services/admin.service');
-      adminService.getConcertRevenueStats.mockRejectedValueOnce(new Error('Concert không tồn tại.'));
+      adminService.getConcertRevenueStats.mockRejectedValueOnce(new Error('Concert khong ton tai.'));
 
       await adminController.getConcertRevenue(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
@@ -155,7 +178,7 @@ describe('Admin Controller', () => {
 
       await adminController.getRevenueTimeline(req, res);
 
-      expect(adminService.getRevenueTimelineStats).toHaveBeenCalledWith(7);
+      expect(adminService.getRevenueTimelineStats).toHaveBeenCalledWith(7, {});
       expect(res.json).toHaveBeenCalledWith(mockStats);
     });
 
@@ -167,7 +190,7 @@ describe('Admin Controller', () => {
 
       await adminController.getRevenueTimeline(req, res);
 
-      expect(adminService.getRevenueTimelineStats).toHaveBeenCalledWith(30);
+      expect(adminService.getRevenueTimelineStats).toHaveBeenCalledWith(30, {});
       expect(res.json).toHaveBeenCalled();
     });
 
@@ -188,7 +211,7 @@ describe('Admin Controller', () => {
       req.body = { role: 'INVALID_ROLE' };
       await adminController.updateUserRole(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: 'Role không hợp lệ.' }));
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: 'Invalid role.' }));
     });
 
     it('should return 400 if user ID is invalid', async () => {
@@ -217,7 +240,7 @@ describe('Admin Controller', () => {
       expect(mockUser.role).toBe('CHECKER');
       expect(mockUser.save).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        message: 'Cập nhật phân quyền thành công.'
+        message: 'Role updated successfully.'
       }));
     });
 
@@ -233,7 +256,7 @@ describe('Admin Controller', () => {
   describe('listOrders', () => {
     it('should list all orders with pagination', async () => {
       req.query = { page: 1, limit: 10 };
-      Order.findAndCountAll = jest.fn().mockResolvedValueOnce({ count: 1, rows: [{ id: 'b0000000-0000-0000-0000-000000000001' }] });
+      Order.findAndCountAll = jest.fn().mockResolvedValueOnce({ count: 1, rows: [{ id: 'b0000000-0000-0000-0000-000000000001', toJSON: () => ({ id: 'b0000000-0000-0000-0000-000000000001' }) }] });
 
       await adminController.listOrders(req, res);
 
@@ -246,7 +269,7 @@ describe('Admin Controller', () => {
 
     it('should list orders with filters', async () => {
       req.query = { page: 1, limit: 10, status: 'PAID', concertId: 'c0000000-0000-0000-0000-000000000001' };
-      Order.findAndCountAll = jest.fn().mockResolvedValueOnce({ count: 1, rows: [{ id: 'b0000000-0000-0000-0000-000000000002' }] });
+      Order.findAndCountAll = jest.fn().mockResolvedValueOnce({ count: 1, rows: [{ id: 'b0000000-0000-0000-0000-000000000002', toJSON: () => ({ id: 'b0000000-0000-0000-0000-000000000002' }) }] });
 
       await adminController.listOrders(req, res);
 
@@ -279,13 +302,13 @@ describe('Admin Controller', () => {
 
     it('should return order details successfully', async () => {
       req.params = { id: 'b0000000-0000-0000-0000-000000000001' };
-      const mockOrder = { id: 'b0000000-0000-0000-0000-000000000001', totalAmount: 1000 };
+      const mockOrder = { id: 'b0000000-0000-0000-0000-000000000001', totalAmount: 1000, toJSON: () => ({ id: 'b0000000-0000-0000-0000-000000000001', totalAmount: 1000 }) };
       Order.findByPk = jest.fn().mockResolvedValueOnce(mockOrder);
 
       await adminController.getOrderDetails(req, res);
 
       expect(Order.findByPk).toHaveBeenCalled();
-      expect(res.json).toHaveBeenCalledWith({ order: mockOrder });
+      expect(res.json).toHaveBeenCalledWith({ order: { id: 'b0000000-0000-0000-0000-000000000001', totalAmount: 1000 } });
     });
 
     it('should return 500 on database error', async () => {

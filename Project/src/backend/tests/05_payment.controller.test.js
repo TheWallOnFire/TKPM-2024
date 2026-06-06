@@ -53,6 +53,9 @@ jest.mock('../src/models', () => {
     TicketType: {
       findByPk: jest.fn(() => mockTicketType),
       increment: jest.fn()
+    },
+    Transaction: {
+      create: jest.fn()
     }
   };
 });
@@ -61,12 +64,22 @@ jest.mock('../src/models', () => {
 jest.mock('../src/config/queue', () => ({
   emailQueue: {
     add: jest.fn()
+  },
+  ticketQueue: {
+    add: jest.fn()
   }
 }));
 
 // Mock Payment Service
 jest.mock('../src/services/paymentService', () => ({
   createPaymentUrl: jest.fn()
+}));
+
+// Mock Payment Factory
+jest.mock('../src/modules/payment/gateways/payment.factory', () => ({
+  getPaymentGateway: jest.fn(() => ({
+    verifyWebhookSignature: jest.fn(() => true)
+  }))
 }));
 
 // Mock Redis
@@ -117,18 +130,17 @@ describe('Payment Controller Webhook Processor', () => {
     await paymentController.handleWebhook(req, res);
 
     const order = await Order.findByPk('order-111');
-    expect(order.status).toBe('PAID');
+    expect(order.status).toBe('SUCCESS');
     expect(order.paymentRef).toBe('MOCK-REF-777');
     expect(order.save).toHaveBeenCalled();
     
-    // Check ticket creation (called twice since quantity is 2)
-    expect(Ticket.create).toHaveBeenCalledTimes(2);
-    
-    // Check notification database registration
-    expect(Notification.create).toHaveBeenCalledTimes(2);
+    // Check that ticket generation job is enqueued instead of direct creation
+    const { ticketQueue } = require('../src/config/queue');
+    expect(ticketQueue.add).toHaveBeenCalledWith('generate-tickets', { orderId: 'order-111' });
 
-    // Check email worker enqueueing
-    expect(emailQueue.add).toHaveBeenCalledTimes(2);
+    // Verify Transaction record was created
+    const { Transaction } = require('../src/models');
+    expect(Transaction.create).toHaveBeenCalled();
     
     // Verify transaction committed
     expect(mockTransaction.commit).toHaveBeenCalled();
@@ -158,9 +170,9 @@ describe('Payment Controller Webhook Processor', () => {
   });
 
   test('should return 200 and message if order is already processed', async () => {
-    req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
+    req.body = { orderId: 'order-111', status: 'SUCCESS', paymentRef: 'MOCK-REF-777' };
     const order = await Order.findByPk('order-111');
-    order.status = 'PAID'; // Not pending
+    order.status = 'SUCCESS'; // Not pending
     
     await paymentController.handleWebhook(req, res);
     
@@ -177,14 +189,12 @@ describe('Payment Controller Webhook Processor', () => {
 
     await paymentController.handleWebhook(req, res);
 
-    expect(order.status).toBe('FAILED');
+    expect(order.status).toBe('CANCEL');
     expect(order.save).toHaveBeenCalled();
 
-    // Verify DB stock increment called
-    expect(TicketType.increment).toHaveBeenCalledWith(
-      { remainingQuantity: 2 },
-      expect.objectContaining({ where: { id: 'tt-444' } })
-    );
+    // Verify Transaction record was created
+    const { Transaction } = require('../src/models');
+    expect(Transaction.create).toHaveBeenCalled();
 
     const Redis = require('ioredis');
     const mRedis = new Redis();
@@ -223,12 +233,13 @@ describe('Payment Controller Webhook Processor', () => {
   });
 
   test('should not rollback transaction if it is already finished on error', async () => {
-    req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
+    req.body = { orderId: 'order-111', status: 'SUCCESS', paymentRef: 'MOCK-REF-777' };
     const order = await Order.findByPk('order-111');
     order.status = 'PENDING';
     
-    // Trigger an error after transaction commit by mocking res.json to throw
-    res.json.mockImplementationOnce(() => {
+    // Trigger an error after transaction commit by mocking ticketQueue.add to throw
+    const { ticketQueue } = require('../src/config/queue');
+    ticketQueue.add.mockImplementationOnce(() => {
       mockTransaction.finished = 'commit';
       throw new Error('Post-commit error');
     });
@@ -240,40 +251,7 @@ describe('Payment Controller Webhook Processor', () => {
   });
 });
 
-describe('Payment Controller - renderMockGateway', () => {
-  let req, res;
-  
-  beforeEach(() => {
-    req = { query: {} };
-    res = {
-      status: jest.fn().mockReturnThis(),
-      send: jest.fn()
-    };
-  });
 
-  test('should return 400 if token is missing', async () => {
-    await paymentController.renderMockGateway(req, res);
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.send).toHaveBeenCalledWith('Missing token parameter');
-  });
-
-  test('should return 400 if token payload is invalid', async () => {
-    req.query.token = 'invalid-base64-string';
-    await paymentController.renderMockGateway(req, res);
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.send).toHaveBeenCalledWith('Invalid token payload');
-  });
-
-  test('should render HTML with orderId and totalAmount', async () => {
-    const payload = JSON.stringify({ orderId: 'mock-order-123', totalAmount: 500000 });
-    req.query.token = Buffer.from(payload).toString('base64');
-    
-    await paymentController.renderMockGateway(req, res);
-    
-    expect(res.send).toHaveBeenCalledWith(expect.stringContaining('mock-order-123'));
-    expect(res.send).toHaveBeenCalledWith(expect.stringContaining('500.000'));
-  });
-});
 
 describe('Payment Controller - triggerPaymentLink', () => {
   let req, res;

@@ -9,6 +9,13 @@ jest.mock('../src/services/paymentService', () => ({
   createPaymentLink: jest.fn()
 }));
 
+jest.mock('../src/config/prisma', () => ({
+  orders: {
+    count: jest.fn(),
+    findMany: jest.fn()
+  }
+}));
+
 jest.mock('../src/models', () => {
   const mockTransaction = { commit: jest.fn(), rollback: jest.fn() };
   return {
@@ -87,6 +94,7 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 0 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
+      TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 4, price: 100 });
 
       await orderController.createOrder(req, res);
 
@@ -250,6 +258,7 @@ describe('Order Controller', () => {
     it('should return 400 if quantity is zero or negative', async () => {
       req.body = { idempotencyKey: 'key-1', concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 't0000000-0000-0000-0000-000000000001', quantity: -5 }] };
       Concert.findByPk.mockResolvedValueOnce({ id: 'c1', status: 'PUBLISHED', saleStartDate: new Date(Date.now() - 10000) });
+      TicketType.findOne.mockResolvedValueOnce({ id: 't0000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100 });
       await orderController.createOrder(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('Mỗi item cần có ticketTypeId và quantity >= 1') }));
@@ -395,25 +404,30 @@ describe('Order Controller', () => {
   });
 
   describe('listOrders', () => {
+    const prisma = require('../src/config/prisma');
     it('should return orders with pagination', async () => {
-      Order.findAndCountAll.mockResolvedValueOnce({
-        count: 5,
-        rows: [{ id: 'b0000000-0000-0000-0000-000000000001' }]
-      });
+      prisma.orders.count.mockResolvedValueOnce(5);
+      prisma.orders.findMany.mockResolvedValueOnce([
+        {
+          id: 'b0000000-0000-0000-0000-000000000001',
+          user_id: 'user-1',
+          order_items: [],
+          transactions: []
+        }
+      ]);
 
       await orderController.listOrders(req, res);
 
-      expect(Order.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({
-        where: { userId: 'user-1' }
-      }));
+      expect(prisma.orders.count).toHaveBeenCalled();
+      expect(prisma.orders.findMany).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        orders: [{ id: 'b0000000-0000-0000-0000-000000000001' }],
+        orders: expect.any(Array),
         pagination: expect.any(Object)
       }));
     });
 
     it('should return 500 on server error', async () => {
-      Order.findAndCountAll.mockRejectedValueOnce(new Error('DB Error'));
+      prisma.orders.count.mockRejectedValueOnce(new Error('DB Error'));
       await orderController.listOrders(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
     });

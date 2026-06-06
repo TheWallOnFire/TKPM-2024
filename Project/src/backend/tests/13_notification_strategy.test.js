@@ -5,12 +5,26 @@ const InAppChannel = require('../src/services/notification/channels/InAppChannel
 const SmsChannel = require('../src/services/notification/channels/SmsChannel');
 const ZaloChannel = require('../src/services/notification/channels/ZaloChannel');
 
+jest.mock('../src/config/db', () => ({}));
+jest.mock('../src/config/queue', () => ({
+  emailQueue: { add: jest.fn() },
+  csvImportQueue: { add: jest.fn() },
+  aiBioQueue: { add: jest.fn() },
+  orderExpiryQueue: { add: jest.fn() },
+  ticketGenerationQueue: { add: jest.fn() }
+}));
+jest.mock('../src/config/redis', () => ({
+  redis: { on: jest.fn(), get: jest.fn(), set: jest.fn() },
+  deleteCache: jest.fn(),
+  deleteCachePattern: jest.fn()
+}));
+
 describe('Notification Strategy', () => {
   describe('Channels', () => {
     it('EmailChannel should enqueue job', async () => {
       const mockQueue = { add: jest.fn().mockResolvedValue({ id: 'job-1' }) };
       const channel = new EmailChannel(mockQueue);
-      
+
       const result = await channel.send({ email: 'test@test.com', subject: 'Test', content: 'Hello' });
       expect(result).toEqual({ success: true, jobId: 'job-1' });
       expect(mockQueue.add).toHaveBeenCalled();
@@ -19,7 +33,7 @@ describe('Notification Strategy', () => {
     it('EmailChannel should skip if no email', async () => {
       const mockQueue = { add: jest.fn() };
       const channel = new EmailChannel(mockQueue);
-      
+
       const result = await channel.send({ userId: 'u1' });
       expect(result.success).toBe(false);
       expect(mockQueue.add).not.toHaveBeenCalled();
@@ -28,7 +42,7 @@ describe('Notification Strategy', () => {
     it('InAppChannel should create DB record', async () => {
       const mockModel = { create: jest.fn().mockResolvedValue({ id: 'notif-1' }) };
       const channel = new InAppChannel(mockModel);
-      
+
       const result = await channel.send({ userId: 'u1', content: 'Hello' });
       expect(result).toEqual({ success: true, notificationId: 'notif-1' });
       expect(mockModel.create).toHaveBeenCalled();
@@ -61,7 +75,7 @@ describe('Notification Strategy', () => {
     it('should dispatch to all channels by default', async () => {
       const mockChannel1 = { name: 'CH1', send: jest.fn().mockResolvedValue({ success: true }) };
       const mockChannel2 = { name: 'CH2', send: jest.fn().mockResolvedValue({ success: true }) };
-      
+
       // Clear existing for test
       NotificationDispatcher.channels = [];
       NotificationDispatcher.registerChannel(mockChannel1);
@@ -81,7 +95,7 @@ describe('Notification Strategy', () => {
     it('should dispatch only to specified channels if channelFilter is provided', async () => {
       const mockChannel1 = { name: 'CH1', send: jest.fn().mockResolvedValue({ success: true }) };
       const mockChannel2 = { name: 'CH2', send: jest.fn().mockResolvedValue({ success: true }) };
-      
+
       NotificationDispatcher.channels = [];
       NotificationDispatcher.registerChannel(mockChannel1);
       NotificationDispatcher.registerChannel(mockChannel2);
@@ -97,7 +111,7 @@ describe('Notification Strategy', () => {
 
     it('should handle channel errors gracefully', async () => {
       const mockChannel1 = { name: 'CH1', send: jest.fn().mockRejectedValue(new Error('Send failed')) };
-      
+
       NotificationDispatcher.channels = [];
       NotificationDispatcher.registerChannel(mockChannel1);
 
