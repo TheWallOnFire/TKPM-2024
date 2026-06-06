@@ -58,15 +58,18 @@ function App() {
     <div style={appStyles.shell}>
       {/* ── Header ── */}
       <header style={appStyles.header}>
-        <span style={appStyles.headerTitle}>🎫 TicketBox Check-in</span>
-        <span
-          style={{
-            ...appStyles.statusPill,
-            background: onlineStatus ? 'rgba(255,255,255,0.25)' : 'rgba(255,152,0,0.9)',
-          }}
-        >
-          {onlineStatus ? '● Online' : '● Offline'}
-        </span>
+        <span style={appStyles.headerTitle}>🎫 TicketBox</span>
+        <div style={appStyles.statusPill}>
+          <div 
+            style={{ 
+              ...appStyles.statusDot, 
+              background: onlineStatus ? 'var(--success-color)' : 'var(--warning-color)',
+              color: onlineStatus ? 'var(--success-color)' : 'var(--warning-color)',
+              animation: onlineStatus ? 'none' : 'pulse 1.5s infinite ease-in-out'
+            }} 
+          />
+          {onlineStatus ? 'Online' : 'Offline'}
+        </div>
       </header>
 
       {/* ── Network status toast ── */}
@@ -107,36 +110,53 @@ const appStyles = {
     flexDirection: 'column',
     height: '100dvh',
     overflowX: 'hidden',
+    background: 'var(--bg-color)',
+    color: 'var(--text-primary)',
   },
   header: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: '0 1rem',
-    height: '56px',
-    background: '#1565c0',
-    color: '#fff',
+    height: '64px',
     flexShrink: 0,
-    boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
     zIndex: 100,
+    position: 'sticky',
+    top: 0,
+    background: 'var(--glass-bg)',
+    backdropFilter: 'blur(16px)',
+    WebkitBackdropFilter: 'blur(16px)',
+    borderBottom: '1px solid var(--border-color)',
   },
   headerTitle: {
-    fontWeight: 600,
-    fontSize: '1.05rem',
-    letterSpacing: '0.01em',
+    fontFamily: "'Outfit', sans-serif",
+    fontWeight: 700,
+    fontSize: '1.2rem',
+    letterSpacing: '0.02em',
+    color: 'var(--primary-color)',
   },
   statusPill: {
-    padding: '0.25rem 0.65rem',
-    borderRadius: '12px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '0.35rem 0.8rem',
+    borderRadius: '20px',
     fontSize: '0.75rem',
     fontWeight: 600,
-    color: '#fff',
-    border: '1px solid rgba(255,255,255,0.4)',
+    background: 'var(--surface-elevated)',
+    border: '1px solid var(--border-color)',
+    color: 'var(--text-primary)',
+  },
+  statusDot: {
+    width: '8px',
+    height: '8px',
+    borderRadius: '50%',
+    boxShadow: '0 0 8px currentColor',
   },
   content: {
     flex: 1,
     overflowY: 'auto',
-    paddingBottom: '72px',
+    paddingBottom: '80px',
     overscrollBehavior: 'contain',
   },
   bottomNav: {
@@ -144,12 +164,14 @@ const appStyles = {
     bottom: 0,
     left: 0,
     right: 0,
-    height: '64px',
+    height: '70px',
     display: 'flex',
-    background: '#fff',
-    borderTop: '1px solid #e0e0e0',
-    boxShadow: '0 -2px 10px rgba(0,0,0,0.08)',
+    background: 'var(--glass-bg)',
+    backdropFilter: 'blur(16px)',
+    WebkitBackdropFilter: 'blur(16px)',
+    borderTop: '1px solid var(--border-color)',
     zIndex: 100,
+    paddingBottom: 'env(safe-area-inset-bottom, 0)',
   },
   navBtn: {
     flex: 1,
@@ -157,34 +179,35 @@ const appStyles = {
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    background: 'none',
+    background: 'transparent',
     border: 'none',
     cursor: 'pointer',
     position: 'relative',
-    color: '#9e9e9e',
-    gap: '2px',
-    transition: 'color 0.15s',
-    paddingBottom: 'env(safe-area-inset-bottom, 0)',
+    color: 'var(--text-secondary)',
+    gap: '4px',
+    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
   },
   navBtnActive: {
-    color: '#1565c0',
+    color: 'var(--primary-color)',
   },
   navIcon: {
-    fontSize: '1.35rem',
+    fontSize: '1.4rem',
     lineHeight: 1,
+    transition: 'transform 0.2s',
   },
   navLabel: {
-    fontSize: '0.68rem',
-    fontWeight: 500,
+    fontSize: '0.7rem',
+    fontWeight: 600,
+    letterSpacing: '0.02em',
   },
   badge: {
     position: 'absolute',
-    top: '6px',
-    right: 'calc(50% - 20px)',
-    minWidth: '17px',
-    height: '17px',
+    top: '8px',
+    right: 'calc(50% - 24px)',
+    minWidth: '18px',
+    height: '18px',
     padding: '0 4px',
-    background: '#f44336',
+    background: 'var(--error-color)',
     color: '#fff',
     borderRadius: '9px',
     fontSize: '0.65rem',
@@ -193,6 +216,7 @@ const appStyles = {
     alignItems: 'center',
     justifyContent: 'center',
     lineHeight: 1,
+    boxShadow: '0 2px 4px rgba(239, 68, 68, 0.3)',
   },
 };
 

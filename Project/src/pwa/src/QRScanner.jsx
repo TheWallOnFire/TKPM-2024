@@ -50,6 +50,20 @@ function QRScanner({ onScan, onError }) {
     };
   }, []);
 
+  const handleFileUpload = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    try {
+      const html5QrCode = new Html5Qrcode(SCANNER_ELEMENT_ID);
+      const decodedText = await html5QrCode.scanFile(file, true);
+      onScan(decodedText);
+    } catch (err) {
+      const msg = err?.message || 'Không thể quét mã QR từ ảnh này';
+      onError && onError(msg);
+    }
+  };
+
   return (
     <div>
       {/* html5-qrcode renders the camera feed into this div */}
@@ -59,34 +73,68 @@ function QRScanner({ onScan, onError }) {
         <button
           onClick={stopScanner}
           style={{
-            marginTop: '0.5rem',
-            padding: '0.6rem 1.2rem',
-            background: '#9e9e9e',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '4px',
+            marginTop: '1rem',
+            padding: '1rem 1.2rem',
+            background: 'var(--surface-elevated)',
+            color: 'var(--error-color)',
+            border: '1px solid rgba(239, 68, 68, 0.3)',
+            borderRadius: '16px',
             cursor: 'pointer',
             width: '100%',
+            fontWeight: 700,
+            fontSize: '1rem',
+            transition: 'all 0.2s',
           }}
         >
-					⏹ Dừng Camera
+          ⏹ Dừng Camera
         </button>
       ) : (
-        <button
-          onClick={startScanner}
-          style={{
-            marginTop: '0.5rem',
-            padding: '0.6rem 1.2rem',
-            background: '#ff9800',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            width: '100%',
-          }}
-        >
-					📷 Mở Camera Quét QR
-        </button>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1rem' }}>
+          <button
+            onClick={startScanner}
+            style={{
+              padding: '1rem 1.2rem',
+              background: 'var(--primary-color)',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '16px',
+              cursor: 'pointer',
+              width: '100%',
+              fontWeight: 700,
+              fontSize: '1rem',
+              boxShadow: '0 4px 16px rgba(6, 182, 212, 0.3)',
+              transition: 'transform 0.1s',
+            }}
+          >
+            📷 Mở Camera Quét QR
+          </button>
+          
+          <label
+            style={{
+              padding: '1rem 1.2rem',
+              background: 'var(--surface-elevated)',
+              color: 'var(--text-primary)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '16px',
+              cursor: 'pointer',
+              width: '100%',
+              textAlign: 'center',
+              display: 'block',
+              boxSizing: 'border-box',
+              fontWeight: 600,
+              fontSize: '1rem',
+              transition: 'all 0.2s',
+            }}
+          >
+            📂 Tải ảnh chứa QR
+            <input 
+              type="file" 
+              accept="image/*" 
+              onChange={handleFileUpload} 
+              style={{ display: 'none' }} 
+            />
+          </label>
+        </div>
       )}
     </div>
   );

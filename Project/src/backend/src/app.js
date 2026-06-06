@@ -199,6 +199,16 @@ io.on('connection', (socket) => {
     console.log(`Client ${socket.id} subscribed to concert: ${concertId}`);
   });
 
+  socket.on('join_ticket_room', ({ ticketId }) => {
+    socket.join(`ticket_room_${ticketId}`);
+    console.log(`Client ${socket.id} joined ticket room: ${ticketId}`);
+  });
+
+  socket.on('leave_ticket_room', ({ ticketId }) => {
+    socket.leave(`ticket_room_${ticketId}`);
+    console.log(`Client ${socket.id} left ticket room: ${ticketId}`);
+  });
+
   socket.on('disconnect', () => {
     console.log(`Client disconnected: ${socket.id}`);
   });

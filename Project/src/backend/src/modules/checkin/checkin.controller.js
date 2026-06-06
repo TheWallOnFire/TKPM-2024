@@ -140,10 +140,27 @@ exports.verifyCheckin = async (req, res) => {
         return res.status(400).json({ error: 'Ticket has been cancelled.' });
       }
 
-      ticket.status = 'USED';
-      ticket.checkedInAt = new Date();
-      ticket.checkedInBy = checkerId;
-      await ticket.save({ transaction });
+      const checkedInAt = new Date();
+      const [updatedCount] = await Ticket.update({
+        status: 'USED',
+        checkedInAt,
+        checkedInBy: checkerId
+      }, {
+        where: { id: ticket.id, status: 'UNUSED' },
+        transaction
+      });
+
+      if (updatedCount === 0) {
+        await transaction.rollback();
+        return res.status(409).json({
+          error: 'Ticket was already checked in (Race condition prevented).',
+          checkedInAt: ticket.checkedInAt,
+          zone: ticket.TicketType ? ticket.TicketType.zoneId : null
+        });
+      }
+
+      ticket.status = 'USED'; // for local reference
+      ticket.checkedInAt = checkedInAt;
 
       await CheckInSync.create({
         ticketId: ticket.id,
@@ -163,6 +180,10 @@ exports.verifyCheckin = async (req, res) => {
           ticketId: ticket.id,
           zone: ticket.TicketType ? ticket.TicketType.zoneId : null,
           checkedInAt: ticket.checkedInAt
+        });
+        io.to(`ticket_room_${ticket.id}`).emit('ticket_status_changed', {
+          ticketId: ticket.id,
+          status: 'USED'
         });
       }
 
@@ -291,10 +312,24 @@ exports.syncOfflineCheckins = async (req, res) => {
           continue;
         }
 
+        const checkedInAtDate = checkedAt ? new Date(checkedAt) : new Date();
+        const [updatedCount] = await Ticket.update({
+          status: 'USED',
+          checkedInAt: checkedInAtDate,
+          checkedInBy: checkerId
+        }, {
+          where: { id: ticket.id, status: 'UNUSED' },
+          transaction
+        });
+
+        if (updatedCount === 0) {
+          await transaction.rollback();
+          results.push({ qrCode, status: 'ALREADY_CHECKED_IN', message: 'Ticket was already checked in (Race condition prevented).' });
+          continue;
+        }
+
         ticket.status = 'USED';
-        ticket.checkedInAt = checkedAt ? new Date(checkedAt) : new Date();
-        ticket.checkedInBy = checkerId;
-        await ticket.save({ transaction });
+        ticket.checkedInAt = checkedInAtDate;
 
         await CheckInSync.create({
           ticketId: ticket.id,

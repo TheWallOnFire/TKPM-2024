@@ -72,19 +72,19 @@ function NetworkStatusBanner({ onlineStatus, syncState }) {
 
   if (!isOnline) {
     text = '⚠ Mất kết nối – đang ở chế độ ngoại tuyến';
-    bg = '#e65100';
+    bg = 'var(--warning-color)';
   } else if (syncState?.status === 'syncing') {
     text = '↻ Đang đồng bộ dữ liệu lên máy chủ…';
-    bg = '#1565c0';
+    bg = 'var(--primary-color)';
   } else if (syncState?.status === 'success' && (syncState.count ?? 0) > 0) {
     text = `✓ Đồng bộ thành công: ${syncState.count} vé`;
-    bg = '#2e7d32';
+    bg = 'var(--success-color)';
   } else if (syncState?.status === 'error') {
     text = '⚠ Đồng bộ thất bại – sẽ tự thử lại';
-    bg = '#b71c1c';
+    bg = 'var(--error-color)';
   } else {
     text = '✓ Đã kết nối mạng trở lại';
-    bg = '#2e7d32';
+    bg = 'var(--success-color)';
   }
 
   return (
@@ -93,18 +93,18 @@ function NetworkStatusBanner({ onlineStatus, syncState }) {
       aria-live="polite"
       style={{
         position: 'sticky',
-        top: 0,
+        top: 64, // below the header
         zIndex: 90,
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: '0.5rem 1rem',
+        padding: '0.65rem 1.25rem',
         background: bg,
         color: '#fff',
         fontSize: '0.85rem',
-        fontWeight: 500,
-        boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
-        animation: 'slideDown 0.25s ease',
+        fontWeight: 600,
+        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+        animation: 'slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         transition: 'background 0.3s ease',
       }}
     >

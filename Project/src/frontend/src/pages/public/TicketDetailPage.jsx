@@ -2,12 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import ticketService from '../../services/ticketService';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
-import { formatDate, formatTime } from '../../utils/formatDate';
-import { QrCode, Download, Share2, MapPin, Calendar, Clock, Ticket, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { formatDate } from '../../utils/formatDate';
+import { QrCode, Download, Share2, MapPin, Calendar, Ticket, ArrowLeft, ShieldAlert } from 'lucide-react';
 import QRCode from 'qrcode';
 import html2canvas from 'html2canvas';
 import toast from 'react-hot-toast';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { io } from 'socket.io-client';
 
 export default function TicketDetailPage() {
   const { id } = useParams();
@@ -15,6 +16,7 @@ export default function TicketDetailPage() {
   const { t } = useLanguage();
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState('UNKNOWN');
   const ticketRef = useRef(null);
   const canvasRef = useRef(null);
 
@@ -22,6 +24,7 @@ export default function TicketDetailPage() {
     ticketService.getTicketById(id)
       .then(res => {
         setTicket(res.ticket);
+        setStatus(res.ticket.status);
       })
       .catch(err => {
         toast.error('Không tìm thấy vé');
@@ -29,6 +32,30 @@ export default function TicketDetailPage() {
       })
       .finally(() => setLoading(false));
   }, [id, navigate]);
+
+  useEffect(() => {
+    if (!ticket) return;
+
+    // Real-time Check-in listening
+    const socket = io(import.meta.env.VITE_API_URL?.replace('/api/v1', '') || 'http://localhost:5000');
+    
+    socket.emit('join_ticket_room', { ticketId: ticket.id });
+
+    socket.on('ticket_status_changed', (data) => {
+      if (data.ticketId === ticket.id) {
+        setStatus(data.status);
+        if (data.status === 'USED') {
+          toast.success('Vé đã được check-in thành công!');
+        }
+      }
+    });
+
+    return () => {
+      socket.emit('leave_ticket_room', { ticketId: ticket.id });
+      socket.off('ticket_status_changed');
+      socket.disconnect();
+    };
+  }, [ticket]);
 
   useEffect(() => {
     if (canvasRef.current && ticket?.qrCode) {
@@ -77,7 +104,8 @@ export default function TicketDetailPage() {
   if (!ticket) return null;
 
   const isExpired = ticket.Order.Concert.eventDate && new Date(ticket.Order.Concert.eventDate) < new Date();
-  const color = '#06b6d4'; // default color or based on ticket type
+  const isUsed = status === 'USED';
+  const color = '#06b6d4'; 
 
   return (
     <div className="min-h-screen bg-background pt-24 pb-20 px-4">
@@ -134,18 +162,27 @@ export default function TicketDetailPage() {
               <div className="absolute -top-3 -left-9 w-6 h-6 rounded-full bg-background border-r border-outline-variant" />
               <div className="absolute -top-3 -right-9 w-6 h-6 rounded-full bg-background border-l border-outline-variant" />
               
-              {ticket.status === 'SUCCESS' || ticket.status === 'UNUSED' && !isExpired ? (
-                <>
-                  <div className="bg-white p-3 rounded-2xl shadow-inner mb-3">
+              {(status === 'SUCCESS' || status === 'UNUSED' || status === 'USED') && !isExpired ? (
+                <div className="relative w-fit h-fit mx-auto">
+                  <div className={`bg-white p-3 rounded-2xl shadow-inner mb-3 transition-all duration-500 ${isUsed ? 'blur-[4px] grayscale opacity-50 pointer-events-none' : ''}`}>
                     <canvas ref={canvasRef} />
                   </div>
-                  <p className="text-xs text-outline-variant font-mono">{ticket.qrCode.substring(0, 8)}...{ticket.qrCode.substring(ticket.qrCode.length - 8)}</p>
-                </>
+                  {isUsed && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+                      <span className="bg-error text-white font-extrabold px-6 py-2 rounded shadow-lg -rotate-12 border-2 border-white/20 tracking-widest text-lg drop-shadow-xl backdrop-blur-none">
+                        ĐÃ SỬ DỤNG
+                      </span>
+                    </div>
+                  )}
+                  <p className={`text-center text-xs text-outline-variant font-mono ${isUsed ? 'opacity-30' : ''}`}>
+                    {ticket.qrCode.substring(0, 8)}...{ticket.qrCode.substring(ticket.qrCode.length - 8)}
+                  </p>
+                </div>
               ) : (
                 <div className="py-10 flex flex-col items-center opacity-50">
                   <QrCode size={64} className="mb-4" />
                   <span className="text-lg font-bold text-error">
-                    {ticket.status === 'USED' ? 'Đã sử dụng' : isExpired ? 'Đã hết hạn' : 'Đã hủy'}
+                    {isExpired ? 'Đã hết hạn' : 'Đã hủy'}
                   </span>
                 </div>
               )}
@@ -164,14 +201,15 @@ export default function TicketDetailPage() {
         <div className="grid grid-cols-2 gap-4">
           <button 
             onClick={handleDownload}
-            disabled={ticket.status !== 'SUCCESS' && ticket.status !== 'UNUSED'}
+            disabled={(status !== 'SUCCESS' && status !== 'UNUSED') || isUsed}
             className="flex items-center justify-center gap-2 py-3 rounded-xl bg-surface-container hover:bg-primary/20 transition-all font-bold text-primary border border-primary/30 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Download size={20} /> Lưu hình ảnh
           </button>
           <button 
             onClick={handleShare}
-            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary transition-all font-bold shadow-lg"
+            disabled={isUsed}
+            className="flex items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary transition-all font-bold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Share2 size={20} /> Chia sẻ vé
           </button>
