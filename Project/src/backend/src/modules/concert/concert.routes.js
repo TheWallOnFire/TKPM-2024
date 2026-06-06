@@ -80,17 +80,6 @@ const upload = multer({
  */
 router.get('/', concertController.listConcerts);
 
-/**
- * @openapi
- * /api/concerts/artists:
- *   get:
- *     summary: Danh sách nghệ sĩ (tổng hợp từ concerts)
- *     tags: [General - Concert]
- *     responses:
- *       200:
- *         description: Danh sách nghệ sĩ
- */
-router.get('/artists', concertController.listArtists);
 
 /**
  * @openapi

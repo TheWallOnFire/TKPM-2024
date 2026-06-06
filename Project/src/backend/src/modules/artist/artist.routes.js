@@ -22,6 +22,7 @@ const upload = multer({ storage, fileFilter: (req, file, cb) => {
 }});
 
 // Artist routes
+router.get('/', artistController.listArtists);
 router.post('/', authenticateToken, authorize('ADMIN', 'ORGANIZER'), artistController.createArtist);
 router.put('/:id', authenticateToken, authorize('ADMIN', 'ORGANIZER'), artistController.updateArtist);
 router.get('/:id', artistController.getArtist);

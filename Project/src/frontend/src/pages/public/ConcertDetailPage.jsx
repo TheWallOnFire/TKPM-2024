@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import concertService from '../../services/concertService';
 import { useAuth } from '../../contexts/AuthContext';
 import useSocket from '../../hooks/useSocket';
@@ -230,11 +230,13 @@ export default function ConcertDetailPage() {
                   <h3 className="font-sora text-2xl font-bold mb-6">{t('concert.detail.performers')}</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     {concert.artists?.map((artist, i) => (
-                      <div key={i} className="bg-surface border border-outline-variant rounded-2xl p-6 hover:bg-surface-container transition-colors">
-                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-container to-secondary-container text-white flex items-center justify-center text-2xl font-bold mb-4 shadow-lg">{artist.name.charAt(0)}</div>
-                        <h4 className="font-sora text-lg font-bold mb-2">{artist.name}</h4>
+                      <Link to={`/artists/${artist.id}`} key={i} className="group bg-surface border border-outline-variant rounded-2xl p-6 hover:bg-surface-container hover:border-primary/50 transition-all block text-left">
+                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-container to-secondary-container text-white flex items-center justify-center text-2xl font-bold mb-4 shadow-lg overflow-hidden">
+                          {artist.avatar ? <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" /> : artist.name.charAt(0)}
+                        </div>
+                        <h4 className="font-sora text-lg font-bold mb-2 group-hover:text-primary transition-colors">{artist.name}</h4>
                         <p className="text-on-surface-variant text-sm line-clamp-3 leading-relaxed">{artist.bio}</p>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 </div>

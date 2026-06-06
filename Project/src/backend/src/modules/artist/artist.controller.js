@@ -47,13 +47,42 @@ exports.updateArtist = async (req, res) => {
 exports.getArtist = async (req, res) => {
   try {
     const { id } = req.params;
-    const artist = await Artist.findByPk(id);
+    const prisma = require('../../config/prisma');
+    
+    const artist = await prisma.artists.findUnique({
+      where: { id },
+      include: {
+        concert_artists: {
+          include: {
+            concerts: {
+              select: {
+                id: true,
+                title: true,
+                status: true,
+                event_date: true,
+                cover_image: true,
+                venues: { select: { name: true } }
+              }
+            }
+          }
+        }
+      }
+    });
     
     if (!artist) {
       return res.status(404).json({ error: 'Nghệ sĩ không tồn tại.' });
     }
 
-    return res.json({ artist });
+    const formattedArtist = {
+      id: artist.id,
+      name: artist.name,
+      bio: artist.bio,
+      avatar: artist.avatar,
+      pdfUrl: artist.pdf_url,
+      concerts: artist.concert_artists.map(ca => ca.concerts)
+    };
+
+    return res.json({ artist: formattedArtist });
   } catch (err) {
     console.error('[Artist Controller] Get detail error:', err);
     return res.status(500).json({ error: 'Lỗi server khi lấy chi tiết nghệ sĩ.' });
@@ -89,5 +118,77 @@ exports.uploadPdf = async (req, res) => {
   } catch (err) {
     console.error('[Artist Controller] Error uploading PDF:', err);
     return res.status(500).json({ error: 'Internal Server Error' });
+  }
+};
+
+/**
+ * GET /api/artists
+ * Lấy danh sách nghệ sĩ trực tiếp từ bảng artists
+ */
+exports.listArtists = async (req, res) => {
+  const prisma = require('../../config/prisma');
+  const {
+    search,
+    sortBy = 'name',
+    sortOrder = 'asc',
+    page = 1,
+    limit = 20
+  } = req.query;
+
+  const parsedPage = parseInt(page) || 1;
+  const parsedLimit = parseInt(limit) || 20;
+  const offset = (parsedPage - 1) * parsedLimit;
+
+  try {
+    const whereClause = {};
+
+    if (search) {
+      whereClause.name = { contains: search, mode: 'insensitive' };
+    }
+
+    const [count, rows] = await Promise.all([
+      prisma.artists.count({ where: whereClause }),
+      prisma.artists.findMany({
+        where: whereClause,
+        include: {
+          _count: {
+            select: { concert_artists: true }
+          },
+          concert_artists: {
+            include: {
+              concerts: {
+                select: { id: true, title: true, status: true, event_date: true }
+              }
+            },
+            take: 5
+          }
+        },
+        orderBy: { [sortBy]: sortOrder.toLowerCase() === 'desc' ? 'desc' : 'asc' },
+        skip: offset,
+        take: parsedLimit
+      })
+    ]);
+
+    const formattedRows = rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      bio: r.bio,
+      avatar: r.avatar,
+      concertCount: r._count.concert_artists,
+      concerts: r.concert_artists.map(ca => ca.concerts)
+    }));
+
+    return res.json({
+      artists: formattedRows,
+      pagination: {
+        total: count,
+        page: parsedPage,
+        limit: parsedLimit,
+        totalPages: Math.ceil(count / parsedLimit)
+      }
+    });
+  } catch (err) {
+    console.error('[Artist] List Artists error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi lấy danh sách nghệ sĩ.' });
   }
 };

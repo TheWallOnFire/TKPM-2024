@@ -24,6 +24,7 @@ import TransactionHistoryPage from './pages/public/TransactionHistoryPage';
 import SettingsPage from './pages/public/SettingsPage';
 import CartPage from './pages/public/CartPage';
 import ArtistsPage from './pages/public/ArtistsPage';
+import ArtistDetailPage from './pages/public/ArtistDetailPage';
 import ConcertsPage from './pages/public/ConcertsPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
@@ -109,6 +110,7 @@ const router = createBrowserRouter([
           { path: 'concerts', element: <AudienceGuard><ConcertsPage /></AudienceGuard> },
           { path: 'concerts/:id', element: <AudienceGuard><ConcertDetailPage /></AudienceGuard> },
           { path: 'artists', element: <AudienceGuard><ArtistsPage /></AudienceGuard> },
+          { path: 'artists/:id', element: <AudienceGuard><ArtistDetailPage /></AudienceGuard> },
           { path: 'cart', element: <AudienceGuard><CartPage /></AudienceGuard> },
           {
             path: 'checkout',

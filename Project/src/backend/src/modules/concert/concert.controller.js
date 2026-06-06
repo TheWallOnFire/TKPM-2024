@@ -279,9 +279,9 @@ exports.listConcerts = async (req, res) => {
         case 'ENDED':
           whereClause.OR = [
             { end_time: { lt: now } },
-            { 
-              end_time: null, 
-              event_date: { lt: new Date(now.getTime() - 5 * 60 * 60 * 1000) } 
+            {
+              end_time: null,
+              event_date: { lt: new Date(now.getTime() - 5 * 60 * 60 * 1000) }
             }
           ];
           break;
@@ -419,77 +419,6 @@ exports.listConcerts = async (req, res) => {
   }
 };
 
-/**
- * GET /api/concerts/artists
- * Lấy danh sách nghệ sĩ trực tiếp từ bảng artists
- */
-exports.listArtists = async (req, res) => {
-  const prisma = require('../../config/prisma');
-  const {
-    search,
-    sortBy = 'name',
-    sortOrder = 'asc',
-    page = 1,
-    limit = 20
-  } = req.query;
-
-  const parsedPage = parseInt(page) || 1;
-  const parsedLimit = parseInt(limit) || 20;
-  const offset = (parsedPage - 1) * parsedLimit;
-
-  try {
-    const whereClause = {};
-
-    if (search) {
-      whereClause.name = { contains: search, mode: 'insensitive' };
-    }
-
-    const [count, rows] = await Promise.all([
-      prisma.artists.count({ where: whereClause }),
-      prisma.artists.findMany({
-        where: whereClause,
-        include: {
-          _count: {
-            select: { concert_artists: true }
-          },
-          concert_artists: {
-            include: {
-              concerts: {
-                select: { id: true, title: true, status: true, event_date: true }
-              }
-            },
-            take: 5
-          }
-        },
-        orderBy: { [sortBy]: sortOrder.toLowerCase() === 'desc' ? 'desc' : 'asc' },
-        skip: offset,
-        take: parsedLimit
-      })
-    ]);
-
-    const formattedRows = rows.map(r => ({
-      id: r.id,
-      name: r.name,
-      bio: r.bio,
-      avatar: r.avatar,
-      concertCount: r._count.concert_artists,
-      concerts: r.concert_artists.map(ca => ca.concerts)
-    }));
-
-    return res.json({
-      artists: formattedRows,
-      pagination: {
-        total: count,
-        page: parsedPage,
-        limit: parsedLimit,
-        totalPages: Math.ceil(count / parsedLimit)
-      }
-    });
-  } catch (err) {
-    console.error('[Concert] List Artists error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi lấy danh sách nghệ sĩ.' });
-  }
-};
 
 /**
  * GET /api/concerts/:id
