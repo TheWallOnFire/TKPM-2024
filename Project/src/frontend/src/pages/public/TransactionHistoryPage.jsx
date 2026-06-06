@@ -1,33 +1,58 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import orderService from '../../services/orderService';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
+import Pagination from '../../components/Pagination/Pagination';
 import { formatDate } from '../../utils/formatDate';
-import { History, Receipt, ChevronDown, Calendar, Ticket, Hash, AlertCircle } from 'lucide-react';
+import { History, Receipt, Calendar, Ticket, Hash, AlertCircle } from 'lucide-react';
+
+const PAGE_SIZE = 10;
 
 export default function TransactionHistoryPage() {
   const { t } = useLanguage();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [pagination, setPagination] = useState({ nextCursor: null, hasMore: false });
+  const [page, setPage] = useState(1);
+  const [maxKnownPage, setMaxKnownPage] = useState(1);
+  const [pagination, setPagination] = useState({ nextCursor: null, hasMore: false, limit: PAGE_SIZE });
+  const pageCacheRef = useRef(new Map());
+  const cursorByPageRef = useRef(new Map([[1, null]]));
 
-  const fetchOrders = async (cursor = null) => {
+  const fetchOrders = async (targetPage = 1) => {
+    const cached = pageCacheRef.current.get(targetPage);
+    if (cached) {
+      setOrders(cached.orders);
+      setPagination(cached.pagination);
+      setPage(targetPage);
+      return;
+    }
+
+    const cursor = cursorByPageRef.current.get(targetPage);
+    if (targetPage > 1 && !cursor) return;
+
     try {
-      cursor ? setLoadingMore(true) : setLoading(true);
-      const res = await orderService.getMyOrders({ cursor, limit: 10 });
-      setOrders(prev => cursor ? [...prev, ...res.orders] : res.orders);
-      setPagination(res.pagination);
+      setLoading(true);
+      const res = await orderService.getMyOrders({ cursor, limit: PAGE_SIZE });
+      const nextOrders = res.orders || [];
+      const nextPagination = res.pagination || { nextCursor: null, hasMore: false, limit: PAGE_SIZE };
+      setOrders(nextOrders);
+      setPagination(nextPagination);
+      setPage(targetPage);
+      pageCacheRef.current.set(targetPage, { orders: nextOrders, pagination: nextPagination });
+
+      if (nextPagination.nextCursor) {
+        cursorByPageRef.current.set(targetPage + 1, nextPagination.nextCursor);
+      }
+      setMaxKnownPage(prev => Math.max(prev, targetPage + (nextPagination.hasMore ? 1 : 0)));
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
-      setLoadingMore(false);
     }
   };
 
   useEffect(() => {
-    fetchOrders();
+    fetchOrders(1);
   }, []);
 
   const getStatusColor = (status) => {
@@ -153,18 +178,14 @@ export default function TransactionHistoryPage() {
               );
             })}
             
-            {pagination.hasMore && (
-              <div className="flex justify-center pt-6">
-                <button 
-                  onClick={() => fetchOrders(pagination.nextCursor)}
-                  disabled={loadingMore}
-                  className="flex items-center gap-2 px-6 py-3 bg-surface-container hover:bg-surface-container-highest border border-outline-variant rounded-full text-on-surface font-bold transition-colors disabled:opacity-50"
-                >
-                  {loadingMore ? <LoadingSpinner size="sm" /> : <ChevronDown size={20} />}
-                  Tải thêm giao dịch cũ
-                </button>
-              </div>
-            )}
+            <Pagination
+              page={page}
+              totalPages={maxKnownPage}
+              hasPrevious={page > 1}
+              hasNext={page < maxKnownPage || pagination.hasMore}
+              onPageChange={fetchOrders}
+              disabled={loading}
+            />
           </div>
         )}
       </div>
