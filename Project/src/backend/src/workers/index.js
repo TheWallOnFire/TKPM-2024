@@ -2,7 +2,6 @@
 const { Worker } = require('bullmq');
 const Redis = require('ioredis');
 const fs = require('fs');
-const pdfParse = require('pdf-parse');
 require('dotenv').config();
 
 console.log('==========================================');
@@ -230,7 +229,9 @@ const csvWorker = new Worker('csv-import-queue', async (job) => {
       const batch = guestListsToInsert.slice(i, i + batchSize);
       await GuestList.bulkCreate(batch, { transaction });
       insertedCount += batch.length;
-      await job.updateProgress(Math.min(100, Math.round((insertedCount / guestsToInsert.length) * 100)));
+      if (typeof job.updateProgress === 'function') {
+        await job.updateProgress(Math.min(100, Math.round((insertedCount / guestListsToInsert.length) * 100)));
+      }
     }
 
     await transaction.commit();
@@ -252,6 +253,7 @@ const csvWorker = new Worker('csv-import-queue', async (job) => {
 }, { connection });
 
 // 3. Worker for AI Artist Bio Processing
+const aiBioService = require('../services/aiBio.service');
 const aiWorker = new Worker('ai-bio-queue', async (job) => {
   const { filePath, artistId } = job.data;
   console.log(`[AI Worker] Processing job ${job.id}: Generate bio for artist ${artistId} using PDF ${filePath}`);
@@ -261,80 +263,18 @@ const aiWorker = new Worker('ai-bio-queue', async (job) => {
   }
 
   try {
-    // 3.1 Extract text using pdf-parse
-    const dataBuffer = fs.readFileSync(filePath);
-    const pdfData = await pdfParse(dataBuffer);
-    const rawText = pdfData.text || '';
-    
-    // Clean text
-    const cleanText = rawText
-      .replace(/\s+/g, ' ')
-      .trim()
-      .substring(0, 4000); // Limit context size for prompt
-
-    // Fetch Artist details to construct fallback or metadata context
-    const { Artist } = require('../models');
-    const artist = await Artist.findByPk(artistId);
-    if (!artist) {
-      throw new Error(`Artist ${artistId} not found in database.`);
-    }
-
-    let artistBio = '';
-    const apiKey = process.env.GEMINI_API_KEY;
-
-    if (apiKey && apiKey !== 'YOUR_GEMINI_API_KEY') {
-      try {
-        console.log('[AI Worker] Calling Gemini API for bio generation...');
-        const prompt = `Bạn là một trợ lý AI. Dưới đây là thông tin thô trích xuất từ hồ sơ nghệ sĩ hoặc press kit của nghệ sĩ '${artist.name}'. Hãy viết một đoạn giới thiệu ngắn gọn, hấp dẫn và chuyên nghiệp về nghệ sĩ này (bằng tiếng Việt, khoảng 150-200 từ). Không thêm các ký tự định dạng markdown tiêu đề lớn, không cần tiêu đề hay lời dẫn, hãy trả về trực tiếp đoạn văn bản nội dung bio.\n\nHồ sơ nghệ sĩ thô:\n${cleanText}`;
-
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [{ text: prompt }]
-            }]
-          })
-        });
-
-        if (!response.ok) {
-          throw new Error(`Gemini API returned status ${response.status}: ${await response.text()}`);
-        }
-
-        const resData = await response.json();
-        if (resData.candidates && resData.candidates[0] && resData.candidates[0].content && resData.candidates[0].content.parts) {
-          artistBio = resData.candidates[0].content.parts[0].text.trim();
-        } else {
-          throw new Error('Invalid Gemini API response structure');
-        }
-      } catch (geminiErr) {
-        console.error('[AI Worker] Gemini API call failed.', geminiErr.message);
-        throw geminiErr;
-      }
-    } else {
-      throw new Error('GEMINI_API_KEY is not configured.');
-    }
-
-    // 3.2 Update Artist bio
-    await Artist.update(
-      { bio: artistBio, updatedAt: new Date() },
-      { where: { id: artistId } }
-    );
-
-    console.log(`[AI Worker] Updated bio for artist ${artistId}`);
-
-    // Clean up temporary file
+    const result = await aiBioService.processArtistPdf({ filePath, artistId, redis });
+    console.log(`[AI Worker] Updated bio for artist ${artistId} using ${result.source}`);
+    return result;
+  } catch (err) {
+    console.error('[AI Worker] Error generating artist bio:', err);
+    throw err;
+  } finally {
     try {
       fs.unlinkSync(filePath);
     } catch (e) {
       console.warn('[AI Worker] Failed to delete temp PDF file:', e.message);
     }
-
-    return { success: true, bio: artistBio };
-  } catch (err) {
-    console.error('[AI Worker] Error generating artist bio:', err);
-    throw err;
   }
 }, { connection });
 

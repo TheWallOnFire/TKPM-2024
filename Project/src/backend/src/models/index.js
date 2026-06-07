@@ -65,6 +65,7 @@ const Concert = sequelize.define('Concert', {
   doorsOpen: { type: DataTypes.DATE, field: 'doors_open' },
   coverImage: { type: DataTypes.STRING(255), field: 'cover_image' },
   seatMapSvg: { type: DataTypes.TEXT, field: 'seat_map_svg' },
+  seatMapConfig: { type: DataTypes.JSONB, field: 'seat_map_config' },
   status: { type: DataTypes.STRING(50), defaultValue: 'DRAFT' },
   saleStartDate: { type: DataTypes.DATE, allowNull: false, field: 'sale_start_date' },
   saleEndDate: { type: DataTypes.DATE, field: 'sale_end_date' },

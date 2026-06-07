@@ -7,6 +7,7 @@ model concerts {
   doors_open          DateTime?             @db.Timestamp(6)
   cover_image         String?               @db.VarChar(255)
   seat_map_svg        String?
+  seat_map_config     Json?
   status              String?               @default("DRAFT") @db.VarChar(50)
   sale_start_date     DateTime              @db.Timestamp(6)
   created_by          String?               @db.Uuid

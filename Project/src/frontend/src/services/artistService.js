@@ -21,21 +21,7 @@ const artistService = {
   async uploadPdf(id, file) {
     const formData = new FormData();
     formData.append('pdf', file);
-    
-    const response = await fetch(`${import.meta.env.VITE_API_URL}/api/artists/${id}/upload-pdf`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${localStorage.getItem('ticketbox_token')}`
-      },
-      body: formData
-    });
-    
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Lỗi upload PDF');
-    }
-    
-    return response.json();
+    return api.upload(`/artists/${id}/upload-pdf`, formData);
   }
 };
 
