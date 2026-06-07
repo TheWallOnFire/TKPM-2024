@@ -3,9 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import adminService from '../../services/adminService';
 import Button from '../../components/Button/Button';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
-import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate } from '../../utils/formatDate';
-import { Plus, Edit, MapPin, Calendar, Users } from 'lucide-react';
+import { Plus, Edit, MapPin, Calendar, Users, Eye, EyeOff, Ban } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useAuth } from '../../contexts/AuthContext';
 import toast from 'react-hot-toast';
@@ -17,6 +16,7 @@ export default function ConcertListPage() {
   const [concerts, setConcerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [approvingId, setApprovingId] = useState(null);
+  const [statusActionId, setStatusActionId] = useState(null);
   const search = searchParams.get('search') || '';
   const isAdmin = user?.role === 'ADMIN';
 
@@ -42,12 +42,28 @@ export default function ConcertListPage() {
     setApprovingId(concertId);
     try {
       await adminService.updateConcertApproval(concertId, status);
-      toast.success(status === 'REJECTED' ? 'Concert rejected' : 'Concert updated');
+      toast.success(status === 'REJECTED' ? t('admin.concert.rejectSuccess') : t('admin.concert.statusUpdateSuccess'));
       loadConcerts();
     } catch (err) {
-      toast.error(err.message || 'Cannot update approval');
+      toast.error(err.message || t('admin.concert.errorStatusUpdate'));
     } finally {
       setApprovingId(null);
+    }
+  };
+
+  const handleStatusChange = async (concertId, status) => {
+    const confirmKey = status === 'CANCELLED' ? 'admin.concert.confirmCancelEvent' : status === 'DRAFT' ? 'admin.concert.confirmHide' : null;
+    if (confirmKey && !window.confirm(t(confirmKey))) return;
+
+    setStatusActionId(concertId);
+    try {
+      await adminService.updateConcertStatus(concertId, status);
+      toast.success(t('admin.concert.statusUpdateSuccess'));
+      loadConcerts();
+    } catch (err) {
+      toast.error(err.message || t('admin.concert.errorStatusUpdate'));
+    } finally {
+      setStatusActionId(null);
     }
   };
 
@@ -102,9 +118,13 @@ export default function ConcertListPage() {
             <tbody className="divide-y divide-[#2C2C31]/50">
               {concerts.map(c => {
                 const ticketTypes = c.ticketTypes || [];
-                const sold = ticketTypes.reduce((s, t) => s + (Number(t.totalQuantity || 0) - Number(t.remainingQuantity || 0)), 0);
-                const total = ticketTypes.reduce((s, t) => s + Number(t.totalQuantity || 0), 0);
-                const percentSold = total > 0 ? (sold / total) * 100 : 0;
+                const total = Number(c.totalCapacity || ticketTypes.reduce((s, t) => s + Number(t.totalQuantity || 0), 0));
+                const sold = Number(c.sold ?? ticketTypes.reduce((s, t) => {
+                  const quantity = Number(t.totalQuantity || 0);
+                  const remaining = t.remainingQuantity == null ? quantity : Number(t.remainingQuantity || 0);
+                  return s + Math.max(0, quantity - remaining);
+                }, 0));
+                const percentSold = total > 0 ? Math.min(100, (sold / total) * 100) : 0;
                 
                 return (
                   <tr key={c.id} className="hover:bg-surface-container/30 transition-colors">
@@ -147,7 +167,7 @@ export default function ConcertListPage() {
                               onClick={() => handleApproval(c.id, 'PUBLISHED')}
                               className="px-3 h-8 rounded-lg bg-success/10 text-success text-xs font-bold border border-success/20 hover:bg-success/20 disabled:opacity-60"
                             >
-                              Publish
+                              {t('admin.concert.publish')}
                             </button>
                             <button
                               type="button"
@@ -155,9 +175,42 @@ export default function ConcertListPage() {
                               onClick={() => handleApproval(c.id, 'REJECTED')}
                               className="px-3 h-8 rounded-lg bg-error-container text-error text-xs font-bold border border-error/20 hover:bg-error-container/70 disabled:opacity-60"
                             >
-                              Reject
+                              {t('admin.concert.reject')}
                             </button>
                           </>
+                        )}
+                        {isAdmin && c.status !== 'PUBLISHED' && c.status !== 'CANCELLED' && c.status !== 'PENDING_REVIEW' && (
+                          <button
+                            type="button"
+                            disabled={statusActionId === c.id}
+                            onClick={() => handleStatusChange(c.id, 'PUBLISHED')}
+                            className="w-8 h-8 rounded-lg bg-success/10 text-success border border-success/20 flex items-center justify-center hover:bg-success/20 disabled:opacity-60"
+                            title={t('admin.concert.publish')}
+                          >
+                            <Eye size={16} />
+                          </button>
+                        )}
+                        {isAdmin && c.status === 'PUBLISHED' && (
+                          <button
+                            type="button"
+                            disabled={statusActionId === c.id}
+                            onClick={() => handleStatusChange(c.id, 'DRAFT')}
+                            className="w-8 h-8 rounded-lg bg-warning/10 text-warning border border-warning/20 flex items-center justify-center hover:bg-warning/20 disabled:opacity-60"
+                            title={t('admin.concert.hide')}
+                          >
+                            <EyeOff size={16} />
+                          </button>
+                        )}
+                        {isAdmin && c.status !== 'CANCELLED' && (
+                          <button
+                            type="button"
+                            disabled={statusActionId === c.id}
+                            onClick={() => handleStatusChange(c.id, 'CANCELLED')}
+                            className="w-8 h-8 rounded-lg bg-error-container text-error border border-error/20 flex items-center justify-center hover:bg-error-container/70 disabled:opacity-60"
+                            title={t('admin.concert.cancelEvent')}
+                          >
+                            <Ban size={16} />
+                          </button>
                         )}
                       </div>
                     </td>

@@ -393,6 +393,7 @@ exports.listConcerts = async (req, res) => {
         availableTickets: totalTickets, // Mocked for now
         coverImage: r.cover_image,
         venueMap: r.seat_map_svg,
+        seatMapConfig: r.seat_map_config,
         status: r.status,
         ticketTypes: r.ticket_types.map(tt => ({
           id: tt.id,
@@ -530,7 +531,7 @@ exports.getConcert = async (req, res) => {
  * ADMIN — Tạo concert mới
  */
 exports.createConcert = async (req, res) => {
-  const { title, description, artistIds, venue, address, eventDate, doorsOpen, coverImage, seatMapSvg, seatMapConfig, status, saleStartDate, ticketTypes } = req.body;
+  const { title, description, artistIds, venue, address, eventDate, doorsOpen, endTime, coverImage, seatMapSvg, seatMapConfig, status, saleStartDate, saleEndDate, ticketTypes } = req.body;
 
   const validationErrors = validateConcertPayload(req.body);
   if (validationErrors.length) {
@@ -557,10 +558,13 @@ exports.createConcert = async (req, res) => {
       venueId: venueRecord.id,
       eventDate: new Date(eventDate),
       doorsOpen: doorsOpen ? new Date(doorsOpen) : null,
+      endTime: endTime ? new Date(endTime) : null,
       coverImage: coverImage || null,
       seatMapSvg: seatMapSvg || null,
+      seatMapConfig: seatMapConfig || null,
       status: nextStatus,
       saleStartDate: new Date(saleStartDate),
+      saleEndDate: saleEndDate ? new Date(saleEndDate) : null,
       createdBy: req.user.id
     }, { transaction });
 
@@ -632,13 +636,17 @@ exports.updateConcert = async (req, res) => {
       return res.status(403).json({ error: 'You do not have permission to update this concert.' });
     }
 
-    const allowedFields = ['title', 'description', 'eventDate', 'doorsOpen', 'coverImage', 'seatMapSvg', 'saleStartDate'];
+    const allowedFields = ['title', 'description', 'eventDate', 'doorsOpen', 'endTime', 'coverImage', 'seatMapSvg', 'seatMapConfig', 'saleStartDate', 'saleEndDate'];
     if (isAdmin(req)) allowedFields.push('status');
 
     if (updates.venue) {
       let venueRecord = await require('../../models').Venue.findOne({ where: { name: updates.venue } });
       if (!venueRecord) {
         venueRecord = await require('../../models').Venue.create({ name: updates.venue, address: updates.address || 'No address' });
+      } else if (updates.address !== undefined) {
+        venueRecord.address = updates.address;
+        venueRecord.updatedAt = new Date();
+        await venueRecord.save();
       }
       concert.venueId = venueRecord.id;
     }
@@ -661,6 +669,19 @@ exports.updateConcert = async (req, res) => {
 
     // Update ticket types if provided
     if (updates.ticketTypes && Array.isArray(updates.ticketTypes)) {
+      const incomingTicketTypeIds = updates.ticketTypes.map(tt => tt.id).filter(Boolean);
+      const existingTicketTypes = await TicketType.findAll({ where: { concertId: id }, attributes: ['id'] });
+
+      for (const existing of existingTicketTypes) {
+        if (!incomingTicketTypeIds.includes(existing.id)) {
+          const orderItemCount = await OrderItem.count({ where: { ticketTypeId: existing.id } });
+          if (orderItemCount === 0) {
+            await TicketType.destroy({ where: { id: existing.id, concertId: id } });
+            await redis.del(`concert:${id}:ticket:${existing.id}:stock`);
+          }
+        }
+      }
+
       for (const tt of updates.ticketTypes) {
         if (tt.id) {
           const existing = await TicketType.findOne({ where: { id: tt.id, concertId: id } });
@@ -682,10 +703,11 @@ exports.updateConcert = async (req, res) => {
       const allTicketTypes = await TicketType.findAll({ where: { concertId: concert.id } });
       for (const tt of allTicketTypes) {
         const redisKey = `concert:${concert.id}:ticket:${tt.id}:stock`;
-        const exists = await redis.exists(redisKey);
-        if (!exists) {
-          await redis.set(redisKey, tt.totalQuantity);
-        }
+        const reservedCount = await OrderItem.sum('quantity', {
+          include: [{ model: Order, where: { concertId: concert.id, status: ['PENDING', 'VALIDATING', 'SUCCESS', 'PAID'] }, attributes: [] }],
+          where: { ticketTypeId: tt.id }
+        }) || 0;
+        await redis.set(redisKey, Math.max(0, tt.totalQuantity - reservedCount));
       }
     }
 

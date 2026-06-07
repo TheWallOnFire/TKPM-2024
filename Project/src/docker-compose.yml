@@ -21,6 +21,7 @@ x-backend-environment: &backend-environment
   REDIS_PORT: 6379
   JWT_SECRET: super_secret_jwt_key_ticketbox_2024
   GEMINI_API_KEY: YOUR_GEMINI_API_KEY
+  GEMINI_MODEL: gemini-2.5-flash
   DATABASE_URL: postgresql://ticketbox_user:ticketbox_secure_password@postgres:5432/ticketbox_db?schema=public
   PAYMENT_PROVIDER: MOCK
   USE_MOCK_PAYMENT: "true"

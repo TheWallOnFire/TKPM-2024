@@ -68,7 +68,7 @@ Project/
    ```
 
 2. **Cấu hình môi trường (nếu cần):**
-   Mở file `docker-compose.yml` và cấu hình khóa `GEMINI_API_KEY` nếu muốn test tính năng AI Artist Bio thật, hoặc để trống để sử dụng Mock Service.
+   Mở file `docker-compose.yml` và cấu hình khóa `GEMINI_API_KEY` nếu muốn test tính năng AI Artist Bio thật, hoặc để trống để sử dụng Mock Service. Có thể đổi `GEMINI_MODEL` nếu cần dùng model Gemini khác.
 
 3. **Khởi chạy toàn bộ hệ thống:**
    ```bash
