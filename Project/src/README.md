@@ -117,9 +117,9 @@ Sau khi hệ thống đã chạy, bạn có thể cần một số lệnh sau đ
 Dữ liệu mẫu khởi tạo sẵn trong `data/seed.sql` bao gồm các concert nổi tiếng: *Anh Trai Say Hi*, *Anh Trai Vượt Ngàn Chông Gai*, *Em Xinh Say Hi*, *Chị Đẹp Đạp Gió Rẽ Sóng*.
 
 ### Danh sách tài khoản mẫu:
-- **Admin/Ban tổ chức**: `admin@ticketbox.vn` (Mật khẩu: `admin123`)
-- **Nhân sự soát vé**: `checker@ticketbox.vn` (Mật khẩu: `checker123`)
-- **Khán giả**: `user@ticketbox.vn` (Mật khẩu: `user123`)
+- **Admin/Ban tổ chức**: `admin@ticketbox.com` (Mật khẩu: `Admin@2024`)
+- **Nhân sự soát vé**: `checker@ticketbox.com` (Mật khẩu: `Checker@2024`)
+- **Khán giả**: `audience@ticketbox.com` (Mật khẩu: `Audience@2024`)
 
 ---
 

@@ -34,6 +34,7 @@ import ConcertListPage from './pages/admin/ConcertListPage';
 import ConcertFormPage from './pages/admin/ConcertFormPage';
 import GuestListPage from './pages/admin/GuestListPage';
 import UserListPage from './pages/admin/UserListPage';
+import CheckerStaffPage from './pages/admin/CheckerStaffPage';
 import OrderListPage from './pages/admin/OrderListPage';
 import CheckinPage from './pages/checker/CheckinPage';
 import ForbiddenPage from './pages/ForbiddenPage';
@@ -172,6 +173,7 @@ const router = createBrowserRouter([
       { path: 'concerts/:id/edit', element: <ConcertFormPage /> },
       { path: 'guests', element: <GuestListPage /> },
       { path: 'users', element: <AdminOnlyGuard><UserListPage /></AdminOnlyGuard> },
+      { path: 'checkers', element: <AdminOnlyGuard><CheckerStaffPage /></AdminOnlyGuard> },
       { path: 'orders', element: <OrderListPage /> },
       { path: 'artists', element: <ArtistListPage /> },
       { path: 'artists/new', element: <ArtistFormPage /> },

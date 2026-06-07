@@ -22,43 +22,59 @@ function GuestListPage({ onlineStatus, onRefreshBadge, selectedConcert }) {
   // We can fetch from /api/checkin/search with a generic query or a dedicated endpoint.
   // Let's implement the generic search approach.
 
-  useEffect(() => {
-    const fetchTicketTypes = async () => {
-      if (!selectedConcert) return;
-      try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/concerts/${selectedConcert.id}`);
-        const data = await res.json();
-        if (res.ok && data.concert && data.concert.ticketTypes) {
-          setTicketTypes(data.concert.ticketTypes);
-          if (data.concert.ticketTypes.length > 0) {
-            setSelectedTicketTypeId(data.concert.ticketTypes[0].id);
-          }
+  const loadGuestList = useCallback(async () => {
+    if (!selectedConcert || !onlineStatus) return;
+    setLoading(true);
+    try {
+      const token = await getAuthToken();
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/concerts/${selectedConcert.id}/guests?limit=50`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Lỗi khi tải danh sách khách mời');
+      setGuests(data.guests || []);
+    } catch (err) {
+      console.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedConcert, onlineStatus]);
+
+  const loadConcertTicketTypes = useCallback(async () => {
+    if (!selectedConcert) return;
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/concerts/${selectedConcert.id}`);
+      const data = await res.json();
+      if (res.ok && data.concert && data.concert.ticketTypes) {
+        setTicketTypes(data.concert.ticketTypes);
+        if (data.concert.ticketTypes.length > 0) {
+          setSelectedTicketTypeId(data.concert.ticketTypes[0].id);
         }
-      } catch (err) {
-        console.error('Failed to load ticket types', err);
       }
-    };
-    fetchTicketTypes();
+    } catch (err) {
+      console.error('Failed to load ticket types', err);
+    }
   }, [selectedConcert]);
 
+  useEffect(() => {
+    setSearchQuery('');
+    setSelectedGuest(null);
+    loadConcertTicketTypes();
+    loadGuestList();
+  }, [selectedConcert, loadConcertTicketTypes, loadGuestList]);
+
   const fetchGuests = useCallback(async (query = '') => {
-    if (!onlineStatus) {
-      // Offline fallback: maybe display error or just return
-      return;
-    }
-    
-    // Require a short query to avoid overloading, or fetch recent if empty
-    // But since searchTickets requires a query, we'll only search when there is one.
+    if (!selectedConcert) return;
+
     if (!query) {
-      setGuests([]);
-      setLoading(false);
+      await loadGuestList();
       return;
     }
 
     setLoading(true);
     try {
       const token = await getAuthToken();
-      const concertParam = selectedConcert ? `&concertId=${selectedConcert.id}` : '';
+      const concertParam = `&concertId=${selectedConcert.id}`;
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/checkin/search?query=${encodeURIComponent(query)}${concertParam}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -70,7 +86,7 @@ function GuestListPage({ onlineStatus, onRefreshBadge, selectedConcert }) {
     } finally {
       setLoading(false);
     }
-  }, [onlineStatus, selectedConcert]);
+  }, [selectedConcert, loadGuestList]);
 
   useEffect(() => {
     fetchGuests(searchQuery);

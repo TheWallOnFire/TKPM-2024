@@ -15,7 +15,13 @@ function ConcertListPage({ onSelectConcert }) {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Lỗi khi tải danh sách sự kiện');
-        setEvents(data.events || []);
+
+        const now = new Date();
+        const upcomingEvents = (data.events || [])
+          .filter((event) => new Date(event.eventDate) >= now)
+          .sort((a, b) => new Date(a.eventDate) - new Date(b.eventDate));
+
+        setEvents(upcomingEvents);
       } catch (err) {
         setError(err.message);
       } finally {

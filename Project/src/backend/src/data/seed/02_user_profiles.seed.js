@@ -3,7 +3,7 @@ async function seedUserProfiles(prisma, users) {
   await prisma.user_profiles.createMany({
     data: [
       { user_id: users.admin.id, full_name: 'Quản Trị Viên', phone: '0901234567' },
-      { user_id: users.organizer.id, full_name: 'Ban Tổ Chức Sự Kiện', phone: '0912345678' },
+      { user_id: users.checker.id, full_name: 'Nhân Viên Soát Vé', phone: '0911223344' },
       { user_id: users.audience.id, full_name: 'Khách Hàng Mẫu', phone: '0923456789' }
     ]
   });

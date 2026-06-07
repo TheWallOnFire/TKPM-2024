@@ -167,4 +167,104 @@ router.get('/orders', authenticateToken, authorize('ADMIN', 'ORGANIZER'), adminC
  */
 router.get('/orders/:id', authenticateToken, authorize('ADMIN', 'ORGANIZER'), adminController.getOrderDetails);
 
+/**
+ * @openapi
+ * /api/admin/checkers:
+ *   get:
+ *     summary: Danh sách các nhân viên soát vé (CHECKER users) với các sự kiện được phân công
+ *     tags: [Admin - Checker Staff]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Danh sách nhân viên soát vé
+ */
+router.get('/checkers', authenticateToken, authorize('ADMIN'), adminController.listCheckers);
+
+/**
+ * @openapi
+ * /api/admin/checkers/{id}/concerts:
+ *   get:
+ *     summary: Danh sách sự kiện được phân công cho một nhân viên soát vé cụ thể
+ *     tags: [Admin - Checker Staff]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Chi tiết nhân viên và danh sách sự kiện được phân công
+ */
+router.get('/checkers/:id/concerts', authenticateToken, authorize('ADMIN'), adminController.getCheckerConcerts);
+
+/**
+ * @openapi
+ * /api/admin/checkers/{id}/assign-concerts:
+ *   post:
+ *     summary: Phân công nhiều sự kiện cho một nhân viên soát vé (thay thế danh sách cũ)
+ *     tags: [Admin - Checker Staff]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               concertIds:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                 description: Danh sách UUID sự kiện cần phân công
+ *     responses:
+ *       200:
+ *         description: Phân công thành công
+ */
+router.post('/checkers/:id/assign-concerts', authenticateToken, authorize('ADMIN'), adminController.assignCheckerConcerts);
+
+/**
+ * @openapi
+ * /api/admin/checkers/{id}/concerts/{concertId}:
+ *   delete:
+ *     summary: Xóa phân công một sự kiện cụ thể cho nhân viên soát vé
+ *     tags: [Admin - Checker Staff]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: concertId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Xóa phân công thành công
+ */
+router.delete('/checkers/:id/concerts/:concertId', authenticateToken, authorize('ADMIN'), adminController.removeCheckerConcert);
+
 module.exports = router;

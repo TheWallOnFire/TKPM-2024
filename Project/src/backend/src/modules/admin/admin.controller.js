@@ -1,5 +1,5 @@
 const bcrypt = require('bcrypt');
-const { Order, OrderItem, Concert, TicketType, Ticket, User, UserProfile, Venue, EventMetric, Notification, sequelize } = require('../../models');
+const { Order, OrderItem, Concert, TicketType, Ticket, User, UserProfile, Venue, EventMetric, Notification, CheckerAssignment, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 const { redis, deleteCache, deleteCachePattern } = require('../../config/redis');
 
@@ -375,6 +375,27 @@ exports.createUser = async (req, res) => {
     return res.status(400).json({ error: 'email, password and fullName are required.' });
   }
 
+  // Validate password: min 8 chars, has uppercase, lowercase, digit
+  const isValidPassword = (pwd) => {
+    const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+    return regex.test(pwd);
+  };
+
+  if (!isValidPassword(password)) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters and contain uppercase, lowercase, and digit.' });
+  }
+
+  // Validate fullName: 2-100 chars, not just whitespace
+  const isValidFullName = (name) => {
+    if (!name || typeof name !== 'string') return false;
+    const trimmed = name.trim();
+    return trimmed.length >= 2 && trimmed.length <= 100;
+  };
+
+  if (!isValidFullName(fullName)) {
+    return res.status(400).json({ error: 'Full name must be 2-100 characters.' });
+  }
+
   if (!userRoles.includes(role) || !userStatuses.includes(status)) {
     return res.status(400).json({ error: 'Invalid role or status.' });
   }
@@ -595,5 +616,189 @@ exports.getOrderDetails = async (req, res) => {
   } catch (err) {
     console.error('[Admin] Get order details error:', err);
     return res.status(500).json({ error: 'Server error while loading order details.' });
+  }
+};
+
+/**
+ * GET /api/admin/checkers
+ * List all CHECKER users with their assigned concerts
+ */
+exports.listCheckers = async (req, res) => {
+  const page = parseInt(req.query.page, 10) || 1;
+  const limit = parseInt(req.query.limit, 10) || 20;
+  const offset = (page - 1) * limit;
+
+  try {
+    const { count, rows } = await User.findAndCountAll({
+      where: { role: 'CHECKER' },
+      attributes: ['id', 'email', 'status', 'createdAt'],
+      include: [
+        { model: UserProfile, as: 'profile', attributes: ['fullName', 'phone'] },
+        { model: CheckerAssignment, as: 'assignments', attributes: ['id', 'concertId'], include: [{ model: Concert, attributes: ['id', 'title', 'eventDate'] }] }
+      ],
+      order: [['createdAt', 'DESC']],
+      limit,
+      offset
+    });
+
+    const flattenedRows = rows.map(u => {
+      const json = u.toJSON();
+      json.fullName = json.profile?.fullName || null;
+      json.phone = json.profile?.phone || null;
+      json.assignedConcerts = (json.assignments || []).map(a => ({
+        id: a.Concert?.id,
+        title: a.Concert?.title,
+        eventDate: a.Concert?.eventDate
+      }));
+      delete json.profile;
+      delete json.assignments;
+      return json;
+    });
+
+    return res.json({
+      checkers: flattenedRows,
+      pagination: {
+        total: count,
+        page,
+        limit,
+        totalPages: Math.ceil(count / limit)
+      }
+    });
+  } catch (err) {
+    console.error('[Admin] List checkers error:', err);
+    return res.status(500).json({ error: 'Server error while loading checkers.' });
+  }
+};
+
+/**
+ * GET /api/admin/checkers/:id/concerts
+ * Get assigned concerts for a specific checker
+ */
+exports.getCheckerConcerts = async (req, res) => {
+  const { id } = req.params;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'Invalid checker id.' });
+  }
+
+  try {
+    const user = await User.findOne({
+      where: { id, role: 'CHECKER' },
+      attributes: ['id', 'email', 'status'],
+      include: [
+        { model: UserProfile, as: 'profile', attributes: ['fullName', 'phone'] },
+        { model: CheckerAssignment, as: 'assignments', attributes: ['concertId'], include: [{ model: Concert, attributes: ['id', 'title', 'eventDate', 'status'] }] }
+      ]
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'Checker not found.' });
+    }
+
+    const json = user.toJSON();
+    return res.json({
+      id: json.id,
+      email: json.email,
+      fullName: json.profile?.fullName,
+      phone: json.profile?.phone,
+      status: json.status,
+      assignedConcerts: (json.assignments || []).map(a => a.Concert)
+    });
+  } catch (err) {
+    console.error('[Admin] Get checker concerts error:', err);
+    return res.status(500).json({ error: 'Server error while loading checker concerts.' });
+  }
+};
+
+/**
+ * POST /api/admin/checkers/:id/assign-concerts
+ * Assign concerts to a checker (replaces existing assignments)
+ */
+exports.assignCheckerConcerts = async (req, res) => {
+  const { id } = req.params;
+  const { concertIds = [] } = req.body;
+
+  if (!uuidRegex.test(id)) {
+    return res.status(400).json({ error: 'Invalid checker id.' });
+  }
+
+  if (!Array.isArray(concertIds)) {
+    return res.status(400).json({ error: 'concertIds must be an array.' });
+  }
+
+  // Validate all concert IDs are valid UUIDs
+  for (const cid of concertIds) {
+    if (!uuidRegex.test(cid)) {
+      return res.status(400).json({ error: `Invalid concert id: ${cid}` });
+    }
+  }
+
+  try {
+    const user = await User.findOne({ where: { id, role: 'CHECKER' } });
+    if (!user) {
+      return res.status(404).json({ error: 'Checker not found.' });
+    }
+
+    // Verify all concerts exist
+    if (concertIds.length > 0) {
+      const concerts = await Concert.findAll({ where: { id: { [Op.in]: concertIds } } });
+      if (concerts.length !== concertIds.length) {
+        return res.status(400).json({ error: 'One or more concerts do not exist.' });
+      }
+    }
+
+    // Use transaction to delete old assignments and create new ones
+    await sequelize.transaction(async (t) => {
+      // Delete existing assignments
+      await CheckerAssignment.destroy({ where: { checkerId: id }, transaction: t });
+
+      // Create new assignments
+      if (concertIds.length > 0) {
+        const assignments = concertIds.map(concertId => ({
+          checkerId: id,
+          concertId,
+          assignedBy: req.user.id
+        }));
+        await CheckerAssignment.bulkCreate(assignments, { transaction: t });
+      }
+    });
+
+    return res.json({
+      message: 'Checker concert assignments updated successfully.',
+      checkerId: id,
+      assignedConcertCount: concertIds.length
+    });
+  } catch (err) {
+    console.error('[Admin] Assign checker concerts error:', err);
+    return res.status(500).json({ error: 'Server error while assigning concerts.' });
+  }
+};
+
+/**
+ * DELETE /api/admin/checkers/:id/concerts/:concertId
+ * Remove a specific concert assignment from a checker
+ */
+exports.removeCheckerConcert = async (req, res) => {
+  const { id, concertId } = req.params;
+
+  if (!uuidRegex.test(id) || !uuidRegex.test(concertId)) {
+    return res.status(400).json({ error: 'Invalid checker id or concert id.' });
+  }
+
+  try {
+    const assignment = await CheckerAssignment.findOne({
+      where: { checkerId: id, concertId }
+    });
+
+    if (!assignment) {
+      return res.status(404).json({ error: 'Assignment not found.' });
+    }
+
+    await assignment.destroy();
+
+    return res.json({ message: 'Concert assignment removed successfully.' });
+  } catch (err) {
+    console.error('[Admin] Remove checker concert error:', err);
+    return res.status(500).json({ error: 'Server error while removing assignment.' });
   }
 };

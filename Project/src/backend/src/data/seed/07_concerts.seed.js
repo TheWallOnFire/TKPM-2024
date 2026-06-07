@@ -13,7 +13,7 @@ async function seedConcerts(prisma, users, venues) {
   for (let i = 1; i <= 40; i++) {
     const venue = venues[Math.floor(Math.random() * venues.length)];
     const image = IMAGES[Math.floor(Math.random() * IMAGES.length)];
-    const creator = Math.random() > 0.5 ? users.admin.id : users.organizer.id;
+    const creator = users.admin.id;
 
     const now = new Date();
     let status = 'PUBLISHED';

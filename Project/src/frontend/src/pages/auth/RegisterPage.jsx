@@ -25,9 +25,18 @@ export default function RegisterPage() {
     return regex.test(pwd);
   };
 
+  const isValidFullName = (name) => {
+    const trimmed = (name || '').trim();
+    return trimmed.length >= 2 && trimmed.length <= 100;
+  };
+
   const validate = () => {
     const e = {};
-    if (!form.fullName.trim()) e.fullName = t('auth.error.missingName');
+    if (!form.fullName.trim()) {
+      e.fullName = t('auth.error.missingName');
+    } else if (!isValidFullName(form.fullName)) {
+      e.fullName = 'Full name must be 2-100 characters';
+    }
     if (!form.email.trim()) e.email = t('auth.error.missingEmail');
     if (!isValidPassword(form.password)) e.password = t('auth.error.passwordComplexity');
     if (form.password !== form.confirmPassword) e.confirmPassword = t('auth.error.passwordMismatch');

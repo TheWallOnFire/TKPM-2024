@@ -12,6 +12,13 @@ const isValidPassword = (pwd) => {
   return regex.test(pwd);
 };
 
+const isValidFullName = (name) => {
+  // Name must not be empty, not just whitespace, and length between 2-100
+  if (!name || typeof name !== 'string') return false;
+  const trimmed = name.trim();
+  return trimmed.length >= 2 && trimmed.length <= 100;
+};
+
 /**
  * POST /api/auth/register
  * Public — Đăng ký tài khoản khán giả
@@ -25,6 +32,10 @@ exports.register = async (req, res) => {
 
   if (!isValidPassword(password)) {
     return res.status(400).json({ error: 'Mật khẩu phải có ít nhất 8 ký tự, chứa ít nhất một chữ hoa, một chữ thường và một số.' });
+  }
+
+  if (!isValidFullName(fullName)) {
+    return res.status(400).json({ error: 'Tên phải có từ 2 đến 100 ký tự.' });
   }
 
   try {

@@ -2,7 +2,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import { Bell, CircleHelp, LayoutDashboard, LogOut, Music, Plus, Search, ShoppingBag, Ticket, Users } from 'lucide-react';
+import { Bell, CircleHelp, LayoutDashboard, LogOut, Music, Plus, Search, ShoppingBag, Ticket, Users, ShieldCheck } from 'lucide-react';
 import { getUserDisplayName } from '../utils/user';
 import { API_BASE_URL } from '../utils/constants';
 import adminService from '../services/adminService';
@@ -23,7 +23,10 @@ export default function AdminLayout() {
     { path: '/admin/concerts', icon: Music, label: t('admin.concerts') },
     { path: '/admin/artists', icon: Users, label: 'Nghệ sĩ' },
     { path: '/admin/guests', icon: Users, label: t('admin.guests') },
-    ...(user?.role === 'ADMIN' ? [{ path: '/admin/users', icon: Users, label: t('admin.users') }] : []),
+    ...(user?.role === 'ADMIN' ? [
+      { path: '/admin/users', icon: Users, label: t('admin.users') },
+      { path: '/admin/checkers', icon: ShieldCheck, label: 'Checker Staff' }
+    ] : []),
     { path: '/admin/orders', icon: ShoppingBag, label: t('admin.orders') },
   ];
 

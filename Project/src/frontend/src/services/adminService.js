@@ -142,6 +142,36 @@ const adminService = {
     formData.append('pdf', file);
     return api.upload(`/artists/${id}/upload-pdf`, formData);
   },
+
+  // Checker Staff Management
+  async listCheckers(page = 1, limit = 20) {
+    const res = await api.get('/admin/checkers', { params: { page, limit } });
+    return res;
+  },
+
+  async getCheckerConcerts(checkerId) {
+    return api.get(`/admin/checkers/${checkerId}/concerts`);
+  },
+
+  async assignCheckerConcerts(checkerId, concertIds) {
+    return api.post(`/admin/checkers/${checkerId}/assign-concerts`, { concertIds });
+  },
+
+  async removeCheckerConcert(checkerId, concertId) {
+    return api.delete(`/admin/checkers/${checkerId}/concerts/${concertId}`);
+  },
+
+  async createCheckerUser(data) {
+    return api.post('/admin/users', data);
+  },
+
+  async getAllConcerts() {
+    const res = await api.get('/concerts', { params: { limit: 1000 } });
+    // Handle both possible response formats
+    if (res.concerts) return { concerts: res.concerts };
+    if (res.data?.concerts) return { concerts: res.data.concerts };
+    return { concerts: [] };
+  },
 };
 
 export default adminService;
