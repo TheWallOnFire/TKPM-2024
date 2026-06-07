@@ -20,11 +20,24 @@ export default function ConcertListPage() {
   const search = searchParams.get('search') || '';
   const isAdmin = user?.role === 'ADMIN';
 
+  const [concertFilter, setConcertFilter] = useState('ALL');
+
+  const isOngoing = (concert) => {
+    const now = new Date();
+    const eventDate = new Date(concert.eventDate || concert.date);
+    return eventDate.toDateString() === now.toDateString();
+  };
+
   const loadConcerts = () => {
     setLoading(true);
     adminService.getManagedConcerts()
       .then(d => {
-        const rows = d.events || [];
+        let rows = d.events || [];
+        if (concertFilter === 'ONGOING') {
+          rows = rows.filter(isOngoing);
+        } else if (concertFilter === 'ON_SALE') {
+          rows = rows.filter(c => c.status === 'ON_SALE');
+        }
         const normalizedSearch = search.trim().toLowerCase();
         setConcerts(normalizedSearch
           ? rows.filter(c => `${c.title} ${c.venue} ${c.status}`.toLowerCase().includes(normalizedSearch))
@@ -36,7 +49,7 @@ export default function ConcertListPage() {
 
   useEffect(() => {
     loadConcerts();
-  }, [search]);
+  }, [search, concertFilter]);
 
   const handleApproval = async (concertId, status) => {
     setApprovingId(concertId);
@@ -104,6 +117,20 @@ export default function ConcertListPage() {
         </Link>
       </div>
 
+      <div className="flex flex-wrap gap-3 items-center rounded-2xl border border-outline-variant bg-surface p-4 shadow-sm">
+        <span className="text-sm font-semibold text-on-surface-variant">Filter:</span>
+        {['ALL', 'ONGOING', 'ON_SALE'].map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setConcertFilter(value)}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${concertFilter === value ? 'bg-primary text-primary-text' : 'bg-surface-container text-on-surface hover:bg-primary/10'}`}
+          >
+            {value === 'ALL' ? 'Tất cả' : value === 'ONGOING' ? 'Đang diễn ra' : 'Đang bán vé'}
+          </button>
+        ))}
+      </div>
+
       <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[900px]">
@@ -129,7 +156,15 @@ export default function ConcertListPage() {
                 return (
                   <tr key={c.id} className="hover:bg-surface-container/30 transition-colors">
                     <td className="py-4 px-6">
-                      <div className="font-sora font-bold text-on-surface text-base mb-1">{c.title}</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="font-sora font-bold text-on-surface text-base mb-1">{c.title}</div>
+                        {isOngoing(c) && (
+                          <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Đang diễn ra</span>
+                        )}
+                        {c.status === 'ON_SALE' && (
+                          <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold bg-primary/10 text-primary border border-primary/20">Đang bán vé</span>
+                        )}
+                      </div>
                       <div className="flex flex-col gap-1 text-xs font-medium text-on-surface-variant">
                         <span className="flex items-center gap-1"><Calendar size={12} /> {formatDate(c.eventDate || c.date)}</span>
                         <span className="flex items-center gap-1"><MapPin size={12} /> {c.venue}</span>

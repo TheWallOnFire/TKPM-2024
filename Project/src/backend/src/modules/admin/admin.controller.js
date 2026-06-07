@@ -517,6 +517,74 @@ exports.updateUserStatus = async (req, res) => {
 };
 
 /**
+ * PUT /api/admin/users/:id
+ * Update user basic info and profile
+ */
+exports.updateUser = async (req, res) => {
+  const { id } = req.params;
+  const { email, fullName, phone } = req.body;
+
+  if (!uuidRegex.test(id)) return res.status(400).json({ error: 'Invalid user id.' });
+
+  try {
+    const user = await User.findByPk(id, { include: [{ model: UserProfile, as: 'profile' }] });
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    // Check email uniqueness
+    if (email && email !== user.email) {
+      const exists = await User.findOne({ where: { email } });
+      if (exists) return res.status(409).json({ error: 'Email already in use.' });
+    }
+
+    await sequelize.transaction(async (t) => {
+      if (email) user.email = email;
+      await user.save({ transaction: t });
+
+      if (user.profile) {
+        if (typeof fullName !== 'undefined') user.profile.fullName = fullName;
+        if (typeof phone !== 'undefined') user.profile.phone = phone;
+        await user.profile.save({ transaction: t });
+      } else {
+        await UserProfile.create({ userId: user.id, fullName: fullName || null, phone: phone || null }, { transaction: t });
+      }
+    });
+
+    return res.json({ message: 'User updated successfully.' });
+  } catch (err) {
+    console.error('[Admin] Update user error:', err);
+    return res.status(500).json({ error: 'Server error while updating user.' });
+  }
+};
+
+/**
+ * DELETE /api/admin/users/:id
+ * Delete a user account
+ */
+exports.deleteUser = async (req, res) => {
+  const { id } = req.params;
+  if (!uuidRegex.test(id)) return res.status(400).json({ error: 'Invalid user id.' });
+
+  try {
+    const user = await User.findByPk(id);
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+
+    await sequelize.transaction(async (t) => {
+      await UserProfile.destroy({ where: { userId: id }, transaction: t });
+      // Destroy assignments
+      if (require('../../models').CheckerAssignment) {
+        await require('../../models').CheckerAssignment.destroy({ where: { checkerId: id }, transaction: t });
+      }
+      await User.destroy({ where: { id }, transaction: t });
+    });
+
+    return res.json({ message: 'User deleted successfully.' });
+  } catch (err) {
+    console.error('[Admin] Delete user error:', err);
+    return res.status(500).json({ error: 'Server error while deleting user.' });
+  }
+};
+
+/**
  * GET /api/admin/orders
  */
 exports.listOrders = async (req, res) => {

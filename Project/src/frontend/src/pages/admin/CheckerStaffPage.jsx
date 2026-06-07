@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Plus, Search, Trash2, Zap } from 'lucide-react';
 import toast from 'react-hot-toast';
 import adminService from '../../services/adminService';
@@ -13,6 +14,7 @@ const STATUS_BADGE = {
 
 export default function CheckerStaffPage() {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const [checkers, setCheckers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -300,7 +302,7 @@ export default function CheckerStaffPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm">
-                      {editingCheckerId === checker.id ? (
+                        {editingCheckerId === checker.id ? (
                         <div className="space-y-2 max-h-48 overflow-y-auto">
                           {upcomingConcerts.map((concert) => (
                             <label key={concert.id} className="flex items-center gap-2 cursor-pointer">
@@ -363,19 +365,12 @@ export default function CheckerStaffPage() {
                             Cancel
                           </button>
                         </div>
-                      ) : (
+                        ) : (
                         <button
-                          onClick={() => {
-                            setEditingCheckerId(checker.id);
-                            setSelectedConcerts({
-                              ...selectedConcerts,
-                              [checker.id]: (checker.assignedConcerts || []).map(c => c.id)
-                            });
-                          }}
+                          onClick={() => navigate(`/admin/checkers/${checker.id}`)}
                           className="flex items-center gap-1 rounded bg-primary/20 text-primary px-3 py-1 text-xs font-semibold hover:bg-primary/30 transition"
                         >
-                          <Zap size={14} />
-                          Assign
+                          <span className="text-xs font-semibold">Manage</span>
                         </button>
                       )}
                     </td>

@@ -93,6 +93,8 @@ router.get('/users/summary', authenticateToken, authorize('ADMIN'), adminControl
 router.post('/users', authenticateToken, authorize('ADMIN'), adminController.createUser);
 router.get('/users', authenticateToken, authorize('ADMIN'), adminController.listUsers);
 router.patch('/users/:id/status', authenticateToken, authorize('ADMIN'), adminController.updateUserStatus);
+router.put('/users/:id', authenticateToken, authorize('ADMIN'), adminController.updateUser);
+router.delete('/users/:id', authenticateToken, authorize('ADMIN'), adminController.deleteUser);
 
 /**
  * @openapi

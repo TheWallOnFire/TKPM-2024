@@ -169,6 +169,14 @@ const adminService = {
     return api.post('/admin/users', data);
   },
 
+  async updateUser(userId, data) {
+    return api.put(`/admin/users/${userId}`, data);
+  },
+
+  async deleteUser(userId) {
+    return api.delete(`/admin/users/${userId}`);
+  },
+
   async getAllConcerts() {
     const res = await api.get('/concerts', { params: { limit: 1000 } });
     // Handle both possible response formats
