@@ -73,10 +73,15 @@ function validateConcertPayload(payload) {
 // POST /api/concerts/:id/import-guests
 exports.importGuests = async (req, res) => {
   const concertId = req.params.id;
+  const { sponsorId, ticketTypeId } = req.body;
   const file = req.file;
 
   if (!file) {
     return res.status(400).json({ error: 'Missing CSV file. Please upload using the field name "csv".' });
+  }
+
+  if (!ticketTypeId) {
+    return res.status(400).json({ error: 'Missing ticketTypeId. Vui lòng chọn loại vé (ví dụ VIP) cho danh sách này.' });
   }
 
   try {
@@ -94,6 +99,8 @@ exports.importGuests = async (req, res) => {
     const job = await csvQueue.add('process-csv-guests', {
       filePath: file.path,
       concertId: concert.id,
+      sponsorId: sponsorId || null,
+      ticketTypeId: ticketTypeId,
       batchId
     });
 
@@ -266,44 +273,44 @@ exports.listConcerts = async (req, res) => {
     // 3. Concert Status
     if (concertStatus) {
       switch (concertStatus.toUpperCase()) {
-      case 'FUTURE':
-        whereClause.event_date = { gt: next24h };
-        break;
-      case 'SOON':
-        whereClause.event_date = { gte: now, lte: next24h };
-        break;
-      case 'ONGOING':
-        whereClause.event_date = { lte: now };
-        whereClause.end_time = { gte: now };
-        break;
-      case 'ENDED':
-        whereClause.OR = [
-          { end_time: { lt: now } },
-          {
-            end_time: null,
-            event_date: { lt: new Date(now.getTime() - 5 * 60 * 60 * 1000) }
-          }
-        ];
-        break;
+        case 'FUTURE':
+          whereClause.event_date = { gt: next24h };
+          break;
+        case 'SOON':
+          whereClause.event_date = { gte: now, lte: next24h };
+          break;
+        case 'ONGOING':
+          whereClause.event_date = { lte: now };
+          whereClause.end_time = { gte: now };
+          break;
+        case 'ENDED':
+          whereClause.OR = [
+            { end_time: { lt: now } },
+            {
+              end_time: null,
+              event_date: { lt: new Date(now.getTime() - 5 * 60 * 60 * 1000) }
+            }
+          ];
+          break;
       }
     }
 
     // 4. Ticket Status
     if (ticketStatus) {
       switch (ticketStatus.toUpperCase()) {
-      case 'NOT_OPEN':
-        whereClause.sale_start_date = { gt: now };
-        break;
-      case 'ON_SALE':
-        whereClause.sale_start_date = { lte: now };
-        whereClause.sale_end_date = { gte: now };
-        break;
-      case 'SOLD_OUT':
-        // Ignored in 3NF to avoid complex joins
-        break;
-      case 'CLOSED':
-        whereClause.sale_end_date = { lt: now };
-        break;
+        case 'NOT_OPEN':
+          whereClause.sale_start_date = { gt: now };
+          break;
+        case 'ON_SALE':
+          whereClause.sale_start_date = { lte: now };
+          whereClause.sale_end_date = { gte: now };
+          break;
+        case 'SOLD_OUT':
+          // Ignored in 3NF to avoid complex joins
+          break;
+        case 'CLOSED':
+          whereClause.sale_end_date = { lt: now };
+          break;
       }
     }
 

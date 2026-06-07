@@ -50,6 +50,18 @@ export async function addTickets(tickets) {
   });
 }
 
+export async function clearTickets() {
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['tickets'], 'readwrite');
+    const store = transaction.objectStore('tickets');
+    const request = store.clear();
+    
+    request.onsuccess = () => resolve(true);
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
 export async function checkInTicketOffline(qrCode, checkerId) {
   const db = await initDB();
   return new Promise((resolve, reject) => {

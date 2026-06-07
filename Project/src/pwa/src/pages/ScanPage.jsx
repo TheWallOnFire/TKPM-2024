@@ -1,14 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { addTickets, checkInTicketOffline, getOutboxAll } from '../db/indexedDB';
+import { addTickets, checkInTicketOffline, getOutboxAll, getAuthToken } from '../db/indexedDB';
 import QRScanner from '../QRScanner';
 
-function ScanPage({ onScanComplete }) {
+function ScanPage({ onScanComplete, selectedConcert }) {
   const [scanInput, setScanInput] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [scanMode, setScanMode] = useState('camera');
   const [isProcessing, setIsProcessing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [searchResults, setSearchResults] = useState([]);
 
   // Use a ref so processQrCode doesn't need to re-create on every isProcessing change
   const isProcessingRef = useRef(false);
@@ -21,7 +22,7 @@ function ScanPage({ onScanComplete }) {
 
   useEffect(() => {
     refreshPending();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [refreshPending]);
 
   const processQrCode = useCallback(
     async (qrCode) => {
@@ -32,6 +33,7 @@ function ScanPage({ onScanComplete }) {
       setIsProcessing(true);
       setErrorMessage('');
       setScanResult(null);
+      setSearchResults([]); // Clear search results on check-in
 
       try {
         const ticket = await checkInTicketOffline(code, 'checker_1');
@@ -51,12 +53,52 @@ function ScanPage({ onScanComplete }) {
         setIsProcessing(false);
       }
     },
-    [refreshPending],
+    [refreshPending]
   );
 
-  const handleManualSubmit = (e) => {
+  const handleManualSubmit = async (e) => {
     e.preventDefault();
-    processQrCode(scanInput);
+    const code = scanInput.trim();
+    if (!code) return;
+
+    if (code.startsWith('QR_') || code.length > 20) {
+      // Looks like a QR code or UUID
+      processQrCode(code);
+    } else {
+      // Treat as name/phone search online
+      setIsProcessing(true);
+      setErrorMessage('');
+      setScanResult(null);
+      setSearchResults([]);
+      
+      try {
+        const token = await getAuthToken();
+        const concertParam = selectedConcert ? `&concertId=${selectedConcert.id}` : '';
+        const url = `${import.meta.env.VITE_API_URL}/api/checkin/search?query=${encodeURIComponent(code)}${concertParam}`;
+        const res = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Lỗi tra cứu từ máy chủ.');
+        
+        if (data.results && data.results.length > 0) {
+          setSearchResults(data.results);
+        } else {
+          setErrorMessage('Không tìm thấy khách mời nào phù hợp.');
+        }
+      } catch (err) {
+        if (err.name === 'TypeError') {
+          setErrorMessage('Lỗi mạng: Không thể kết nối tới máy chủ để tra cứu.');
+        } else {
+          setErrorMessage('Lỗi tra cứu: ' + err.message);
+        }
+      } finally {
+        setIsProcessing(false);
+      }
+    }
   };
 
   const handleCameraError = (msg) => {
@@ -80,7 +122,7 @@ function ScanPage({ onScanComplete }) {
 
       {/* Mode toggle */}
       <div style={styles.modeToggle}>
-        <button style={{ ...styles.modeBtn, ...(scanMode === 'camera' ? styles.modeBtnActive : {}) }} onClick={() => setScanMode('camera')}>
+        <button style={{ ...styles.modeBtn, ...(scanMode === 'camera' ? styles.modeBtnActive : {}) }} onClick={() => { setScanMode('camera'); setSearchResults([]); }}>
 					📷&nbsp; Camera
         </button>
         <button style={{ ...styles.modeBtn, ...(scanMode === 'manual' ? styles.modeBtnActive : {}) }} onClick={() => setScanMode('manual')}>
@@ -101,7 +143,7 @@ function ScanPage({ onScanComplete }) {
         <form onSubmit={handleManualSubmit} style={styles.manualForm}>
           <input
             type="text"
-            placeholder="Nhập mã QR  (VD: QR_SVIP_001)"
+            placeholder="Nhập mã QR, tên hoặc SĐT khách mời..."
             value={scanInput}
             onChange={(e) => setScanInput(e.target.value)}
             style={styles.input}
@@ -109,9 +151,35 @@ function ScanPage({ onScanComplete }) {
             autoComplete="off"
           />
           <button type="submit" disabled={isProcessing} style={{ ...styles.submitBtn, opacity: isProcessing ? 0.65 : 1 }}>
-            {isProcessing ? 'Đang xử lý…' : 'Xác nhận quét'}
+            {isProcessing ? 'Đang xử lý…' : 'Tra cứu / Xác nhận'}
           </button>
         </form>
+      )}
+
+      {/* ── Search Results ── */}
+      {searchResults.length > 0 && (
+        <div style={styles.searchResults}>
+          <h4 style={styles.resultsTitle}>Kết quả tra cứu ({searchResults.length}):</h4>
+          {searchResults.map(result => (
+            <div key={result.id} style={styles.resultItem}>
+              <div style={styles.resultInfo}>
+                <p style={styles.resultName}>{result.guestName}</p>
+                <p style={styles.resultSub}>SĐT: {result.guestPhone || 'N/A'}</p>
+                <p style={styles.resultSub}>Nhãn hàng: {result.sponsorName || 'N/A'} - {result.ticketType}</p>
+                {result.status === 'USED' && <span style={styles.usedBadge}>Đã check-in</span>}
+              </div>
+              {result.status !== 'USED' && (
+                <button 
+                  onClick={() => processQrCode(result.qrCode)}
+                  disabled={isProcessing}
+                  style={styles.checkinBtn}
+                >
+                  Check-in
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
       )}
 
       {/* ── Result: success ── */}
@@ -240,6 +308,65 @@ const styles = {
     boxShadow: '0 4px 16px rgba(6, 182, 212, 0.3)',
     transition: 'transform 0.1s',
   },
+  searchResults: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.75rem',
+    background: 'var(--surface-elevated)',
+    padding: '1rem',
+    borderRadius: '16px',
+    border: '1px solid var(--border-color)',
+  },
+  resultsTitle: {
+    margin: '0 0 0.5rem 0',
+    fontSize: '0.95rem',
+    color: 'var(--text-primary)',
+  },
+  resultItem: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '0.75rem',
+    background: 'var(--surface-color)',
+    borderRadius: '12px',
+    border: '1px solid var(--border-color)',
+  },
+  resultInfo: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+  },
+  resultName: {
+    margin: 0,
+    fontWeight: 700,
+    fontSize: '0.95rem',
+    color: 'var(--primary-color)',
+  },
+  resultSub: {
+    margin: 0,
+    fontSize: '0.8rem',
+    color: 'var(--text-secondary)',
+  },
+  usedBadge: {
+    display: 'inline-block',
+    marginTop: '4px',
+    padding: '2px 8px',
+    fontSize: '0.7rem',
+    fontWeight: 600,
+    background: 'var(--error-bg)',
+    color: '#ffb3b3',
+    borderRadius: '8px',
+  },
+  checkinBtn: {
+    padding: '0.5rem 1rem',
+    background: 'var(--success-color)',
+    color: '#fff',
+    border: 'none',
+    borderRadius: '8px',
+    fontSize: '0.85rem',
+    fontWeight: 700,
+    cursor: 'pointer',
+  },
   resultSuccess: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -301,3 +428,4 @@ const styles = {
 };
 
 export default ScanPage;
+

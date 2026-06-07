@@ -6,6 +6,7 @@ const { authenticateToken, authorize } = require('../../middleware/auth.middlewa
 router.get('/events', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.listCheckinEvents);
 router.get('/recent', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.getRecentScans);
 router.get('/offline-bundle/:concertId', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.getOfflineBundle);
+router.get('/search', authenticateToken, authorize('CHECKER', 'ADMIN', 'ORGANIZER'), checkinController.searchTickets);
 
 /**
  * @openapi

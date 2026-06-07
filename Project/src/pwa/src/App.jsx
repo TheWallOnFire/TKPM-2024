@@ -1,13 +1,20 @@
 import { useState, useEffect, useCallback } from 'react';
-import { initDB, getOutboxAll } from './db/indexedDB';
+import { initDB, getOutboxAll, clearTickets, addTickets, getAuthToken } from './db/indexedDB';
 import ScanPage from './pages/ScanPage';
 import HistoryPage from './pages/HistoryPage';
+import GuestListPage from './pages/GuestListPage';
+import ConcertListPage from './pages/ConcertListPage';
+import LoginPage from './pages/LoginPage';
 import NetworkStatusBanner from './components/NetworkStatusBanner';
 
 function App() {
   const [activeTab, setActiveTab] = useState('scan');
   const [onlineStatus, setOnlineStatus] = useState(navigator.onLine);
   const [outboxCount, setOutboxCount] = useState(0);
+  const [selectedConcert, setSelectedConcert] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  
   // syncState drives the network banner's sync-progress text
   // null | { status: 'syncing' | 'success' | 'error' | 'skip', count?: number }
   const [syncState, setSyncState] = useState(null);
@@ -18,7 +25,14 @@ function App() {
   }, []);
 
   useEffect(() => {
-    initDB().then(() => refreshBadge());
+    initDB().then(async () => {
+      refreshBadge();
+      const token = await getAuthToken();
+      if (token) {
+        setIsAuthenticated(true);
+      }
+      setIsAuthLoading(false);
+    });
 
     const handleOnline = () => setOnlineStatus(true);
     const handleOffline = () => {
@@ -54,11 +68,87 @@ function App() {
     };
   }, [refreshBadge]);
 
+  const handleSelectConcert = async (concert) => {
+    setSelectedConcert(concert);
+    if (onlineStatus) {
+      setSyncState({ status: 'syncing' });
+      try {
+        await clearTickets();
+        const token = await getAuthToken();
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/checkin/offline-bundle/${concert.id}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (res.ok && data.tickets) {
+          // Normalize API response for indexedDB
+          const ticketsToSave = data.tickets.map(t => ({
+            id: t.id,
+            qr_code: t.qrCode,
+            status: t.status,
+            checked_in_at: t.checkedInAt
+          }));
+          await addTickets(ticketsToSave);
+          setSyncState({ status: 'success', count: ticketsToSave.length });
+        } else {
+          throw new Error(data.error || 'Failed to fetch bundle');
+        }
+      } catch (err) {
+        console.error('Offline bundle fetch error:', err);
+        setSyncState({ status: 'error', message: 'Không thể tải dữ liệu offline.' });
+      }
+    }
+  };
+
+  const handleBackToConcerts = () => {
+    setSelectedConcert(null);
+  };
+
+  const handleLogout = async () => {
+    await clearTickets(); // Security measure
+    await import('./db/indexedDB').then(m => m.setAuthToken(null));
+    setIsAuthenticated(false);
+    setSelectedConcert(null);
+  };
+
+  if (isAuthLoading) {
+    return (
+      <div style={appStyles.shell}>
+        <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
+          Đang kiểm tra đăng nhập...
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginPage onLoginSuccess={() => setIsAuthenticated(true)} />;
+  }
+
+  if (!selectedConcert) {
+    return (
+      <div style={appStyles.shell}>
+        <header style={appStyles.header}>
+          <span style={appStyles.headerTitle}>🎫 TicketBox Check-in</span>
+          <button onClick={handleLogout} style={appStyles.logoutBtn}>
+            Đăng xuất
+          </button>
+        </header>
+        <NetworkStatusBanner onlineStatus={onlineStatus} syncState={syncState} />
+        <main style={appStyles.content}>
+          <ConcertListPage onSelectConcert={handleSelectConcert} />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div style={appStyles.shell}>
       {/* ── Header ── */}
       <header style={appStyles.header}>
-        <span style={appStyles.headerTitle}>🎫 TicketBox</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <button onClick={handleBackToConcerts} style={appStyles.backBtn}>❮</button>
+          <span style={appStyles.headerTitle} className="truncate">{selectedConcert.title}</span>
+        </div>
         <div style={appStyles.statusPill}>
           <div 
             style={{ 
@@ -77,13 +167,15 @@ function App() {
 
       {/* ── Page content ── */}
       <main style={appStyles.content}>
-        {activeTab === 'scan' && <ScanPage onScanComplete={refreshBadge} />}
-        {activeTab === 'history' && <HistoryPage onlineStatus={onlineStatus} onRefreshBadge={refreshBadge} />}
+        {activeTab === 'scan' && <ScanPage onScanComplete={refreshBadge} selectedConcert={selectedConcert} />}
+        {activeTab === 'history' && <HistoryPage onlineStatus={onlineStatus} onRefreshBadge={refreshBadge} selectedConcert={selectedConcert} />}
+        {activeTab === 'guests' && <GuestListPage onlineStatus={onlineStatus} onRefreshBadge={refreshBadge} selectedConcert={selectedConcert} />}
       </main>
 
       {/* ── Bottom navigation ── */}
       <nav style={appStyles.bottomNav}>
         <NavTab icon="📷" label="Quét QR" active={activeTab === 'scan'} onClick={() => setActiveTab('scan')} />
+        <NavTab icon="👥" label="Khách mời" active={activeTab === 'guests'} onClick={() => setActiveTab('guests')} />
         <NavTab icon="📋" label="Lịch sử" active={activeTab === 'history'} badge={outboxCount} onClick={() => setActiveTab('history')} />
       </nav>
     </div>
@@ -129,11 +221,39 @@ const appStyles = {
     borderBottom: '1px solid var(--border-color)',
   },
   headerTitle: {
-    fontFamily: "'Outfit', sans-serif",
+    fontFamily: '\'Outfit\', sans-serif',
     fontWeight: 700,
     fontSize: '1.2rem',
     letterSpacing: '0.02em',
     color: 'var(--primary-color)',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    maxWidth: '200px',
+  },
+  backBtn: {
+    background: 'var(--surface-elevated)',
+    border: '1px solid var(--border-color)',
+    color: 'var(--text-primary)',
+    width: '32px',
+    height: '32px',
+    borderRadius: '16px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    cursor: 'pointer',
+    fontSize: '1rem',
+  },
+  logoutBtn: {
+    background: 'rgba(239, 68, 68, 0.15)',
+    color: 'var(--error-color)',
+    border: '1px solid rgba(239, 68, 68, 0.3)',
+    padding: '0.4rem 0.8rem',
+    borderRadius: '16px',
+    fontSize: '0.8rem',
+    fontWeight: '600',
+    cursor: 'pointer',
+    fontFamily: '\'Outfit\', sans-serif'
   },
   statusPill: {
     display: 'flex',

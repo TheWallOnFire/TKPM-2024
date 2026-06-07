@@ -615,3 +615,90 @@ exports.getOfflineBundle = async (req, res) => {
     return res.status(500).json({ error: 'Server error while loading offline bundle.' });
   }
 };
+
+/**
+ * GET /api/checkin/search
+ * ADMIN, CHECKER — Tra cứu thủ công (Manual Search) khách mời theo tên hoặc số điện thoại
+ */
+exports.searchTickets = async (req, res) => {
+  const { concertId, query } = req.query;
+
+  if (!query) {
+    return res.status(400).json({ error: 'query is required.' });
+  }
+
+  try {
+    let allowedConcertIds = [];
+    if (concertId) {
+      if (!(await canCheckConcert(req, concertId))) {
+        return res.status(403).json({ error: 'You are not assigned to this concert.' });
+      }
+      allowedConcertIds = [concertId];
+    } else {
+      const ids = await getAllowedConcertIds(req);
+      if (Array.isArray(ids)) {
+        allowedConcertIds = ids;
+      } else {
+        // ADMIN can see all if concertId is not provided, but we might want to restrict to recent ones
+        allowedConcertIds = null;
+      }
+    }
+
+    const whereClause = {
+      guestListId: { [Op.not]: null },
+      [Op.or]: [
+        { guestName: { [Op.iLike]: `%${query}%` } },
+        { guestPhone: { [Op.iLike]: `%${query}%` } }
+      ]
+    };
+
+    const guestListWhere = {};
+    if (allowedConcertIds !== null) {
+      guestListWhere.concertId = { [Op.in]: allowedConcertIds.length ? allowedConcertIds : [null] };
+    }
+
+    // Find tickets where guestListId is NOT NULL and guest_name or guest_phone matches the query
+    const tickets = await Ticket.findAll({
+      where: whereClause,
+      include: [
+        {
+          model: GuestList,
+          as: 'guestList',
+          where: guestListWhere,
+          include: [{ model: require('../../models').Sponsor, as: 'sponsor', attributes: ['name'] }]
+        },
+        { model: TicketType, attributes: ['name', 'zoneId'] }
+      ],
+      limit: 20
+    });
+
+    const results = await Promise.all(tickets.map(async t => {
+      let avatarUrl = null;
+      if (t.guestEmail) {
+        const user = await User.findOne({ 
+          where: { email: t.guestEmail }, 
+          include: [{ model: UserProfile, as: 'profile', attributes: ['avatar'] }] 
+        });
+        if (user && user.profile) {
+          avatarUrl = user.profile.avatar;
+        }
+      }
+      return {
+        id: t.id,
+        qrCode: t.qrCode,
+        guestName: t.guestName,
+        guestPhone: t.guestPhone,
+        guestEmail: t.guestEmail,
+        status: t.status,
+        sponsorName: t.guestList && t.guestList.sponsor ? t.guestList.sponsor.name : null,
+        ticketType: t.TicketType ? t.TicketType.name : null,
+        avatar: avatarUrl
+      };
+    }));
+
+    return res.json({ results });
+  } catch (err) {
+    console.error('[CheckIn] Search error:', err);
+    return res.status(500).json({ error: 'Server error while searching tickets.' });
+  }
+};

@@ -155,100 +155,96 @@ const emailWorker = new Worker('email-queue', async (job) => {
 
 // 2. Worker for CSV Guest List Import
 const csvWorker = new Worker('csv-import-queue', async (job) => {
-  const { filePath, concertId, batchId } = job.data;
+  const { filePath, concertId, sponsorId, ticketTypeId } = job.data;
   console.log(`[CSV Worker] Processing job ${job.id}: Import file ${filePath} for concert ${concertId}`);
 
   if (!fs.existsSync(filePath)) {
     throw new Error(`CSV file not found at path: ${filePath}`);
   }
 
-  const transaction = await sequelize.transaction();
-  try {
-    const csvContent = fs.readFileSync(filePath, 'utf8');
-    const lines = csvContent.split(/\r?\n/);
-    if (lines.length <= 1) {
-      return { success: true, importedCount: 0, message: 'Empty CSV file or header only' };
-    }
+  const csv = require('csv-parser');
+  const crypto = require('crypto');
+  const guests = [];
 
-    // Parse header row to get indices
-    const header = lines[0].split(',').map(col => col.trim().toLowerCase());
-    const nameIdx = header.indexOf('guest_name');
-    const emailIdx = header.indexOf('guest_email');
-    const phoneIdx = header.indexOf('guest_phone');
-    const sponsorIdx = header.indexOf('sponsor_name');
-    const zoneIdx = header.indexOf('zone');
+  return new Promise((resolve, reject) => {
+    fs.createReadStream(filePath)
+      .pipe(csv())
+      .on('data', (data) => {
+        // Find column regardless of exact case/spaces
+        const getCol = (keyName) => {
+          const key = Object.keys(data).find(k => k.trim().toLowerCase() === keyName.toLowerCase());
+          return key ? data[key].trim() : '';
+        };
 
-    if (nameIdx === -1) {
-      throw new Error("CSV must contain a 'guest_name' column");
-    }
+        const name = getCol('tên') || getCol('guest_name') || getCol('name') || getCol('ten');
+        const email = getCol('email') || getCol('guest_email');
+        const phone = getCol('sđt') || getCol('guest_phone') || getCol('phone') || getCol('sdt');
 
-    const guestListsToInsert = [];
-    const usersToCreate = [];
+        if (name) {
+          guests.push({ guestName: name, guestEmail: email, guestPhone: phone });
+        }
+      })
+      .on('end', async () => {
+        const transaction = await sequelize.transaction();
+        try {
+          if (guests.length === 0) {
+            await transaction.rollback();
+            return resolve({ success: true, importedCount: 0, message: 'No valid guests found' });
+          }
 
-    for (let i = 1; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
+          // 1. Create GuestList record
+          const guestList = await GuestList.create({
+            concertId,
+            sponsorId: sponsorId || null,
+            totalQuota: guests.length,
+            importedCount: guests.length,
+            status: 'COMPLETED'
+          }, { transaction });
 
-      const cols = line.split(',').map(col => col.trim());
-      const guestName = cols[nameIdx];
-      const guestEmail = emailIdx !== -1 ? cols[emailIdx] : '';
-      const guestPhone = phoneIdx !== -1 ? cols[phoneIdx] : '';
-      const sponsorName = sponsorIdx !== -1 ? cols[sponsorIdx] : '';
-      const zone = zoneIdx !== -1 ? (cols[zoneIdx] || 'VIP') : 'VIP';
+          // 2. Bulk Create Tickets
+          const ticketsToInsert = guests.map((guest) => ({
+            ticketTypeId: ticketTypeId,
+            guestListId: guestList.id,
+            guestName: guest.guestName,
+            guestEmail: guest.guestEmail,
+            guestPhone: guest.guestPhone,
+            qrCode: crypto.randomUUID(),
+            status: 'UNUSED'
+          }));
 
-      if (!guestName) continue;
+          await Ticket.bulkCreate(ticketsToInsert, { transaction });
 
-      const normEmail = guestEmail ? guestEmail.toLowerCase().trim() : `guest_${Date.now()}_${i}@ticketbox.local`;
-      
-      let user = await User.findOne({ where: { email: normEmail }, transaction });
-      if (!user) {
-        user = await User.create({
-          email: normEmail,
-          passwordHash: 'none',
-          role: 'AUDIENCE',
-          phone: guestPhone || null,
-          status: 'ACTIVE'
-        }, { transaction });
-        
-        await UserProfile.create({
-          userId: user.id,
-          fullName: guestName
-        }, { transaction });
-      }
+          await transaction.commit();
+          console.log(`[CSV Worker] Successfully imported ${guests.length} guests for concert ${concertId}`);
 
-      guestListsToInsert.push({
-        concertId,
-        userId: user.id,
-        status: 'PENDING',
-        notes: JSON.stringify({ sponsorName, zone, guestPhone, importedAt: new Date() })
-      });
-    }
+          // Optional: Enqueue email job for guests with email
+          const { emailQueue } = require('../config/queue');
+          for (const t of ticketsToInsert) {
+            if (t.guestEmail) {
+              await emailQueue.add('send-ticket-email', {
+                email: t.guestEmail,
+                subject: `Your VIP Ticket - ${t.guestName}`,
+                content: `Kính chào ${t.guestName},\n\nĐây là mã QR vé tham dự sự kiện của bạn: ${t.qrCode}.\nVui lòng xuất trình mã này tại quầy soát vé VIP.\n\nTrân trọng,`
+              });
+            }
+          }
 
-    const batchSize = 500;
-    let insertedCount = 0;
-    for (let i = 0; i < guestListsToInsert.length; i += batchSize) {
-      const batch = guestListsToInsert.slice(i, i + batchSize);
-      await GuestList.bulkCreate(batch, { transaction });
-      insertedCount += batch.length;
-      await job.updateProgress(Math.min(100, Math.round((insertedCount / guestsToInsert.length) * 100)));
-    }
+          // Clean up temporary file
+          try {
+            fs.unlinkSync(filePath);
+          } catch (e) {
+            console.warn('[CSV Worker] Failed to delete temp CSV file:', e.message);
+          }
 
-    await transaction.commit();
-    console.log(`[CSV Worker] Successfully imported ${insertedCount} guests for concert ${concertId}`);
-
-    // Clean up temporary file
-    try {
-      fs.unlinkSync(filePath);
-    } catch (e) {
-      console.warn('[CSV Worker] Failed to delete temp CSV file:', e.message);
-    }
-
-    return { success: true, importedCount: insertedCount };
-  } catch (err) {
-    await transaction.rollback();
-    console.error('[CSV Worker] Error importing CSV:', err);
-    throw err;
-  }
+          resolve({ success: true, importedCount: guests.length });
+        } catch (err) {
+          await transaction.rollback();
+          console.error('[CSV Worker] Error importing CSV:', err);
+          reject(err);
+        }
+      })
+      .on('error', (error) => reject(error));
+  });
 }, { connection });
 
 // 3. Worker for AI Artist Bio Processing
@@ -265,7 +261,7 @@ const aiWorker = new Worker('ai-bio-queue', async (job) => {
     const dataBuffer = fs.readFileSync(filePath);
     const pdfData = await pdfParse(dataBuffer);
     const rawText = pdfData.text || '';
-    
+
     // Clean text
     const cleanText = rawText
       .replace(/\s+/g, ' ')
@@ -366,7 +362,7 @@ const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {
 
         const { ticketQueue } = require('../config/queue');
         await ticketQueue.add('generate-tickets', { orderId: order.id });
-        
+
         console.log(`[Order Expiry Worker] Order ${orderId} recovered. Enqueued ticket generation.`);
       } else {
         // Trường hợp A: Thực sự chưa trả tiền
@@ -379,7 +375,7 @@ const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {
           // Revert stock on Redis
           const redisKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
           await redis.incrby(redisKey, item.quantity);
-          
+
           // Revert user limit on Redis
           if (order.userId) {
             const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;

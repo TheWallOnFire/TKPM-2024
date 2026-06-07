@@ -63,7 +63,7 @@ function HistoryPage({ onlineStatus, onRefreshBadge }) {
       {/* ── Action bar ── */}
       <div style={styles.actionsRow}>
         <button onClick={refresh} disabled={loading} style={styles.refreshBtn}>
-					🔄 Làm mới
+          🔄 Làm mới
         </button>
         {outbox.length > 0 && onlineStatus && (
           <button onClick={handleSync} disabled={syncing} style={styles.syncBtn}>
@@ -97,7 +97,7 @@ function HistoryPage({ onlineStatus, onRefreshBadge }) {
         <section>
           <h3 style={styles.sectionTitle}>
             <span style={styles.sectionBadge}>{outbox.length}</span>
-						Chờ đồng bộ
+            Chờ đồng bộ
           </h3>
           <div style={styles.list}>
             {outbox.map((item) => (
@@ -154,7 +154,7 @@ function TicketCard({ qrCode, name, time, status }) {
         {name && <span style={cardStyles.ticketType}>{name}</span>}
         <span style={cardStyles.timestamp}>
           {new Date(time).toLocaleTimeString('vi-VN')}
-					&nbsp;·&nbsp;
+          &nbsp;·&nbsp;
           {new Date(time).toLocaleDateString('vi-VN')}
         </span>
       </div>
