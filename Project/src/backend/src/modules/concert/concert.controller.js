@@ -532,38 +532,47 @@ exports.getConcert = async (req, res) => {
  */
 exports.createConcert = async (req, res) => {
   const { title, description, artistIds, venue, address, eventDate, doorsOpen, endTime, coverImage, seatMapSvg, seatMapConfig, status, saleStartDate, saleEndDate, ticketTypes } = req.body;
+  const requestedStatus = adminManagedStatuses.includes(status) ? status : 'DRAFT';
+  const isDraft = requestedStatus === 'DRAFT';
 
-  const validationErrors = validateConcertPayload(req.body);
+  const validationErrors = isDraft ? [] : validateConcertPayload(req.body);
   if (validationErrors.length) {
     return res.status(400).json({ error: 'Concert information is incomplete.', details: validationErrors });
   }
 
-  if (!title || !venue || !eventDate || !saleStartDate) {
+  if (!title) {
+    return res.status(400).json({ error: 'title is required.' });
+  }
+
+  if (!isDraft && (!venue || !eventDate || !saleStartDate)) {
     return res.status(400).json({ error: 'Thiếu thông tin bắt buộc: title, venue, eventDate, saleStartDate.' });
   }
 
   const transaction = await require('../../models').sequelize.transaction();
 
   try {
-    let venueRecord = await require('../../models').Venue.findOne({ where: { name: venue } });
+    const draftEventDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const draftSaleStartDate = new Date();
+    const venueName = venue || 'Draft venue';
+    const venueAddress = address || 'Draft address';
+    let venueRecord = await require('../../models').Venue.findOne({ where: { name: venueName } });
     if (!venueRecord) {
-      venueRecord = await require('../../models').Venue.create({ name: venue, address: address || 'No address' }, { transaction });
+      venueRecord = await require('../../models').Venue.create({ name: venueName, address: venueAddress }, { transaction });
     }
 
-    const requestedStatus = adminManagedStatuses.includes(status) ? status : 'DRAFT';
     const nextStatus = isOrganizer(req) ? 'PENDING_REVIEW' : requestedStatus;
     const concert = await Concert.create({
       title,
       description: description || null,
       venueId: venueRecord.id,
-      eventDate: new Date(eventDate),
+      eventDate: eventDate ? new Date(eventDate) : draftEventDate,
       doorsOpen: doorsOpen ? new Date(doorsOpen) : null,
       endTime: endTime ? new Date(endTime) : null,
       coverImage: coverImage || null,
       seatMapSvg: seatMapSvg || null,
       seatMapConfig: seatMapConfig || null,
       status: nextStatus,
-      saleStartDate: new Date(saleStartDate),
+      saleStartDate: saleStartDate ? new Date(saleStartDate) : draftSaleStartDate,
       saleEndDate: saleEndDate ? new Date(saleEndDate) : null,
       createdBy: req.user.id
     }, { transaction });
