@@ -7,7 +7,6 @@ import { Toaster } from 'react-hot-toast';
 
 import MainLayout from './layouts/MainLayout';
 import AuthLayout from './layouts/AuthLayout';
-import AdminLayout from './admin/AdminLayout';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import RootErrorBoundary from './components/RootErrorBoundary/RootErrorBoundary';
 import { LoadingSpinner } from './components/LoadingSpinner/LoadingSpinner';
@@ -29,54 +28,10 @@ import ArtistDetailPage from './pages/public/ArtistDetailPage';
 import ConcertsPage from './pages/public/ConcertsPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
-import DashboardPage from './admin/pages/DashboardPage';
-import ConcertListPage from './admin/pages/ConcertListPage';
-import ConcertFormPage from './admin/pages/ConcertFormPage';
-import GuestListPage from './admin/pages/GuestListPage';
-import UserListPage from './admin/pages/UserListPage';
-import CheckerStaffPage from './admin/pages/CheckerStaffPage';
-import CheckerDetailPage from './admin/pages/CheckerDetailPage';
-import OrderListPage from './admin/pages/OrderListPage';
-import CheckinPage from './pages/checker/CheckinPage';
 import ForbiddenPage from './pages/ForbiddenPage';
 import NotFoundPage from './pages/NotFoundPage';
 import UserHomePage from './pages/public/UserHomePage';
 import MockPaymentPage from './pages/public/MockPaymentPage';
-import ArtistListPage from './admin/pages/ArtistListPage';
-import ArtistFormPage from './admin/pages/ArtistFormPage';
-import AdminLoginPage from './admin/pages/AdminLoginPage';
-
-function isLocalhostAdminHost() {
-  return ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
-}
-
-function AdminGuard() {
-  if (!isLocalhostAdminHost()) {
-    return <ForbiddenPage />;
-  }
-
-  return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'ORGANIZER']} loginPath="/admin/login">
-      <AdminLayout />
-    </ProtectedRoute>
-  );
-}
-
-function AdminOnlyGuard({ children }) {
-  return (
-    <ProtectedRoute allowedRoles={['ADMIN']}>
-      {children}
-    </ProtectedRoute>
-  );
-}
-
-function CheckerGuard({ children }) {
-  return (
-    <ProtectedRoute allowedRoles={['CHECKER']}>
-      {children}
-    </ProtectedRoute>
-  );
-}
 
 function AudienceGuard({ children }) {
   return (
@@ -160,40 +115,11 @@ const router = createBrowserRouter([
     ],
   },
   {
-    path: '/checkin',
-    element: <CheckerGuard><CheckinPage /></CheckerGuard>,
-    errorElement: <RootErrorBoundary />,
-  },
-  {
     element: <AuthLayout />,
     errorElement: <RootErrorBoundary />,
     children: [
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
-    ],
-  },
-  {
-    path: '/admin/login',
-    element: isLocalhostAdminHost() ? <AdminLoginPage /> : <ForbiddenPage />,
-    errorElement: <RootErrorBoundary />,
-  },
-  {
-    path: '/admin',
-    element: <AdminGuard />,
-    errorElement: <RootErrorBoundary />,
-    children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'concerts', element: <ConcertListPage /> },
-      { path: 'concerts/new', element: <ConcertFormPage /> },
-      { path: 'concerts/:id/edit', element: <ConcertFormPage /> },
-      { path: 'guests', element: <GuestListPage /> },
-      { path: 'users', element: <AdminOnlyGuard><UserListPage /></AdminOnlyGuard> },
-      { path: 'checkers', element: <AdminOnlyGuard><CheckerStaffPage /></AdminOnlyGuard> },
-      { path: 'checkers/:id', element: <AdminOnlyGuard><CheckerDetailPage /></AdminOnlyGuard> },
-      { path: 'orders', element: <OrderListPage /> },
-      { path: 'artists', element: <ArtistListPage /> },
-      { path: 'artists/new', element: <ArtistFormPage /> },
-      { path: 'artists/:id/edit', element: <ArtistFormPage /> },
     ],
   },
   {

@@ -14,7 +14,7 @@ function App() {
   const [selectedConcert, setSelectedConcert] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
-  
+
   // syncState drives the network banner's sync-progress text
   // null | { status: 'syncing' | 'success' | 'error' | 'skip', count?: number }
   const [syncState, setSyncState] = useState(null);
@@ -86,7 +86,10 @@ function App() {
             qr_code: t.qrCode,
             status: t.status,
             checked_in_at: t.checkedInAt,
-            name: t.TicketType ? t.TicketType.name : 'Khách mời'
+            name: t.ticketType?.name || t.guestName || '',
+            guest_name: t.guestName || '',
+            guest_email: t.guestEmail || '',
+            guest_phone: t.guestPhone || ''
           }));
           await addTickets(ticketsToSave);
           setSyncState({ status: 'success', count: ticketsToSave.length });
@@ -151,13 +154,13 @@ function App() {
           <span style={appStyles.headerTitle} className="truncate">{selectedConcert.title}</span>
         </div>
         <div style={appStyles.statusPill}>
-          <div 
-            style={{ 
-              ...appStyles.statusDot, 
+          <div
+            style={{
+              ...appStyles.statusDot,
               background: onlineStatus ? 'var(--success-color)' : 'var(--warning-color)',
               color: onlineStatus ? 'var(--success-color)' : 'var(--warning-color)',
               animation: onlineStatus ? 'none' : 'pulse 1.5s infinite ease-in-out'
-            }} 
+            }}
           />
           {onlineStatus ? 'Online' : 'Offline'}
         </div>

@@ -4,8 +4,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useCart } from '../../contexts/CartContext';
 import { LoadingOverlay } from '../LoadingSpinner/LoadingSpinner';
-import { Ticket, Menu, X, LogOut, User, LayoutDashboard, Globe, ShoppingCart, Settings } from 'lucide-react';
-import { getUserDisplayName, isAdminRole } from '../../utils/user';
+import { Ticket, Menu, X, LogOut, User, Globe, ShoppingCart, Settings } from 'lucide-react';
+import { getUserDisplayName } from '../../utils/user';
 
 export default function Navbar() {
   const { isAuthenticated, user, role, logout } = useAuth();
@@ -47,8 +47,8 @@ export default function Navbar() {
   const displayName = getUserDisplayName(user);
 
   const getRoleBadgeClass = () => {
-    if (isAdminRole(role)) return 'bg-tertiary-container text-on-tertiary-container text-tertiary';
     if (role === 'CHECKER') return 'bg-secondary-container text-on-secondary-container text-secondary';
+    if (role === 'ADMIN' || role === 'ORGANIZER') return 'bg-tertiary-container text-on-tertiary-container text-tertiary';
     return 'bg-primary-container/20 text-primary';
   };
 
@@ -144,16 +144,6 @@ export default function Navbar() {
                   </div>
                   <div className="h-px bg-[#2C2C31] my-2" />
                   
-                  {isAdminRole(role) && (
-                    <button
-                      className="w-full px-4 py-2.5 text-sm font-medium text-on-surface flex items-center gap-3 hover:bg-surface-container-highest transition-colors"
-                      onClick={() => { navigate('/admin'); setDropdownOpen(false); }}
-                    >
-                      <LayoutDashboard size={16} className="text-tertiary" />
-                      {t('nav.dashboard')}
-                    </button>
-                  )}
-                  
                   <button
                     className="w-full px-4 py-2.5 text-sm font-medium text-on-surface flex items-center gap-3 hover:bg-surface-container-highest transition-colors"
                     onClick={() => { navigate('/profile'); setDropdownOpen(false); }}
@@ -224,9 +214,6 @@ export default function Navbar() {
               <Link to="/history" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.history')}</Link>
               <Link to="/my-tickets" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.myTickets')}</Link>
             </>
-          )}
-          {isAdminRole(role) && (
-            <Link to="/admin" className="px-4 py-3 text-sm font-semibold text-on-surface rounded-lg hover:bg-surface-container">{t('nav.admin')}</Link>
           )}
           {!isAuthenticated && (
             <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-outline-variant">

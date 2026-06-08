@@ -34,12 +34,16 @@ Project/
 │   │   ├── Dockerfile         # Dockerfile cho API Server
 │   │   └── Dockerfile.worker  # Dockerfile cho Background Jobs Worker
 │   │
-│   ├── frontend/              # Web App dành cho khán giả và quản trị viên (React + Vite)
+│   ├── frontend/              # Web App dành cho khán giả (React + Vite)
 │   │   ├── src/
 │   │   │   ├── components/    # Components dùng chung (Header, SeatMap, TicketCard)
 │   │   │   ├── pages/         # Các trang (Home, Detail, Checkout, AdminDashboard)
 │   │   │   └── services/      # Các hàm gọi API
 │   │   └── Dockerfile         # Dockerfile build và chạy Web App với Nginx
+│   │
+│   ├── admin/                 # Web App quản trị riêng, localhost-only (React + Vite)
+│   │   ├── src/
+│   │   └── Dockerfile         # Dockerfile build và chạy Admin App với Nginx
 │   │
 │   └── pwa/                   # PWA Soát vé dành cho Checker (React + IndexedDB)
 │       ├── src/
@@ -78,6 +82,7 @@ Project/
 4. **Kiểm tra các cổng dịch vụ:**
    - **Main Web App**: [http://localhost:3000](http://localhost:3000) (Trang chủ khán giả mua vé)
    - **Check-in PWA**: [http://localhost:3001](http://localhost:3001) (Web App nhân sự soát vé)
+   - **Admin Web App**: [http://localhost:3002/admin](http://localhost:3002/admin) (Trang quản trị, chỉ dùng localhost)
    - **Backend API (Swagger Docs)**: [http://localhost:5000/api-docs](http://localhost:5000/api-docs) (Tài liệu API tương tác)
    - **Backend Health Check**: [http://localhost:5000/health](http://localhost:5000/health)
 
@@ -142,6 +147,11 @@ Các lệnh kiểm tra/build hiện có:
 - **Frontend**:
   ```bash
   cd frontend
+  npm run build
+  ```
+- **Admin Web App**:
+  ```bash
+  cd admin
   npm run build
   ```
 - **PWA Soát vé**:
