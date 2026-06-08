@@ -85,7 +85,11 @@ function App() {
             id: t.id,
             qr_code: t.qrCode,
             status: t.status,
-            checked_in_at: t.checkedInAt
+            checked_in_at: t.checkedInAt,
+            name: t.ticketType?.name || t.guestName || '',
+            guest_name: t.guestName || '',
+            guest_email: t.guestEmail || '',
+            guest_phone: t.guestPhone || ''
           }));
           await addTickets(ticketsToSave);
           setSyncState({ status: 'success', count: ticketsToSave.length });

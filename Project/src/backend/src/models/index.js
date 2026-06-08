@@ -162,11 +162,19 @@ const Sponsor = sequelize.define('Sponsor', {
 const GuestList = sequelize.define('GuestList', {
   id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
   concertId: { type: DataTypes.UUID, allowNull: false, field: 'concert_id' },
+  guestName: { type: DataTypes.STRING(255), field: 'guest_name' },
+  guestEmail: { type: DataTypes.STRING(255), field: 'guest_email' },
+  guestPhone: { type: DataTypes.STRING(50), field: 'guest_phone' },
+  sponsorName: { type: DataTypes.STRING(255), field: 'sponsor_name' },
+  zone: { type: DataTypes.STRING(50), defaultValue: 'VIP' },
   sponsorId: { type: DataTypes.UUID, field: 'sponsor_id' },
   totalQuota: { type: DataTypes.INTEGER, field: 'total_quota', defaultValue: 0 },
   importedCount: { type: DataTypes.INTEGER, field: 'imported_count', defaultValue: 0 },
+  csvBatchId: { type: DataTypes.STRING(255), field: 'csv_batch_id' },
   status: { type: DataTypes.STRING(50), defaultValue: 'COMPLETED' },
-  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'created_at' }
+  importedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'imported_at' },
+  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'created_at' },
+  updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'updatedAt' }
 }, { tableName: 'guest_list', timestamps: false });
 
 // 4. Order Model

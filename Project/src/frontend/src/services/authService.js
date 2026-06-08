@@ -16,14 +16,6 @@ const authService = {
     return api.post('/auth/login', { email, password }).then(res => ({ ...res, user: normalizeUser(res.user) }));
   },
 
-  async adminLogin(email, password) {
-    return api.post('/auth/login/admin', { email, password }).then(res => ({ ...res, user: normalizeUser(res.user) }));
-  },
-
-  async checkerLogin(email, password) {
-    return api.post('/auth/login/checker', { email, password }).then(res => ({ ...res, user: normalizeUser(res.user) }));
-  },
-
   async register(data) {
     return api.post('/auth/register', data).then(res => ({ ...res, user: normalizeUser(res.user) }));
   },
