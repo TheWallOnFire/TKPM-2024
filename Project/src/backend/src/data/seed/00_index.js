@@ -1,4 +1,5 @@
 const prisma = require('../../config/prisma');
+const { redis } = require('../../config/redis');
 const { seedUsers } = require('./01_users.seed');
 const { seedUserProfiles } = require('./02_user_profiles.seed');
 const { seedUserAddresses } = require('./03_user_addresses.seed');
@@ -14,6 +15,13 @@ const { seedTicketTypes } = require('./12_ticket_types.seed');
 
 async function main() {
   console.log('🌱 Bắt đầu nạp dữ liệu (Seeding)...');
+
+  console.log('🧹 Xóa Redis cache...');
+  try {
+    await redis.flushall();
+  } catch (err) {
+    console.error('Không thể xóa Redis (có thể Redis chưa bật):', err.message);
+  }
 
   // Xóa dữ liệu cũ (từ bảng con lên bảng cha)
   await prisma.transactions.deleteMany();
@@ -40,15 +48,15 @@ async function main() {
   const users = await seedUsers(prisma);
   await seedUserProfiles(prisma, users);
   await seedUserAddresses(prisma, users);
-  
+
   const venues = await seedVenues(prisma);
   const genres = await seedGenres(prisma);
   const artists = await seedArtists(prisma); // Đảm bảo 20 artists
-  
+
   const concerts = await seedConcerts(prisma, users, venues); // Đảm bảo 20 concerts
   await seedConcertGenres(prisma, concerts, genres);
   await seedConcertArtists(prisma, concerts, artists);
-  
+
   const zones = await seedZones(prisma, concerts);
   await seedSeats(prisma, zones);
   await seedTicketTypes(prisma, concerts, zones);
@@ -63,4 +71,8 @@ main()
   })
   .finally(async () => {
     await prisma.$disconnect();
+    if (redis && typeof redis.quit === 'function') {
+      await redis.quit();
+    }
+    process.exit(0);
   });
