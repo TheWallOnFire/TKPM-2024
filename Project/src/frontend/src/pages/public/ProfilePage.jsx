@@ -3,10 +3,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import authService from '../../services/authService';
 import Button from '../../components/Button/Button';
-import { User, Mail, Phone, ShieldCheck, Ticket, MapPin, Pencil, Save, X, Lock, CheckCircle } from 'lucide-react';
+import { User, Mail, Phone, Ticket, MapPin, Pencil, Save, X, Lock, CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { getUserDisplayName, isAdminRole } from '../../utils/user';
+import { getUserDisplayName } from '../../utils/user';
 
 export default function ProfilePage() {
   const { user, role, updateUser } = useAuth();
@@ -23,8 +23,8 @@ export default function ProfilePage() {
   const [pwSaving, setPwSaving] = useState(false);
 
   const getRoleBadgeClass = () => {
-    if (isAdminRole(role)) return 'bg-tertiary-container text-on-tertiary-container text-tertiary border-tertiary';
     if (role === 'CHECKER') return 'bg-secondary-container text-on-secondary-container text-secondary border-secondary';
+    if (role === 'ADMIN' || role === 'ORGANIZER') return 'bg-tertiary-container text-on-tertiary-container text-tertiary border-tertiary';
     return 'bg-primary-container/20 text-primary border-primary';
   };
 
@@ -158,14 +158,6 @@ export default function ProfilePage() {
                 >
                   <Ticket size={18} className="text-secondary" /> {t('profile.viewTickets')}
                 </Link>
-                {isAdminRole(role) && (
-                  <Link 
-                    to="/admin" 
-                    className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-primary hover:bg-primary-hover transition-colors text-sm font-bold text-on-primary"
-                  >
-                    <ShieldCheck size={18} /> {t('profile.goAdmin')}
-                  </Link>
-                )}
               </div>
             </div>
           </div>

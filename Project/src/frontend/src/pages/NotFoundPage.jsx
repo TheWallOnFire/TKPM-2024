@@ -1,16 +1,13 @@
 import { Link } from 'react-router-dom';
 import { FileQuestion, Home } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { isAdminRole } from '../utils/user';
 
 export default function NotFoundPage() {
   const { role } = useAuth();
   
   const getHomeLink = () => {
-    if (isAdminRole(role)) return '/admin';
-    if (role === 'CHECKER') return '/checkin';
     if (role === 'AUDIENCE') return '/home';
-    return '/';
+    return '/login';
   };
 
   return (

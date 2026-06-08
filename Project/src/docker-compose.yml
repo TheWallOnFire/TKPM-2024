@@ -128,7 +128,7 @@ services:
         condition: service_healthy
     logging: *backend-logging
 
-  # Web App (Client & Admin)
+  # Public Web App
   frontend:
     build:
       context: ./frontend
@@ -137,6 +137,20 @@ services:
     restart: always
     ports:
       - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging: *default-logging
+
+  # Admin Web App (localhost-only portal)
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: ticketbox-admin
+    restart: always
+    ports:
+      - "127.0.0.1:3002:80"
     depends_on:
       backend:
         condition: service_healthy

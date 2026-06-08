@@ -55,20 +55,6 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const loginAdmin = useCallback(async (email, password) => {
-    setIsAuthProcessing(true);
-    try {
-      const result = await authService.adminLogin(email, password);
-      localStorage.setItem('ticketbox_token', result.token);
-      setToken(result.token);
-      const normalized = normalizeUser(result.user);
-      setUser(normalized);
-      return normalized;
-    } finally {
-      setIsAuthProcessing(false);
-    }
-  }, []);
-
   const register = useCallback(async (data) => {
     setIsAuthProcessing(true);
     try {
@@ -106,7 +92,6 @@ export function AuthProvider({ children }) {
     isAuthenticated,
     isLoading,
     login,
-    loginAdmin,
     register,
     logout,
     updateUser,
