@@ -85,7 +85,8 @@ function App() {
             id: t.id,
             qr_code: t.qrCode,
             status: t.status,
-            checked_in_at: t.checkedInAt
+            checked_in_at: t.checkedInAt,
+            name: t.TicketType ? t.TicketType.name : 'Khách mời'
           }));
           await addTickets(ticketsToSave);
           setSyncState({ status: 'success', count: ticketsToSave.length });

@@ -44,7 +44,42 @@ function ScanPage({ onScanComplete, selectedConcert }) {
         if (err.message === 'TICKET_ALREADY_USED') {
           setErrorMessage('Vé này đã được quét trước đó!');
         } else if (err.message === 'TICKET_NOT_FOUND') {
-          setErrorMessage('Không tìm thấy vé hợp lệ với mã này!');
+          if (navigator.onLine) {
+            // Fallback to online API check-in
+            try {
+              const token = await getAuthToken();
+              const res = await fetch(`${import.meta.env.VITE_API_URL}/api/checkin/verify`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ qrCode: code, concertId: selectedConcert?.id })
+              });
+              const data = await res.json();
+              
+              if (!res.ok) {
+                if (data.error === 'Vé này không hợp lệ cho sự kiện hiện tại.') {
+                  setErrorMessage('Vé không hợp lệ cho sự kiện này!');
+                } else {
+                  setErrorMessage(data.error || 'Lỗi xác thực online.');
+                }
+                return;
+              }
+              
+              setScanResult({
+                qr_code: data.ticket.qrCode,
+                name: data.ticket.zone,
+                checked_in_at: data.ticket.checkedInAt
+              });
+              setScanInput('');
+              // We don't need to refreshPending since it's already synced online
+            } catch (onlineErr) {
+              setErrorMessage('Lỗi mạng khi kiểm tra online: ' + onlineErr.message);
+            }
+          } else {
+            setErrorMessage('Không tìm thấy vé hợp lệ (Offline). Vui lòng kết nối mạng để kiểm tra.');
+          }
         } else {
           setErrorMessage('Lỗi hệ thống: ' + err.message);
         }
@@ -53,7 +88,7 @@ function ScanPage({ onScanComplete, selectedConcert }) {
         setIsProcessing(false);
       }
     },
-    [refreshPending]
+    [refreshPending, selectedConcert]
   );
 
   const handleManualSubmit = async (e) => {

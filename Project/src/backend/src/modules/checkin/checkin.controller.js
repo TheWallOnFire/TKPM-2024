@@ -87,7 +87,7 @@ exports.listCheckinEvents = async (req, res) => {
  * POST /api/checkin/verify
  */
 exports.verifyCheckin = async (req, res) => {
-  const { qrCode, guestId, deviceId } = req.body;
+  const { qrCode, guestId, deviceId, concertId } = req.body;
   const checkerId = req.user.id;
 
   if (!qrCode && !guestId) {
@@ -101,9 +101,10 @@ exports.verifyCheckin = async (req, res) => {
       const ticket = await Ticket.findOne({
         where: { qrCode },
         include: [
-          { model: TicketType, attributes: ['name', 'zoneId'] },
+          { model: TicketType, attributes: ['name', 'zoneId', 'concertId'] },
           {
             model: Order,
+            required: false,
             attributes: ['concertId', 'status'],
             include: [{ model: Concert, attributes: ['title'] }]
           }
@@ -121,9 +122,16 @@ exports.verifyCheckin = async (req, res) => {
         return res.status(400).json({ error: 'The order for this ticket is not paid.' });
       }
 
-      if (!(await canCheckConcert(req, ticket.Order.concertId))) {
+      const ticketConcertId = ticket.Order?.concertId || ticket.TicketType?.concertId;
+
+      if (!(await canCheckConcert(req, ticketConcertId))) {
         await transaction.rollback();
         return res.status(403).json({ error: 'You are not assigned to check in this concert.' });
+      }
+
+      if (concertId && ticketConcertId !== concertId) {
+        await transaction.rollback();
+        return res.status(400).json({ error: 'Vé này không hợp lệ cho sự kiện hiện tại.' });
       }
 
       if (ticket.status === 'USED') {
@@ -174,9 +182,9 @@ exports.verifyCheckin = async (req, res) => {
       await transaction.commit();
 
       const io = req.app.get('io');
-      if (io && ticket.Order) {
-        io.to(`concert:${ticket.Order.concertId}`).emit('checkinUpdate', {
-          concertId: ticket.Order.concertId,
+      if (io && ticketConcertId) {
+        io.to(`concert:${ticketConcertId}`).emit('checkinUpdate', {
+          concertId: ticketConcertId,
           ticketId: ticket.id,
           zone: ticket.TicketType ? ticket.TicketType.zoneId : null,
           checkedInAt: ticket.checkedInAt
@@ -217,6 +225,11 @@ exports.verifyCheckin = async (req, res) => {
     if (!(await canCheckConcert(req, guest.concertId))) {
       await transaction.rollback();
       return res.status(403).json({ error: 'You are not assigned to check in this concert.' });
+    }
+
+    if (concertId && guest.concertId !== concertId) {
+      await transaction.rollback();
+      return res.status(400).json({ error: 'Khách mời không thuộc sự kiện hiện tại.' });
     }
 
     const guestFullName = guest.User?.profile?.fullName || 'Unknown Guest';
@@ -284,7 +297,10 @@ exports.syncOfflineCheckins = async (req, res) => {
       if (qrCode) {
         const ticket = await Ticket.findOne({
           where: { qrCode },
-          include: [{ model: Order, attributes: ['concertId', 'status'] }],
+          include: [
+            { model: Order, required: false, attributes: ['concertId', 'status'] },
+            { model: TicketType, attributes: ['concertId'] }
+          ],
           transaction
         });
 
@@ -300,7 +316,9 @@ exports.syncOfflineCheckins = async (req, res) => {
           continue;
         }
 
-        if (!(await canCheckConcert(req, ticket.Order.concertId))) {
+        const ticketConcertId = ticket.Order?.concertId || ticket.TicketType?.concertId;
+
+        if (!(await canCheckConcert(req, ticketConcertId))) {
           await transaction.rollback();
           results.push({ qrCode, status: 'ERROR', message: 'Checker is not assigned to this concert.' });
           continue;
@@ -576,10 +594,16 @@ exports.getOfflineBundle = async (req, res) => {
     }
 
     const tickets = await Ticket.findAll({
-      where: { status: { [Op.in]: ['UNUSED', 'USED'] } },
+      where: { 
+        status: { [Op.in]: ['UNUSED', 'USED'] },
+        [Op.or]: [
+          { '$Order.status$': { [Op.in]: paidStatuses } },
+          { orderId: null }
+        ]
+      },
       include: [
         { model: TicketType, where: { concertId }, attributes: ['id', 'name', 'zoneId'] },
-        { model: Order, where: paidOrderWhere(concertId), attributes: ['id', 'status'] }
+        { model: Order, as: 'Order', required: false, attributes: ['id', 'status'] }
       ],
       attributes: ['id', 'qrCode', 'status', 'checkedInAt']
     });

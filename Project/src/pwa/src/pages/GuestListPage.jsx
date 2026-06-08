@@ -106,7 +106,7 @@ function GuestListPage({ onlineStatus, onRefreshBadge, selectedConcert }) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ qrCode })
+        body: JSON.stringify({ qrCode, concertId: selectedConcert?.id })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Check-in thất bại');
