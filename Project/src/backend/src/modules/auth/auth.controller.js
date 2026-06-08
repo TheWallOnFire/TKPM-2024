@@ -6,6 +6,9 @@ const { emailQueue } = require('../../config/queue');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_ticketbox_2024';
 const JWT_EXPIRES_IN = '7d';
+const PUBLIC_WEB_ROLES = ['AUDIENCE', 'GUEST'];
+const ADMIN_WEB_ROLES = ['ADMIN', 'ORGANIZER'];
+const CHECKER_WEB_ROLES = ['CHECKER'];
 
 const isValidPassword = (pwd) => {
   const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
@@ -18,6 +21,83 @@ const isValidFullName = (name) => {
   const trimmed = name.trim();
   return trimmed.length >= 2 && trimmed.length <= 100;
 };
+
+function getRequestHost(req) {
+  const origin = req.get('origin') || req.get('referer') || '';
+  if (origin) {
+    try {
+      return new URL(origin).hostname;
+    } catch (err) {
+      return '';
+    }
+  }
+  return (req.hostname || '').split(':')[0];
+}
+
+function isLocalhostRequest(req) {
+  return ['localhost', '127.0.0.1', '::1'].includes(getRequestHost(req));
+}
+
+async function loginForRoles(req, res, allowedRoles, options = {}) {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Missing email or password.' });
+  }
+
+  if (options.localhostOnly && !isLocalhostRequest(req)) {
+    return res.status(403).json({ error: 'Admin portal login is only allowed from localhost.' });
+  }
+
+  try {
+    const user = await User.findOne({
+      where: { email: email.toLowerCase().trim() },
+      include: ['profile', 'addresses']
+    });
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    if (!allowedRoles.includes(user.role)) {
+      return res.status(403).json({ error: options.roleError || 'This account is not allowed to sign in here.' });
+    }
+
+    if (user.status && user.status !== 'ACTIVE') {
+      return res.status(403).json({ error: 'This account is not active.' });
+    }
+
+    const validPassword = await bcrypt.compare(password, user.passwordHash);
+    if (!validPassword) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    user.lastActivityAt = new Date();
+    await user.save();
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, fullName: user.profile?.fullName },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+
+    return res.json({
+      message: 'Login successful.',
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.profile?.fullName,
+        phone: user.profile?.phone,
+        address: user.addresses && user.addresses.length > 0 ? user.addresses[0].address : null,
+        role: user.role,
+        status: user.status
+      }
+    });
+  } catch (err) {
+    console.error('[Auth] Login error:', err);
+    return res.status(500).json({ error: 'Server error while signing in.' });
+  }
+}
 
 /**
  * POST /api/auth/register
@@ -162,6 +242,10 @@ exports.guest = async (req, res) => {
  * Public — Đăng nhập
  */
 exports.login = async (req, res) => {
+  return loginForRoles(req, res, PUBLIC_WEB_ROLES, {
+    roleError: 'Please use an audience account on the public website.'
+  });
+
   const { email, password } = req.body;
 
   if (!email || !password) {
@@ -205,6 +289,15 @@ exports.login = async (req, res) => {
     return res.status(500).json({ error: 'Lỗi server khi đăng nhập.' });
   }
 };
+
+exports.adminLogin = async (req, res) => loginForRoles(req, res, ADMIN_WEB_ROLES, {
+  localhostOnly: true,
+  roleError: 'Please use an admin or organizer account on the admin portal.'
+});
+
+exports.checkerLogin = async (req, res) => loginForRoles(req, res, CHECKER_WEB_ROLES, {
+  roleError: 'Please use a checker staff account on the PWA.'
+});
 
 /**
  * GET /api/auth/me

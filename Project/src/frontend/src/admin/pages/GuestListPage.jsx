@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
-import concertService from '../../services/concertService';
 import Button from '../../components/Button/Button';
 import { Upload, FileText, CheckCircle, AlertTriangle, Users, Download, Sparkles, ChevronRight } from 'lucide-react';
 
@@ -11,9 +10,12 @@ export default function GuestListPage() {
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState(null);
+  const [selectedTicketTypeId, setSelectedTicketTypeId] = useState('');
+  const selectedConcertData = concerts.find(concert => concert.id === selectedConcert);
+  const ticketTypes = selectedConcertData?.ticketTypes || [];
 
   useEffect(() => {
-    concertService.getAll().then(d => setConcerts(d.concerts)).catch(console.error);
+    adminService.getManagedConcerts().then(d => setConcerts(d.events || [])).catch(console.error);
   }, []);
 
   useEffect(() => {
@@ -24,6 +26,7 @@ export default function GuestListPage() {
     } else {
       setGuests([]);
     }
+    setSelectedTicketTypeId('');
   }, [selectedConcert]);
 
   const handleUpload = async () => {
@@ -36,7 +39,8 @@ export default function GuestListPage() {
         const json = JSON.parse(text);
         r = await adminService.uploadGuestListJson(selectedConcert, json);
       } else {
-        r = await adminService.uploadGuestListCsv(selectedConcert, file);
+        if (!selectedTicketTypeId) throw new Error('Please select a ticket type for CSV import');
+        r = await adminService.uploadGuestListCsv(selectedConcert, file, selectedTicketTypeId);
       }
       setResult(r);
       setFile(null);
@@ -113,12 +117,26 @@ export default function GuestListPage() {
             </div>
           </div>
         </div>
+
+        {file?.name?.toLowerCase().endsWith('.csv') && (
+          <div className="mb-8 max-w-md space-y-3">
+            <label className="text-sm font-bold text-on-surface-variant uppercase tracking-widest ml-1">3. Ticket type cho CSV</label>
+            <select
+              className="w-full bg-surface-container/50 hover:bg-surface-container text-on-surface border border-outline-variant/50 rounded-2xl px-5 py-4 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer"
+              value={selectedTicketTypeId}
+              onChange={event => setSelectedTicketTypeId(event.target.value)}
+            >
+              <option value="">-- Chọn loại vé --</option>
+              {ticketTypes.map(type => <option key={type.id} value={type.id}>{type.name || type.zoneId}</option>)}
+            </select>
+          </div>
+        )}
         
         <div className="flex justify-end">
           <Button 
             onClick={handleUpload} 
             loading={uploading} 
-            disabled={!file || !selectedConcert}
+            disabled={!file || !selectedConcert || (file.name.toLowerCase().endsWith('.csv') && !selectedTicketTypeId)}
             className="rounded-xl px-8 py-6 text-lg font-bold shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-shadow"
           >
             <Upload size={20} className="mr-2" /> Xử lý & Nhập danh sách

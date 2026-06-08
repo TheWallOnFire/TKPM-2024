@@ -105,6 +105,8 @@ const loginLimiter = rateLimit({
  *         description: Quá nhiều lần thử đăng nhập
  */
 router.post('/login', loginLimiter, authController.login);
+router.post('/login/admin', loginLimiter, authController.adminLogin);
+router.post('/login/checker', loginLimiter, authController.checkerLogin);
 
 /**
  * @openapi
