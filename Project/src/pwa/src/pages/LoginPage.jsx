@@ -18,7 +18,7 @@ function LoginPage({ onLoginSuccess }) {
     setError('');
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/login`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/login/checker`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
@@ -30,7 +30,7 @@ function LoginPage({ onLoginSuccess }) {
       }
 
       // Check role
-      if (!['ADMIN', 'ORGANIZER', 'CHECKER'].includes(data.user?.role)) {
+      if (data.user?.role !== 'CHECKER') {
         throw new Error('Tài khoản của bạn không có quyền truy cập hệ thống soát vé.');
       }
 

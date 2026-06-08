@@ -41,6 +41,7 @@ router.get('/search', authenticateToken, authorize('CHECKER', 'ADMIN', 'ORGANIZE
  *         description: Đã check-in rồi
  */
 router.post('/verify', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.verifyCheckin);
+router.patch('/guests/:guestId/status', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.updateGuestAttendance);
 
 /**
  * @openapi

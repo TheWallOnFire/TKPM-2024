@@ -7,7 +7,7 @@ import { Toaster } from 'react-hot-toast';
 
 import MainLayout from './layouts/MainLayout';
 import AuthLayout from './layouts/AuthLayout';
-import AdminLayout from './layouts/AdminLayout';
+import AdminLayout from './admin/AdminLayout';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import RootErrorBoundary from './components/RootErrorBoundary/RootErrorBoundary';
 import { LoadingSpinner } from './components/LoadingSpinner/LoadingSpinner';
@@ -29,25 +29,34 @@ import ArtistDetailPage from './pages/public/ArtistDetailPage';
 import ConcertsPage from './pages/public/ConcertsPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
-import DashboardPage from './pages/admin/DashboardPage';
-import ConcertListPage from './pages/admin/ConcertListPage';
-import ConcertFormPage from './pages/admin/ConcertFormPage';
-import GuestListPage from './pages/admin/GuestListPage';
-import UserListPage from './pages/admin/UserListPage';
-import CheckerStaffPage from './pages/admin/CheckerStaffPage';
-import CheckerDetailPage from './pages/admin/CheckerDetailPage';
-import OrderListPage from './pages/admin/OrderListPage';
+import DashboardPage from './admin/pages/DashboardPage';
+import ConcertListPage from './admin/pages/ConcertListPage';
+import ConcertFormPage from './admin/pages/ConcertFormPage';
+import GuestListPage from './admin/pages/GuestListPage';
+import UserListPage from './admin/pages/UserListPage';
+import CheckerStaffPage from './admin/pages/CheckerStaffPage';
+import CheckerDetailPage from './admin/pages/CheckerDetailPage';
+import OrderListPage from './admin/pages/OrderListPage';
 import CheckinPage from './pages/checker/CheckinPage';
 import ForbiddenPage from './pages/ForbiddenPage';
 import NotFoundPage from './pages/NotFoundPage';
 import UserHomePage from './pages/public/UserHomePage';
 import MockPaymentPage from './pages/public/MockPaymentPage';
-import ArtistListPage from './pages/admin/ArtistListPage';
-import ArtistFormPage from './pages/admin/ArtistFormPage';
+import ArtistListPage from './admin/pages/ArtistListPage';
+import ArtistFormPage from './admin/pages/ArtistFormPage';
+import AdminLoginPage from './admin/pages/AdminLoginPage';
+
+function isLocalhostAdminHost() {
+  return ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+}
 
 function AdminGuard() {
+  if (!isLocalhostAdminHost()) {
+    return <ForbiddenPage />;
+  }
+
   return (
-    <ProtectedRoute allowedRoles={['ADMIN', 'ORGANIZER']}>
+    <ProtectedRoute allowedRoles={['ADMIN', 'ORGANIZER']} loginPath="/admin/login">
       <AdminLayout />
     </ProtectedRoute>
   );
@@ -89,11 +98,11 @@ function PublicRoleGate({ children }) {
   }
 
   if (user?.role === 'CHECKER') {
-    return <Navigate to="/checkin" replace />;
+    return <Navigate to="/login" replace />;
   }
 
   if (user?.role === 'ADMIN' || user?.role === 'ORGANIZER') {
-    return <Navigate to="/admin" replace />;
+    return <Navigate to="/login" replace />;
   }
 
   if (user?.role === 'AUDIENCE') {
@@ -162,6 +171,11 @@ const router = createBrowserRouter([
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
     ],
+  },
+  {
+    path: '/admin/login',
+    element: isLocalhostAdminHost() ? <AdminLoginPage /> : <ForbiddenPage />,
+    errorElement: <RootErrorBoundary />,
   },
   {
     path: '/admin',

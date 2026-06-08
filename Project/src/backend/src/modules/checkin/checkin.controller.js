@@ -479,6 +479,77 @@ exports.getCheckinStats = async (req, res) => {
 };
 
 /**
+ * PATCH /api/checkin/guests/:guestId/status
+ * CHECKER, ADMIN — mark or unmark guest attendance for an assigned concert.
+ */
+exports.updateGuestAttendance = async (req, res) => {
+  const { guestId } = req.params;
+  const { checkedIn = true, deviceId } = req.body;
+
+  if (!uuidRegex.test(guestId)) {
+    return res.status(400).json({ error: 'Invalid guest id.' });
+  }
+
+  const transaction = await sequelize.transaction();
+
+  try {
+    const guest = await GuestList.findByPk(guestId, {
+      include: [{ model: User, include: [{ model: UserProfile, as: 'profile' }] }],
+      transaction
+    });
+
+    if (!guest) {
+      await transaction.rollback();
+      return res.status(404).json({ error: 'Guest not found.' });
+    }
+
+    if (!(await canCheckConcert(req, guest.concertId))) {
+      await transaction.rollback();
+      return res.status(403).json({ error: 'You are not assigned to check in this concert.' });
+    }
+
+    guest.status = checkedIn ? 'CHECKED_IN' : 'PENDING';
+    await guest.save({ transaction });
+
+    if (checkedIn) {
+      await CheckInSync.create({
+        guestId: guest.id,
+        checkerId: req.user.id,
+        checkedAt: new Date(),
+        syncedAt: new Date(),
+        deviceId: deviceId || null,
+        isSynced: true
+      }, { transaction });
+    }
+
+    await transaction.commit();
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`concert:${guest.concertId}`).emit('guestAttendanceUpdate', {
+        concertId: guest.concertId,
+        guestId: guest.id,
+        status: guest.status
+      });
+    }
+
+    return res.json({
+      guest: {
+        id: guest.id,
+        status: guest.status,
+        guestName: guest.User?.profile?.fullName || guest.User?.email || 'Guest'
+      }
+    });
+  } catch (err) {
+    if (transaction.finished !== 'commit' && transaction.finished !== 'rollback') {
+      await transaction.rollback();
+    }
+    console.error('[CheckIn] Guest attendance error:', err);
+    return res.status(500).json({ error: 'Server error while updating guest attendance.' });
+  }
+};
+
+/**
  * GET /api/checkin/recent
  */
 exports.getRecentScans = async (req, res) => {

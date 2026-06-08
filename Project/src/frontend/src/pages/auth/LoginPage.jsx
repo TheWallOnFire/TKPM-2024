@@ -7,7 +7,6 @@ import { LoadingOverlay } from '../../components/LoadingSpinner/LoadingSpinner';
 import { Mail, Lock, Ticket } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { isAdminRole } from '../../utils/user';
 
 export default function LoginPage() {
   const { t } = useLanguage();
@@ -29,10 +28,8 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const user = await login(form.email, form.password);
-      if (isAdminRole(user.role)) navigate('/admin');
-      else if (user.role === 'CHECKER') navigate('/checkin');
-      else navigate(from);
+      await login(form.email, form.password);
+      navigate(from);
     } catch (err) {
       setError('');
       toast.error(t(err.message || 'auth.error.loginFailed'));

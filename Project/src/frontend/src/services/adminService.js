@@ -53,9 +53,10 @@ const adminService = {
     return api.get('/admin/users/summary');
   },
 
-  async uploadGuestListCsv(concertId, file) {
+  async uploadGuestListCsv(concertId, file, ticketTypeId = '') {
     const formData = new FormData();
     formData.append('csv', file);
+    if (ticketTypeId) formData.append('ticketTypeId', ticketTypeId);
     return api.upload(`/concerts/${concertId}/import-guests`, formData);
   },
 
@@ -149,7 +150,8 @@ const adminService = {
 
   // Checker Staff Management
   async listCheckers(page = 1, limit = 20) {
-    const res = await api.get('/admin/checkers', { params: { page, limit } });
+    const params = new URLSearchParams({ page, limit });
+    const res = await api.get(`/admin/checkers?${params.toString()}`);
     return res;
   },
 
@@ -178,7 +180,7 @@ const adminService = {
   },
 
   async getAllConcerts() {
-    const res = await api.get('/concerts', { params: { limit: 1000 } });
+    const res = await api.get('/concerts?limit=1000');
     // Handle both possible response formats
     if (res.concerts) return { concerts: res.concerts };
     if (res.data?.concerts) return { concerts: res.data.concerts };
