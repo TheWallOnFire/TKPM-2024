@@ -1,5 +1,5 @@
-const { Concert, TicketType, GuestList, User, UserProfile, Order, OrderItem, CheckerAssignment } = require('../../models');
-const { aiQueue, csvQueue } = require('../../config/queue');
+const { Concert, TicketType, GuestList, User, UserProfile, Order, OrderItem, Ticket, CheckerAssignment } = require('../../models');
+const { csvQueue } = require('../../config/queue');
 const { getCache, setCache, deleteCache, deleteCachePattern, redis } = require('../../config/redis');
 const { Op } = require('sequelize');
 
@@ -139,6 +139,12 @@ exports.importGuestsJson = async (req, res) => {
     let successCount = 0;
     let duplicateCount = 0;
     const errors = [];
+    const crypto = require('crypto');
+    const defaultTicketType = await TicketType.findOne({ where: { concertId }, order: [['price', 'DESC']] });
+
+    if (!defaultTicketType) {
+      return res.status(400).json({ error: 'Concert must have at least one ticket type before importing guests.' });
+    }
 
     for (const [index, guest] of guests.entries()) {
       if (!guest.guestName || !guest.guestEmail) {
@@ -164,9 +170,20 @@ exports.importGuestsJson = async (req, res) => {
           });
         }
 
-        // Check duplicate by userId & concertId
-        const existing = await GuestList.findOne({
-          where: { concertId, userId: user.id }
+        const ticketTypeId = guest.ticketTypeId || defaultTicketType.id;
+
+        // Check duplicate by guest email & concert through imported guest tickets
+        const existing = await Ticket.findOne({
+          where: {
+            guestEmail: normEmail,
+            guestListId: { [Op.not]: null }
+          },
+          include: [{
+            model: GuestList,
+            as: 'guestList',
+            where: { concertId },
+            attributes: ['id']
+          }]
         });
 
         if (existing) {
@@ -174,11 +191,27 @@ exports.importGuestsJson = async (req, res) => {
           continue;
         }
 
-        await GuestList.create({
+        const guestList = await GuestList.create({
           concertId,
-          userId: user.id,
+          guestName: guest.guestName,
+          guestEmail: normEmail,
+          guestPhone: guest.guestPhone || null,
+          sponsorName: guest.sponsorName || null,
+          zone: guest.zone || null,
+          totalQuota: 1,
+          importedCount: 1,
+          csvBatchId: batchId,
           status: 'PENDING',
-          notes: JSON.stringify({ sponsorName: guest.sponsorName || null, zone: guest.zone || null, guestPhone: guest.guestPhone || null })
+        });
+
+        await Ticket.create({
+          ticketTypeId,
+          guestListId: guestList.id,
+          guestName: guest.guestName,
+          guestEmail: normEmail,
+          guestPhone: guest.guestPhone || null,
+          qrCode: crypto.randomUUID(),
+          status: 'UNUSED'
         });
         successCount++;
       } catch (err) {
@@ -795,32 +828,72 @@ exports.getGuests = async (req, res) => {
       return res.status(403).json({ error: 'You do not have permission to view this guest list.' });
     }
 
-    const { count, rows } = await GuestList.findAndCountAll({
-      where: { concertId: id },
+    const { count, rows } = await Ticket.findAndCountAll({
+      where: { guestListId: { [Op.not]: null } },
       include: [
-        { model: User, attributes: ['id', 'email'], include: [{ model: UserProfile, as: 'profile', attributes: ['fullName', 'phone'] }] }
+        {
+          model: GuestList,
+          as: 'guestList',
+          where: { concertId: id },
+          attributes: ['id', 'concertId', 'status'],
+          include: [{ model: require('../../models').Sponsor, as: 'sponsor', attributes: ['name'] }]
+        },
+        { model: TicketType, attributes: ['id', 'name', 'zoneId'] }
       ],
       order: [['createdAt', 'DESC']],
       limit,
       offset
     });
 
+    if (rows.length === 0) {
+      const legacyGuests = await GuestList.findAndCountAll({
+        where: { concertId: id },
+        include: [{ model: require('../../models').Sponsor, as: 'sponsor', attributes: ['name'] }],
+        order: [['createdAt', 'DESC']],
+        limit,
+        offset
+      });
+
+      return res.json({
+        guests: legacyGuests.rows.map(guest => ({
+          id: guest.id,
+          guestListId: guest.id,
+          qrCode: null,
+          guestName: guest.guestName || 'N/A',
+          guestEmail: guest.guestEmail || null,
+          guestPhone: guest.guestPhone || null,
+          sponsorName: guest.sponsor?.name || guest.sponsorName || null,
+          zone: guest.zone || null,
+          status: guest.status === 'CHECKED_IN' ? 'CHECKED_IN' : 'PENDING',
+          ticketStatus: null,
+          checkedInAt: null,
+          createdAt: guest.createdAt
+        })),
+        pagination: {
+          total: legacyGuests.count,
+          page,
+          limit,
+          totalPages: Math.ceil(legacyGuests.count / limit)
+        }
+      });
+    }
+
     // Flatten for frontend compatibility
-    const formattedGuests = rows.map(g => {
-      const json = g.toJSON();
-      json.guestName = json.User?.profile?.fullName || json.User?.email || 'N/A';
-      json.guestEmail = json.User?.email || null;
-      json.guestPhone = json.User?.profile?.phone || null;
-      // Parse notes JSON for extra info
-      if (json.notes) {
-        try {
-          const notesData = typeof json.notes === 'string' ? JSON.parse(json.notes) : json.notes;
-          json.sponsorName = notesData.sponsorName || null;
-          json.zone = notesData.zone || null;
-        } catch (e) { /* ignore parse errors */ }
-      }
-      return json;
-    });
+    const formattedGuests = rows.map(ticket => ({
+      id: ticket.id,
+      ticketId: ticket.id,
+      guestListId: ticket.guestListId,
+      qrCode: ticket.qrCode,
+      guestName: ticket.guestName || 'N/A',
+      guestEmail: ticket.guestEmail || null,
+      guestPhone: ticket.guestPhone || null,
+      sponsorName: ticket.guestList?.sponsor?.name || null,
+      zone: ticket.TicketType?.name || ticket.TicketType?.zoneId || null,
+      status: ticket.status === 'USED' ? 'CHECKED_IN' : 'PENDING',
+      ticketStatus: ticket.status,
+      checkedInAt: ticket.checkedInAt || null,
+      createdAt: ticket.createdAt
+    }));
 
     return res.json({
       guests: formattedGuests,

@@ -21,10 +21,19 @@ async function ensureRuntimeSchema(sequelize) {
   `);
 
   await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS sponsor_id UUID REFERENCES sponsors(id) ON DELETE SET NULL;');
+  await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS guest_name VARCHAR(255);');
+  await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS guest_email VARCHAR(255);');
+  await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS guest_phone VARCHAR(50);');
+  await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS sponsor_name VARCHAR(255);');
+  await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS zone VARCHAR(50) DEFAULT \'VIP\';');
+  await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS csv_batch_id VARCHAR(255);');
+  await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS imported_at TIMESTAMP DEFAULT NOW();');
+  await sequelize.query('ALTER TABLE guest_list ALTER COLUMN guest_name DROP NOT NULL;');
   await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS total_quota INTEGER DEFAULT 0;');
   await sequelize.query('ALTER TABLE guest_list ADD COLUMN IF NOT EXISTS imported_count INTEGER DEFAULT 0;');
   
   await sequelize.query('ALTER TABLE tickets ALTER COLUMN order_id DROP NOT NULL;');
+  await sequelize.query('ALTER TABLE tickets ALTER COLUMN user_id DROP NOT NULL;');
   await sequelize.query('ALTER TABLE tickets ADD COLUMN IF NOT EXISTS guest_list_id UUID REFERENCES guest_list(id) ON DELETE SET NULL;');
   await sequelize.query('ALTER TABLE tickets ADD COLUMN IF NOT EXISTS guest_name VARCHAR(255);');
   await sequelize.query('ALTER TABLE tickets ADD COLUMN IF NOT EXISTS guest_email VARCHAR(255);');
