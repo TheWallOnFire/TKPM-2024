@@ -36,11 +36,14 @@ export default function MyTicketsPage() {
     const key = `${concertId}_${ticketTypeId}`;
     setGenerating(key);
     try {
-      await ticketService.generateTicket(concertId, ticketTypeId);
-      // refetch ticket groups to reflect newly created ticket
-      ticketService.getMyGroupedTickets().then(setGroupedTickets);
+      const result = await ticketService.generateTicket(concertId, ticketTypeId);
+      if (result && result.ticket && result.ticket.id) {
+        navigate(`/my-tickets/${result.ticket.id}`);
+      } else {
+        ticketService.getMyGroupedTickets().then(setGroupedTickets);
+      }
     } catch (err) {
-      alert(err.response?.data?.error || 'Lỗi khi tạo vé');
+      alert(err.data?.error || err.message || 'Lỗi khi tạo vé');
     } finally {
       setGenerating(null);
     }

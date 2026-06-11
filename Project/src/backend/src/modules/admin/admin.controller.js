@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const { Order, OrderItem, Concert, TicketType, Ticket, User, UserProfile, Venue, EventMetric, Notification, CheckerAssignment, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 const { redis, deleteCache, deleteCachePattern } = require('../../config/redis');

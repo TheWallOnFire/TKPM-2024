@@ -170,6 +170,22 @@ services:
         condition: service_healthy
     logging: *default-logging
 
+  # Standalone Mock Payment Gateway
+  mock-gateway:
+    build:
+      context: ./mock-gateway
+      dockerfile: Dockerfile
+    container_name: ticketbox-mock-gateway
+    restart: always
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      BACKEND_URL: "http://backend:5000/api"
+    depends_on:
+      - backend
+    logging: *default-logging
+
 volumes:
   postgres-data:
   redis-data:

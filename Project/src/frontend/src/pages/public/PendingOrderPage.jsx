@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import orderService from '../../services/orderService';
 import Button from '../../components/Button/Button';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -14,6 +14,7 @@ export default function PendingOrderPage() {
   const { removeFromCart } = useCart();
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [payLoading, setPayLoading] = useState(false);
@@ -21,10 +22,40 @@ export default function PendingOrderPage() {
   const [timeLeft, setTimeLeft] = useState(0);
   const [isExpired, setIsExpired] = useState(false);
   const payLockRef = useRef(false);
+  const validationAttempted = useRef(false);
 
   useEffect(() => {
-    fetchOrder();
-  }, [id]);
+    const handleReturnUrl = async () => {
+      const searchParams = new URLSearchParams(location.search);
+      if (searchParams.toString().length > 0 && !validationAttempted.current) {
+        validationAttempted.current = true;
+        try {
+          // Put the order into VALIDATING state immediately
+          await orderService.markValidating(id);
+          setOrder(prev => prev ? { ...prev, status: 'VALIDATING' } : null);
+          
+          // Construct payload from search params
+          const payload = {};
+          for (const [key, value] of searchParams.entries()) {
+            payload[key] = value;
+          }
+
+          // Trigger 3-Layer backend validation
+          const result = await orderService.validateReturn(payload);
+          if (result.success) {
+            setOrder(result.order);
+            toast.success('Xác thực giao dịch thành công!');
+          }
+        } catch (err) {
+          toast.error(err.response?.data?.error || 'Xác thực giao dịch thất bại.');
+          setOrder(prev => prev ? { ...prev, status: 'CANCEL' } : null);
+        }
+      }
+      fetchOrder();
+    };
+
+    handleReturnUrl();
+  }, [id, location.search]);
 
   const fetchOrder = async () => {
     try {
@@ -32,7 +63,7 @@ export default function PendingOrderPage() {
       setOrder(data.order);
       
       // Cleanup cart if order is no longer pending (success or cancelled)
-      if (data.order.status === 'SUCCESS' || data.order.status === 'CANCEL') {
+      if (data.order.status === 'SUCCESS' || data.order.status === 'PAID' || data.order.status === 'CANCEL') {
         if (data.order.items) {
           data.order.items.forEach(item => {
             removeFromCart(item.ticketTypeId);
@@ -163,7 +194,7 @@ export default function PendingOrderPage() {
               <div className="font-sora text-xl font-bold">Đang chờ xác thực...</div>
               <p className="text-sm text-on-surface-variant max-w-sm">Hệ thống đang kiểm tra giao dịch của bạn với ngân hàng. Vui lòng không tắt trang này.</p>
             </div>
-          ) : order.status === 'SUCCESS' ? (
+          ) : (order.status === 'SUCCESS' || order.status === 'PAID') ? (
             <div className="inline-flex flex-col items-center gap-3 text-success mb-8">
               <CheckCircle size={48} />
               <div className="font-sora text-xl font-bold">Thanh toán thành công!</div>
@@ -210,9 +241,9 @@ export default function PendingOrderPage() {
             </div>
           )}
           
-          {(order.status === 'SUCCESS' || order.status === 'VALIDATING' || isExpired) && (
+          {(order.status === 'SUCCESS' || order.status === 'PAID' || order.status === 'VALIDATING' || isExpired) && (
             <div className="flex gap-3">
-              {(order.status === 'SUCCESS' || order.status === 'VALIDATING') && (
+              {(order.status === 'SUCCESS' || order.status === 'PAID' || order.status === 'VALIDATING') && (
                 <Button fullWidth onClick={() => navigate('/history')} className="shadow-[0_4px_20px_rgba(157,0,255,0.3)]">
                   Lịch sử giao dịch
                 </Button>

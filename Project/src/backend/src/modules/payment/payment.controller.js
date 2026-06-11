@@ -46,7 +46,7 @@ exports.handleWebhook = async (req, res) => {
     }
 
     if (status === 'PAID' || status === 'SUCCESS') {
-      order.status = 'SUCCESS';
+      order.status = 'PAID';
       order.paymentMethod = paymentMethod || process.env.PAYMENT_PROVIDER || 'ONLINE_GATEWAY';
       order.paymentRef = paymentRef;
       order.paidAt = new Date();
@@ -150,5 +150,90 @@ exports.markValidating = async (req, res) => {
     return res.json({ success: true, order });
   } catch (err) {
     return res.status(500).json({ error: err.message });
+  }
+};
+
+exports.validateReturn = async (req, res) => {
+  const { orderId, amount, signature, paymentMethod } = req.body;
+  
+  if (!orderId || !signature) {
+    return res.status(400).json({ success: false, error: 'Missing required parameters on Return URL' });
+  }
+
+  try {
+    // ---------------------------------------------------------
+    // Layer 1: Signature Verification (Hash check)
+    // ---------------------------------------------------------
+    const { getPaymentGateway } = require('./gateways/payment.factory');
+    const provider = paymentMethod || process.env.PAYMENT_PROVIDER || 'MOCK';
+    const gateway = getPaymentGateway(provider);
+
+    // Using the same webhook verification logic for the return URL payload
+    if (!gateway.verifyWebhookSignature(req.body)) {
+      return res.status(400).json({ success: false, error: 'Layer 1: Invalid Signature. Data may be tampered.' });
+    }
+
+    // ---------------------------------------------------------
+    // Layer 2: Check Payment Status directly with Gateway
+    // ---------------------------------------------------------
+    const gatewayStatus = await gateway.checkPaymentStatus(orderId);
+    if (!gatewayStatus || gatewayStatus.status !== 'SUCCESS') {
+      return res.status(400).json({ success: false, error: 'Layer 2: Gateway did not confirm this payment as successful.' });
+    }
+
+    // ---------------------------------------------------------
+    // Layer 3: Database Integrity Check & Transaction Commit
+    // ---------------------------------------------------------
+    const transaction = await sequelize.transaction();
+    try {
+      const order = await Order.findByPk(orderId, { transaction });
+      
+      if (!order) {
+        await transaction.rollback();
+        return res.status(404).json({ success: false, error: 'Layer 3: Order not found in database.' });
+      }
+
+      // Check amount matching
+      if (amount && parseInt(amount) !== parseInt(order.totalAmount)) {
+        await transaction.rollback();
+        return res.status(400).json({ success: false, error: 'Layer 3: Payment amount mismatch.' });
+      }
+
+      if (order.status === 'PAID') {
+        // Already processed by webhook
+        await transaction.rollback();
+        return res.json({ success: true, message: 'Order was already processed by webhook', order });
+      }
+
+      // Update to PAID
+      order.status = 'PAID';
+      order.paymentMethod = provider;
+      order.paidAt = new Date();
+      await order.save({ transaction });
+
+      const { Transaction } = require('../../models');
+      await Transaction.create({
+        orderId: order.id,
+        gateway: provider,
+        gatewayTransactionId: `txn_ret_${Date.now()}`,
+        amount: order.totalAmount,
+        status: 'SUCCESS',
+        payload: req.body
+      }, { transaction });
+
+      await transaction.commit();
+      
+      return res.json({ success: true, message: '3-Layer Validation Passed. Order is PAID.', order });
+
+    } catch (err) {
+      if (transaction.finished !== 'commit' && transaction.finished !== 'rollback') {
+        await transaction.rollback();
+      }
+      throw err;
+    }
+
+  } catch (error) {
+    console.error('[Return Validation Error]:', error);
+    return res.status(500).json({ success: false, error: 'Internal Server Error during validation' });
   }
 };

@@ -15,16 +15,18 @@ describe('Payment Service & Circuit Breaker', () => {
 
   test('should return mock payment gateway URL on success', async () => {
     process.env.PAYMENT_PROVIDER = 'MOCK';
+    process.env.USE_MOCK_PAYMENT = 'true';
     const result = await createPaymentLink('order-123', 2500000);
     expect(result.status).toBe('SUCCESS');
-    expect(result.paymentUrl).toContain('mock-gateway?token=');
-    
-    // Extract and decode token
-    const url = new URL(result.paymentUrl, 'http://localhost');
-    const token = url.searchParams.get('token');
-    const payload = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
-    expect(payload.orderId).toBe('order-123');
-    expect(payload.totalAmount).toBe(2500000);
+    expect(result.paymentUrl).toContain('mock-payment?orderId=');
+
+    // Extract query parameters
+    const url = new URL(result.paymentUrl);
+    const orderId = url.searchParams.get('orderId');
+    const amount = parseInt(url.searchParams.get('amount'), 10);
+
+    expect(orderId).toBe('order-123');
+    expect(amount).toBe(2500000);
   });
 
   test('should trigger Circuit Breaker fallback on gateway failure (Graceful Degradation)', async () => {

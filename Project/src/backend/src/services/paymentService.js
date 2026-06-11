@@ -2,8 +2,8 @@ const CircuitBreaker = require('opossum');
 
 const { getPaymentGateway } = require('../modules/payment/gateways/payment.factory');
 
-async function createConfiguredGatewayLink(orderId, totalAmount) {
-  const provider = (process.env.PAYMENT_PROVIDER || '').toUpperCase();
+async function createConfiguredGatewayLink(orderId, totalAmount, paymentMethod) {
+  const provider = (paymentMethod || process.env.PAYMENT_PROVIDER || 'MOCK').toUpperCase();
 
   if (!provider || provider === 'NONE') {
     return {
@@ -30,11 +30,16 @@ const options = {
 
 const breaker = new CircuitBreaker(createConfiguredGatewayLink, options);
 
-breaker.fallback(async (_orderId, _totalAmount, err) => {
-  console.warn(`[Payment Circuit Breaker] Payment unavailable. Reason: ${err.message}`);
+breaker.fallback(async (orderId, totalAmount, paymentMethod, err) => {
+  // Opossum passes arguments: (...args, err). So if we called breaker.fire(orderId, totalAmount, paymentMethod), 
+  // the args are orderId, totalAmount, paymentMethod, err.
+  // Wait, if err is the last argument, it's safer to just extract it from arguments.
+  const error = arguments[arguments.length - 1];
+  const method = paymentMethod || process.env.PAYMENT_PROVIDER || 'NONE';
+  console.warn(`[Payment Circuit Breaker] Payment unavailable. Reason: ${error.message}`);
   return {
     status: 'UNAVAILABLE',
-    provider: process.env.PAYMENT_PROVIDER || 'NONE',
+    provider: method,
     message: 'Payment gateway is unavailable or not configured. Configure a real provider before accepting online payments.',
     paymentUrl: null,
   };
@@ -45,7 +50,7 @@ breaker.on('close', () => console.log('[Payment Circuit Breaker] CLOSED'));
 breaker.on('halfOpen', () => console.log('[Payment Circuit Breaker] HALF_OPEN'));
 
 module.exports = {
-  createPaymentLink: (orderId, totalAmount) => breaker.fire(orderId, totalAmount),
+  createPaymentLink: (orderId, totalAmount, paymentMethod) => breaker.fire(orderId, totalAmount, paymentMethod),
 
   // Query transaction status for cross-checking
   queryTransactionStatus: async (orderId) => {

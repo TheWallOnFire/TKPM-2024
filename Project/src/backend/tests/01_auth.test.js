@@ -1,7 +1,7 @@
 /* eslint-env jest */
 const authController = require('../src/modules/auth/auth.controller');
 const { User } = require('../src/models');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 jest.mock('../src/models', () => ({

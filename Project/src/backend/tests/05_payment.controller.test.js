@@ -9,7 +9,7 @@ jest.mock('../src/models', () => {
     commit: jest.fn(),
     rollback: jest.fn()
   };
-  
+
   const mockOrder = {
     id: 'order-111',
     userId: 'user-222',
@@ -99,7 +99,7 @@ describe('Payment Controller Webhook Processor', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     mockTransaction = await sequelize.transaction();
-    
+
     req = {
       body: {},
       app: {
@@ -110,7 +110,7 @@ describe('Payment Controller Webhook Processor', () => {
         }))
       }
     };
-    
+
     res = {
       status: jest.fn().mockReturnThis(),
       json: jest.fn()
@@ -124,24 +124,22 @@ describe('Payment Controller Webhook Processor', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.any(String) }));
   });
 
-  test('should process PAID status, save order, generate tickets, and send notification job', async () => {
+  test('should process PAID status, save order, and create Transaction', async () => {
     req.body = { orderId: 'order-111', status: 'PAID', paymentRef: 'MOCK-REF-777' };
-    
+
     await paymentController.handleWebhook(req, res);
 
     const order = await Order.findByPk('order-111');
     expect(order.status).toBe('SUCCESS');
     expect(order.paymentRef).toBe('MOCK-REF-777');
     expect(order.save).toHaveBeenCalled();
-    
-    // Check that ticket generation job is enqueued instead of direct creation
-    const { ticketQueue } = require('../src/config/queue');
-    expect(ticketQueue.add).toHaveBeenCalledWith('generate-tickets', { orderId: 'order-111' });
+
+    // Ticket generation is on-demand, so no ticketQueue expectation here
 
     // Verify Transaction record was created
     const { Transaction } = require('../src/models');
     expect(Transaction.create).toHaveBeenCalled();
-    
+
     // Verify transaction committed
     expect(mockTransaction.commit).toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
@@ -152,7 +150,7 @@ describe('Payment Controller Webhook Processor', () => {
     const order = await Order.findByPk('order-111');
     order.status = 'PENDING';
     req.app.get.mockReturnValueOnce(undefined);
-    
+
     await paymentController.handleWebhook(req, res);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
@@ -164,7 +162,7 @@ describe('Payment Controller Webhook Processor', () => {
     const { TicketType } = require('../src/models');
     // For items: loop runs twice
     TicketType.findByPk.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-    
+
     await paymentController.handleWebhook(req, res);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
@@ -173,9 +171,9 @@ describe('Payment Controller Webhook Processor', () => {
     req.body = { orderId: 'order-111', status: 'SUCCESS', paymentRef: 'MOCK-REF-777' };
     const order = await Order.findByPk('order-111');
     order.status = 'SUCCESS'; // Not pending
-    
+
     await paymentController.handleWebhook(req, res);
-    
+
     expect(mockTransaction.rollback).toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Order was already processed' }));
   });
@@ -216,9 +214,9 @@ describe('Payment Controller Webhook Processor', () => {
   test('should return 404 if webhook refers to a non-existent order', async () => {
     req.body = { orderId: 'fake-order', status: 'PAID' };
     Order.findByPk.mockResolvedValueOnce(null); // fake order not found
-    
+
     await paymentController.handleWebhook(req, res);
-    
+
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('not found') }));
   });
@@ -236,14 +234,13 @@ describe('Payment Controller Webhook Processor', () => {
     req.body = { orderId: 'order-111', status: 'SUCCESS', paymentRef: 'MOCK-REF-777' };
     const order = await Order.findByPk('order-111');
     order.status = 'PENDING';
-    
-    // Trigger an error after transaction commit by mocking ticketQueue.add to throw
-    const { ticketQueue } = require('../src/config/queue');
-    ticketQueue.add.mockImplementationOnce(() => {
+
+    // Trigger an error after transaction commit by mocking req.app.get to throw
+    req.app.get.mockImplementationOnce(() => {
       mockTransaction.finished = 'commit';
       throw new Error('Post-commit error');
     });
-    
+
     await paymentController.handleWebhook(req, res);
     expect(res.status).toHaveBeenCalledWith(500);
     // Since it was mocked to be "commit", rollback shouldn't be called in the catch block for this error
@@ -255,7 +252,7 @@ describe('Payment Controller Webhook Processor', () => {
 
 describe('Payment Controller - triggerPaymentLink', () => {
   let req, res;
-  
+
   beforeEach(() => {
     jest.clearAllMocks();
     req = { params: {}, body: {}, user: { id: 'user-222' } };

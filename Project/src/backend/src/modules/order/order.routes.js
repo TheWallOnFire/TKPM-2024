@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const orderController = require('./order.controller');
 const { authenticateToken } = require('../../middleware/auth.middleware');
+const { strictOrderRateLimiter } = require('../../middleware/rateLimit.middleware');
 
 /**
  * @openapi
@@ -53,7 +54,7 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
  */
 router.post('/validate-cart', authenticateToken, orderController.validateCart);
 
-router.post('/', authenticateToken, orderController.createOrder);
+router.post('/', authenticateToken, strictOrderRateLimiter, orderController.createOrder);
 
 /**
  * @openapi

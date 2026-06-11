@@ -1,15 +1,15 @@
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 
 async function seedUsers(prisma) {
   console.log('⏳ Đang nạp Users...');
-  
+
   // Stronger password: Admin@2024
   const adminPasswordHash = await bcrypt.hash('Admin@2024', 10);
   // Stronger password: Checker@2024
   const checkerPasswordHash = await bcrypt.hash('Checker@2024', 10);
   // Stronger password: Audience@2024
   const audiencePasswordHash = await bcrypt.hash('Audience@2024', 10);
-  
+
   const admin = await prisma.users.create({
     data: {
       email: 'admin@ticketbox.com',

@@ -43,8 +43,8 @@ const orderService = {
     return api.get(`/orders/${id}`);
   },
 
-  async payOrder(orderId) {
-    return api.post(`/orders/${orderId}/pay`);
+  async payOrder(orderId, paymentMethod) {
+    return api.post(`/orders/${orderId}/pay`, { paymentMethod });
   },
 
   async cancelOrder(orderId) {
@@ -57,6 +57,10 @@ const orderService = {
 
   async getAllOrders() {
     return api.get('/orders');
+  },
+
+  async validateReturn(payload) {
+    return api.post('/payments/validate-return', payload);
   },
 };
 

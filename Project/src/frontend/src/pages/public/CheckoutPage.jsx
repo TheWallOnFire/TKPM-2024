@@ -110,9 +110,14 @@ export default function CheckoutPage() {
     setLoading(true);
     let navigating = false;
     try {
-      const result = await orderService.payOrder(createdOrderId);
+      const result = await orderService.payOrder(createdOrderId, paymentMethod);
       if (result.payment && result.payment.paymentUrl) {
-        window.location.href = result.payment.paymentUrl;
+        if (paymentMethod === 'MOCK') {
+          navigating = true;
+          navigate('/process', { state: { paymentUrl: result.payment.paymentUrl, orderId: createdOrderId } });
+        } else {
+          window.location.href = result.payment.paymentUrl;
+        }
       } else {
         navigating = true;
         navigate(`/orders/pending/${createdOrderId}`);

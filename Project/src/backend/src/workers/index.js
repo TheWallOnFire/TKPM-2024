@@ -40,6 +40,76 @@ redis.on('error', (err) => console.error('🔴 [DEBUG] Stock Redis connection er
 
 console.log('👷 TicketBox background worker starting...');
 
+// 0. Worker for Order Creation
+const orderCreationWorker = new Worker('order-creation-queue', async (job) => {
+  const { orderId, userId, concertId, totalAmount, idempotencyKey, now, orderItems, redisKeysToRevert, guestData } = job.data;
+  console.log(`[Order Creation Worker] Processing order ${orderId}...`);
+
+  const transaction = await sequelize.transaction();
+  try {
+    let guestId = null;
+    if (!userId && guestData) {
+      const { Guest } = require('../models');
+      const guest = await Guest.create(guestData, { transaction });
+      guestId = guest.id;
+    }
+
+    const order = await Order.create({
+      id: orderId,
+      userId,
+      guestId,
+      concertId,
+      totalAmount,
+      status: 'PENDING',
+      idempotencyKey,
+      createdAt: new Date(now)
+    }, { transaction });
+
+    for (const oi of orderItems) {
+      await OrderItem.create({
+        orderId: order.id,
+        ticketTypeId: oi.ticketTypeId,
+        quantity: oi.quantity,
+        unitPrice: oi.unitPrice
+      }, { transaction });
+    }
+
+    await transaction.commit();
+    console.log(`[Order Creation Worker] Order ${orderId} successfully inserted into DB.`);
+
+    // Schedule order expiry (15 minutes + 30s buffer)
+    const ORDER_EXPIRY_MS = 15 * 60 * 1000;
+    const { orderExpiryQueue } = require('../config/queue');
+    await orderExpiryQueue.add('expire-order', { orderId: order.id }, {
+      delay: ORDER_EXPIRY_MS + 30000,
+      jobId: `expire-${order.id}`
+    });
+
+    // Invalidate concert cache
+    const { deleteCache, deleteCachePattern } = require('../config/redis');
+    await deleteCache(`concerts:detail:${concertId}`);
+    await deleteCachePattern('concerts:list:*');
+
+    return { success: true, orderId };
+  } catch (err) {
+    if (transaction.finished !== 'commit' && transaction.finished !== 'rollback') {
+      await transaction.rollback();
+    }
+    console.error(`[Order Creation Worker] Error inserting order ${orderId}:`, err);
+
+    // Rollback Redis decrements
+    if (redisKeysToRevert && redisKeysToRevert.length > 0) {
+      for (const { stockKey, userLimitKey, quantity } of redisKeysToRevert) {
+        await redis.incrby(stockKey, quantity);
+        await redis.decrby(userLimitKey, quantity);
+      }
+      console.log(`[Order Creation Worker] Rolled back Redis stock for order ${orderId}`);
+    }
+
+    throw err;
+  }
+}, { connection });
+
 // 1. Worker for Email Notifications
 const emailWorker = new Worker('email-queue', async (job) => {
   if (job.name === 'send-reminders') {
@@ -338,6 +408,7 @@ emailWorker.on('failed', (job, err) => console.error(`Job ${job.id} on email-que
 csvWorker.on('failed', (job, err) => console.error(`Job ${job.id} on csv-import-queue failed:`, err));
 aiWorker.on('failed', (job, err) => console.error(`Job ${job.id} on ai-bio-queue failed:`, err));
 orderExpiryWorker.on('failed', (job, err) => console.error(`Job ${job.id} on order-expiry-queue failed:`, err));
+orderCreationWorker.on('failed', (job, err) => console.error(`Job ${job.id} on order-creation-queue failed:`, err));
 
 // 5. Worker for Ticket Generation (Async)
 const ticketWorker = new Worker('ticket-generation-queue', async (job) => {

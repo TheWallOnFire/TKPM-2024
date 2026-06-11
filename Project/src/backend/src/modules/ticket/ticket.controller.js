@@ -1,5 +1,5 @@
 const prisma = require('../../config/prisma');
-
+const TicketDTO = require('../../dtos/ticket.dto');
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -95,36 +95,7 @@ exports.listTickets = async (req, res) => {
       })
     ]);
 
-    // Format lại response cho giống với Sequelize (nếu cần) hoặc trả nguyên bản Prisma
-    // Ở đây ta map keys lại cho đồng nhất API cũ
-    const formattedTickets = rows.map(t => ({
-      id: t.id,
-      orderId: t.order_id,
-      ticketTypeId: t.ticket_type_id,
-      userId: t.user_id,
-      qrCode: t.qr_code,
-      status: t.status,
-      checkedInAt: t.checked_in_at,
-      createdAt: t.createdAt,
-      TicketType: {
-        id: t.ticket_types.id,
-        name: t.ticket_types.name,
-        price: t.ticket_types.price,
-        zoneId: t.ticket_types.zone_id
-      },
-      Order: {
-        id: t.orders.id,
-        concertId: t.orders.concert_id,
-        status: t.orders.status,
-        Concert: {
-          id: t.orders.concerts.id,
-          title: t.orders.concerts.title,
-          venue: t.orders.concerts.venues?.name || null,
-          eventDate: t.orders.concerts.event_date,
-          coverImage: t.orders.concerts.cover_image
-        }
-      }
-    }));
+    const formattedTickets = rows.map(TicketDTO.toListResponse);
 
     return res.json({
       tickets: formattedTickets,
@@ -184,40 +155,7 @@ exports.getTicket = async (req, res) => {
       return res.status(404).json({ error: 'Vé không tồn tại hoặc không thuộc về bạn.' });
     }
 
-    const formattedTicket = {
-      id: ticket.id,
-      orderId: ticket.order_id,
-      ticketTypeId: ticket.ticket_type_id,
-      userId: ticket.user_id,
-      qrCode: ticket.qr_code,
-      status: ticket.status,
-      checkedInAt: ticket.checked_in_at,
-      createdAt: ticket.createdAt,
-      TicketType: {
-        id: ticket.ticket_types.id,
-        name: ticket.ticket_types.name,
-        price: ticket.ticket_types.price,
-        zoneId: ticket.ticket_types.zone_id
-      },
-      Order: {
-        id: ticket.orders.id,
-        concertId: ticket.orders.concert_id,
-        totalAmount: ticket.orders.total_amount,
-        status: ticket.orders.status,
-        paidAt: ticket.orders.paid_at,
-        Concert: {
-          id: ticket.orders.concerts.id,
-          title: ticket.orders.concerts.title,
-          description: ticket.orders.concerts.description,
-          artistName: ticket.orders.concerts.concert_artists?.map(ca => ca.artists?.name).filter(Boolean).join(', ') || null,
-          venue: ticket.orders.concerts.venues?.name || null,
-          address: ticket.orders.concerts.venues?.address || null,
-          eventDate: ticket.orders.concerts.event_date,
-          doorsOpen: ticket.orders.concerts.doors_open,
-          coverImage: ticket.orders.concerts.cover_image
-        }
-      }
-    };
+    const formattedTicket = TicketDTO.toListResponse(ticket);
 
     return res.json({ ticket: formattedTicket });
   } catch (err) {

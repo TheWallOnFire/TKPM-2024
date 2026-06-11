@@ -239,6 +239,7 @@ exports.importGuestsJson = async (req, res) => {
  */
 exports.listConcerts = async (req, res) => {
   const prisma = require('../../config/prisma');
+  const ConcertDTO = require('../../dtos/concert.dto');
   const {
     page = 1,
     limit = 10,
@@ -306,44 +307,44 @@ exports.listConcerts = async (req, res) => {
     // 3. Concert Status
     if (concertStatus) {
       switch (concertStatus.toUpperCase()) {
-        case 'FUTURE':
-          whereClause.event_date = { gt: next24h };
-          break;
-        case 'SOON':
-          whereClause.event_date = { gte: now, lte: next24h };
-          break;
-        case 'ONGOING':
-          whereClause.event_date = { lte: now };
-          whereClause.end_time = { gte: now };
-          break;
-        case 'ENDED':
-          whereClause.OR = [
-            { end_time: { lt: now } },
-            {
-              end_time: null,
-              event_date: { lt: new Date(now.getTime() - 5 * 60 * 60 * 1000) }
-            }
-          ];
-          break;
+      case 'FUTURE':
+        whereClause.event_date = { gt: next24h };
+        break;
+      case 'SOON':
+        whereClause.event_date = { gte: now, lte: next24h };
+        break;
+      case 'ONGOING':
+        whereClause.event_date = { lte: now };
+        whereClause.end_time = { gte: now };
+        break;
+      case 'ENDED':
+        whereClause.OR = [
+          { end_time: { lt: now } },
+          {
+            end_time: null,
+            event_date: { lt: new Date(now.getTime() - 5 * 60 * 60 * 1000) }
+          }
+        ];
+        break;
       }
     }
 
     // 4. Ticket Status
     if (ticketStatus) {
       switch (ticketStatus.toUpperCase()) {
-        case 'NOT_OPEN':
-          whereClause.sale_start_date = { gt: now };
-          break;
-        case 'ON_SALE':
-          whereClause.sale_start_date = { lte: now };
-          whereClause.sale_end_date = { gte: now };
-          break;
-        case 'SOLD_OUT':
-          // Ignored in 3NF to avoid complex joins
-          break;
-        case 'CLOSED':
-          whereClause.sale_end_date = { lt: now };
-          break;
+      case 'NOT_OPEN':
+        whereClause.sale_start_date = { gt: now };
+        break;
+      case 'ON_SALE':
+        whereClause.sale_start_date = { lte: now };
+        whereClause.sale_end_date = { gte: now };
+        break;
+      case 'SOLD_OUT':
+        // Ignored in 3NF to avoid complex joins
+        break;
+      case 'CLOSED':
+        whereClause.sale_end_date = { lt: now };
+        break;
       }
     }
 
@@ -382,21 +383,21 @@ exports.listConcerts = async (req, res) => {
       prisma.concerts.count({ where: whereClause }),
       prisma.concerts.findMany({
         where: whereClause,
-        include: {
-          venues: true,
-          concert_genres: {
-            include: { genres: true }
-          },
-          ticket_types: {
-            select: { id: true, name: true, price: true, total_quantity: true, zone_id: true, benefits: true }
-          },
-          concert_artists: {
-            include: {
-              artists: {
-                select: { id: true, name: true, bio: true, avatar: true }
-              }
-            }
-          }
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          event_date: true,
+          doors_open: true,
+          end_time: true,
+          sale_start_date: true,
+          sale_end_date: true,
+          cover_image: true,
+          status: true,
+          venues: { select: { name: true, address: true } },
+          concert_genres: { select: { genres: { select: { name: true } } } },
+          ticket_types: { select: { id: true, name: true, price: true, total_quantity: true, zone_id: true, benefits: true } },
+          concert_artists: { select: { artists: { select: { id: true, name: true, bio: true, avatar: true } } } }
         },
         orderBy: orderByClause,
         skip: offset,
@@ -404,41 +405,7 @@ exports.listConcerts = async (req, res) => {
       })
     ]);
 
-    // Format for Sequelize compatibility
-    const formattedRows = rows.map(r => {
-      const totalTickets = r.ticket_types.reduce((acc, tt) => acc + tt.total_quantity, 0);
-      return {
-        id: r.id,
-        title: r.title,
-        description: r.description,
-        artists: r.concert_artists?.map(ca => ca.artists) || [],
-        genres: r.concert_genres?.map(cg => cg.genres?.name).filter(Boolean) || [],
-        venue: r.venues?.name,
-        address: r.venues?.address,
-        eventDate: r.event_date,
-        doorsOpen: r.doors_open,
-        endTime: r.end_time,
-        saleStartDate: r.sale_start_date,
-        saleEndDate: r.sale_end_date,
-        minPrice: r.ticket_types.length ? Math.min(...r.ticket_types.map(t => Number(t.price))) : 0,
-        maxPrice: r.ticket_types.length ? Math.max(...r.ticket_types.map(t => Number(t.price))) : 0,
-        totalTickets: totalTickets,
-        availableTickets: totalTickets, // Mocked for now
-        coverImage: r.cover_image,
-        venueMap: r.seat_map_svg,
-        seatMapConfig: r.seat_map_config,
-        status: r.status,
-        ticketTypes: r.ticket_types.map(tt => ({
-          id: tt.id,
-          name: tt.name,
-          price: tt.price,
-          totalQuantity: tt.total_quantity,
-          remainingQuantity: tt.total_quantity, // Mocked for now
-          zoneId: tt.zone_id,
-          benefits: tt.benefits
-        }))
-      };
-    });
+    const formattedRows = rows.map(ConcertDTO.toListResponse);
 
     const result = {
       concerts: formattedRows,

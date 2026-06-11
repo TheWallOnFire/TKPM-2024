@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User, UserProfile, UserAddress, Notification, sequelize } = require('../../models');
 const { redis } = require('../../config/redis');
@@ -180,11 +180,11 @@ exports.guest = async (req, res) => {
 
   try {
     // Check for existing user, if exists and is GUEST, return token
-    let user = await User.findOne({ 
+    let user = await User.findOne({
       where: { email: email.toLowerCase().trim() },
       include: ['profile']
     });
-    
+
     if (user && user.role !== 'GUEST') {
       return res.status(409).json({ error: 'Email này đã đăng ký tài khoản chính thức. Vui lòng đăng nhập.' });
     }
@@ -245,49 +245,6 @@ exports.login = async (req, res) => {
   return loginForRoles(req, res, PUBLIC_WEB_ROLES, {
     roleError: 'Please use an audience account on the public website.'
   });
-
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Thiếu email hoặc password.' });
-  }
-
-  try {
-    const user = await User.findOne({ 
-      where: { email: email.toLowerCase().trim() },
-      include: ['profile', 'addresses']
-    });
-    if (!user) {
-      return res.status(401).json({ error: 'Email hoặc mật khẩu không đúng.' });
-    }
-
-    const validPassword = await bcrypt.compare(password, user.passwordHash);
-    if (!validPassword) {
-      return res.status(401).json({ error: 'Email hoặc mật khẩu không đúng.' });
-    }
-
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, fullName: user.profile?.fullName },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRES_IN }
-    );
-
-    return res.json({
-      message: 'Đăng nhập thành công!',
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.profile?.fullName,
-        phone: user.profile?.phone,
-        address: user.addresses && user.addresses.length > 0 ? user.addresses[0].address : null,
-        role: user.role
-      }
-    });
-  } catch (err) {
-    console.error('[Auth] Login error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi đăng nhập.' });
-  }
 };
 
 exports.adminLogin = async (req, res) => loginForRoles(req, res, ADMIN_WEB_ROLES, {

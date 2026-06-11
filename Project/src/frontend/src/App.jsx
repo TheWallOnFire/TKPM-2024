@@ -16,6 +16,7 @@ import HomePage from './pages/public/HomePage';
 import ConcertDetailPage from './pages/public/ConcertDetailPage';
 import CheckoutPage from './pages/public/CheckoutPage';
 import PaymentResultPage from './pages/public/PaymentResultPage';
+import ProcessPaymentPage from './pages/public/ProcessPaymentPage';
 import PendingOrderPage from './pages/public/PendingOrderPage';
 import TicketDetailPage from './pages/public/TicketDetailPage';
 import MyTicketsPage from './pages/public/MyTicketsPage';
@@ -31,7 +32,6 @@ import RegisterPage from './pages/auth/RegisterPage';
 import ForbiddenPage from './pages/ForbiddenPage';
 import NotFoundPage from './pages/NotFoundPage';
 import UserHomePage from './pages/public/UserHomePage';
-import MockPaymentPage from './pages/public/MockPaymentPage';
 
 function AudienceGuard({ children }) {
   return (
@@ -88,7 +88,7 @@ const router = createBrowserRouter([
           },
           { path: 'orders/pending/:id', element: <AudienceGuard><PendingOrderPage /></AudienceGuard> },
           { path: 'payment-result', element: <AudienceGuard><PaymentResultPage /></AudienceGuard> },
-          { path: 'mock-payment', element: <AudienceGuard><MockPaymentPage /></AudienceGuard> },
+          { path: 'process', element: <AudienceGuard><ProcessPaymentPage /></AudienceGuard> },
           {
             path: 'my-tickets',
             element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,

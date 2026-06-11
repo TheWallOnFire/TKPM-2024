@@ -1,7 +1,7 @@
 const { Order, OrderItem, TicketType, Concert, Ticket, Venue, sequelize } = require('../../models');
 const { redis } = require('../../config/redis');
 const { deleteCache, deleteCachePattern } = require('../../config/redis');
-const { orderExpiryQueue } = require('../../config/queue');
+const { orderExpiryQueue, orderCreationQueue } = require('../../config/queue');
 const { createPaymentLink } = require('../../services/paymentService');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -121,7 +121,6 @@ exports.createOrder = async (req, res) => {
     }
   }
 
-  const transaction = await sequelize.transaction();
   const redisKeysToRevert = []; // Track redis decrements for rollback
 
   try {
@@ -137,8 +136,7 @@ exports.createOrder = async (req, res) => {
 
     for (const [ticketTypeId, totalQty] of Object.entries(requestedMap)) {
       const ticketType = await TicketType.findOne({
-        where: { id: ticketTypeId, concertId },
-        transaction
+        where: { id: ticketTypeId, concertId }
       });
       if (!ticketType) {
         throw { status: 404, message: `Loại vé ${ticketTypeId} không tồn tại cho concert này.` };
@@ -165,8 +163,7 @@ exports.createOrder = async (req, res) => {
 
       // Fetch ticket type
       const ticketType = await TicketType.findOne({
-        where: { id: ticketTypeId, concertId },
-        transaction
+        where: { id: ticketTypeId, concertId }
       });
 
       if (!ticketType) {
@@ -189,8 +186,7 @@ exports.createOrder = async (req, res) => {
             },
             attributes: []
           }],
-          where: { ticketTypeId },
-          transaction
+          where: { ticketTypeId }
         }) || 0;
         await redis.set(userLimitKey, existingCount);
       }
@@ -202,8 +198,7 @@ exports.createOrder = async (req, res) => {
           where: { concertId, status: ['PENDING', 'VALIDATING', 'SUCCESS'] },
           attributes: []
         }],
-        where: { ticketTypeId },
-        transaction
+        where: { ticketTypeId }
       }) || 0;
       const initialStock = Math.max(0, ticketType.totalQuantity - reservedCount);
 
@@ -244,77 +239,45 @@ exports.createOrder = async (req, res) => {
       });
     }
 
-    // Create Guest if no userId provided
-    let guestId = null;
-    if (!userId && guestName) {
-      const { Guest } = require('../../models');
-      const guest = await Guest.create({
+    const crypto = require('crypto');
+    const orderId = crypto.randomUUID();
+
+    const payload = {
+      orderId,
+      userId,
+      concertId,
+      totalAmount,
+      idempotencyKey,
+      now: now.toISOString(),
+      orderItems,
+      redisKeysToRevert,
+      guestData: (!userId && guestName) ? {
         name: guestName,
         email: guestEmail || null,
         phone: guestPhone || null,
         facebookLink: guestFacebook || null
-      }, { transaction });
-      guestId = guest.id;
-    }
+      } : null
+    };
 
-    // Create Order
-    const order = await Order.create({
-      userId,
-      guestId,
-      concertId,
-      totalAmount,
-      status: 'PENDING',
-      idempotencyKey,
-      createdAt: now
-    }, { transaction });
-
-    // Create OrderItems
-    for (const oi of orderItems) {
-      await OrderItem.create({
-        orderId: order.id,
-        ...oi
-      }, { transaction });
-    }
-
-    await transaction.commit();
-
-    // Schedule order expiry (10 minutes + 30s buffer)
-    await orderExpiryQueue.add('expire-order', { orderId: order.id }, {
-      delay: ORDER_EXPIRY_MS + 30000,
-      jobId: `expire-${order.id}`
-    });
-
-    // Invalidate concert detail cache to reflect new stock
-    await deleteCache(`concerts:detail:${concertId}`);
-    await deleteCachePattern('concerts:list:*');
-
-    // Emit stock update via Socket.IO
-    const io = req.app.get('io');
-    if (io) {
-      for (const oi of orderItems) {
-        const tt = await TicketType.findByPk(oi.ticketTypeId);
-        if (tt) {
-          io.to(`concert:${concertId}`).emit('ticketUpdate', {
-            concertId,
-            ticketTypeId: tt.id,
-            remainingQuantity: tt.totalQuantity // Mocked, ideally from redis
-          });
-        }
-      }
-    }
-
-    const fullOrder = await Order.findByPk(order.id, {
-      include: [{ model: OrderItem, as: 'items' }]
+    // Push to creation queue
+    await orderCreationQueue.add('create-order', payload, {
+      jobId: `create-order-${orderId}`
     });
 
     return res.status(201).json({
-      message: `Đơn hàng đã tạo thành công! Bạn có ${ORDER_EXPIRY_MS / 60000} phút để thanh toán.`,
-      order: fullOrder
+      message: `Yêu cầu tạo đơn hàng đã được ghi nhận. Bạn có ${ORDER_EXPIRY_MS / 60000} phút để thanh toán.`,
+      order: {
+        id: orderId,
+        userId,
+        concertId,
+        totalAmount,
+        status: 'PENDING',
+        idempotencyKey,
+        createdAt: now,
+        items: orderItems
+      }
     });
   } catch (err) {
-    if (transaction.finished !== 'commit' && transaction.finished !== 'rollback') {
-      await transaction.rollback();
-    }
 
     // Revert Redis decrements on failure
     for (const { stockKey, userLimitKey, quantity } of redisKeysToRevert) {
@@ -513,8 +476,10 @@ exports.payOrder = async (req, res) => {
       return res.status(400).json({ error: `Đơn hàng đã ở trạng thái "${order.status}", không thể thanh toán.` });
     }
 
+    const paymentMethod = req.body.paymentMethod || 'MOCK';
+
     // Call payment service (with Circuit Breaker)
-    const result = await createPaymentLink(order.id, parseFloat(order.totalAmount));
+    const result = await createPaymentLink(order.id, parseFloat(order.totalAmount), paymentMethod);
 
     return res.json({
       message: 'Đường dẫn thanh toán đã được tạo.',
