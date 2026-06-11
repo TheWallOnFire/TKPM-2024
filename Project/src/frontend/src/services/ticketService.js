@@ -52,6 +52,10 @@ const ticketService = {
   async getTicketById(id) {
     return api.get(`/tickets/${id}`);
   },
+
+  async generateTicket(concertId, ticketTypeId) {
+    return api.post('/tickets/generate', { concertId, ticketTypeId });
+  },
 };
 
 export default ticketService;

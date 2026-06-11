@@ -1,42 +1,22 @@
+- Xác thực qua email/OTP hoặc Google account khi đăng ký tài khoản hoặc đăng nhập sau 1 khoảng thời gian tính từ lần cuối xác thực. 
+- Thêm tính năng đổi mật khẩu khi quên, cho phép chọn giữa nhiều cách như email/otp
+- [x] Sửa lỗi thanh toán giỏ hàng:
++ [x] Khi thanh toán 1 vé không bị lỗi
++ [x] Khi thanh toán giỏ hàng chứa nhiều vé, và tất cả các loại vé đều thuộc 1 concert thì không bị lỗi
++ [x] Khi thanh toán giỏ hàng chứa nhiều vé, và các loại vé thuộc nhiều concert khác nhau thì bị lỗi: 
+{
+    "valid": false,
+    "errors": [
+        "Loại vé 93012d61-8430-454f-b131-ff0e741a1a1c không tồn tại.",
+        "Loại vé 595f201e-ee6a-40d6-9fc1-11e3d9d2ad72 không tồn tại."
+    ]
+}
+- Cài dặt Localization cho cả mọi trang một cách đày đủ và chi tiết nhất
 
-## Easy
-- [x] Only register in user account, create admin and staff account via admin page
-- [x] Add a single admin account only
-- [x] Add password validation via regex: have at least 8 characters, contains at least one uppercase letter, one lowercase letter, and one number
-- [x] Fix: refresh page lost login state
-- [x] Fix: Remove demo account login
-- [x] Fix: Login lỗi không đăng nhập được sau khi Register account mới
-- [x] Chạy npm run lint kiểm tra syntax
-- [x] Xuất kết quả chạy npm run test ra file log
-- [x] Sửa lại chạy npm run test vì toàn chạy lỗi và báo cáo sai sự thật
-- [x] Bổ xung chi tiết dữ liệu mẫu cho concert: từ tên, thời gian, địa chỉ, nhà tổ chức, sơ đồ, loại vé, phương pháp thanh toán,... cho tới danh sách khách mời(khách mời có dưới dạng khóa ngoại),,... tự suy nghĩ và bổ xung thêm, có thể dựa vào trang Cticket.vn để tham khảo
-- [x] Bổ xung các trường thuộc tính cho người dùng qua trang profile, cập nhật thông tin cá nhân (tên, số điện thoại, ảnh, email, địa chỉ,...) để đăng kí và quản lý vé cho dễ
-- [x] Sửa lại trang admin: giao diện, thêm chức năng
-- [x] Bổ xung ngôn ngữ, với ngôn ngữ mặc định là tiếng Anh, có thể chuyển sang tiếng Việt
-- [x] Dùng 1 font duy nhất đẹp và bắt mắt
-- [x] Bổ xung mock data cho 10 concert với đủ thể loại, tham khảo Cticket   
-- [x] Bổ xung mock data cho 10 khách mời, cùng với tính năng tải dữ liệu khách mời: từ file dữ liệu JSON đưa lên server dữ liệu 
-- [x] Thêm vai trò Guest cho người dùng ko có tài khoản, cho phép mua vé mà không cần đăng nhập. Hạn chế quyền truy cập tính năng như người dùng bình thường. Yêu cầu tên, số điện thoại, mail để nhận mã qr của vé.
-- [x] Thêm giỏ hàng, cho phép người dùng thêm vé vào giỏ hàng và thanh toán sau.
-- [x] Sửa Navigation bar: Home, Concerts, Artist, History, Account. Chỉnh dropdown của Language (đa dạng các ngôn ng) và User icon, user icon có thêm giỏ hàng, và có hiện số lượng vé chưa thanh toán.
-- [x] Thêm ảnh đại diện, tên, Email, số điện thoại, Link Facebook/X (tùy chọn), giới thiệu bản thân cho User account và cập nhật thông tin tại trang profile
-- [x] Trong trang My Ticket, hiện các vé và các thông tin như trạng thái(chờ thanh toán, đã thanh toán, đã hủy), ngày mua, hạn sử dụng, mã qr (nếu chưa hết hạn).
-- [x] Sửa phần ngôn ngữ cho tất cả các trang
-- [x] Thêm phần setting cho tôi, đưa phần language vào trong đó dưới dạng dropdown, thêm chỉnh theme(light, dark) cho giao diện,...
-- [x] Sửa lỗi các trang: my-ticket, artist, cart,..
-- [x] Sửa lỗi ngôn ngữ trong trang web: các phần như header, footer, một số trang web chưa được localize
-- [x] Fix tính năng đặt vé
-- [x] Add mock data cho 10 khách mời, đồng thời kết nối data khách mời với mock data concert tương ứng 
-- Sửa phần thời gian trong DB theo dạng dd/MM/yyyy HH:mm:ss, thêm chức năng chuyển từ định dạng trên thành định dạng chữ theo đúng format trong các ngôn ngữ cho tôi
-- Sửa tính năng đặt vé: mở cart xem danh sách vé (mỗi vé có tên, loại, thời gian còn lại để đặt, giá tiền), chức năng thanh toán tất cả vé, nhấn vào xóa để xóa 1 vé (hiện diabox cảnh bảo), ấn vào 1 vé để xem chi tiết vé (chứa các thông tin quan trọng), thanh toán riêng lẻ 1 vé, khi thanh toán thì sang 1 trang mới chứa thông tin cá nhân(tên, SĐT, Email, Facebook) và thông tin vé, sau đó chuyển sang trạng thái chờ thanh toán, nếu chưa thanh toán thì sau 15 phút vé sẽ tự động hủy, 
-- [x] sửa lỗi trong trang thanh toán có countdown, khi muốn hủy thanh toán thì hiện cảnh báo, nếu hủy thì hãy xử lý hợp lý quy trình hủy thanh toán
-- Xử lý khách vãng lai: khi 
-- [x] Fix: when cancel order, cart need to clean up the relevant item in that order
-- Khi đăng nhập xác thực bằng email/OTP hoặc qua google account
-- Sau khi xác thực giao dịch gửi hóa đơn về email đã đăng ký
+- Chi tiết phần cổng thanh toán
++ Khi thanh toán, người dùng cần chọn cổng thanh toán, cổng thanh toán placeholder là "Cổng thanh toán test"
++ Với mỗi cổng thanh toán, khi tạo đơn hàng, sẽ gửi thông tin về server để nhận thông tin, sau đó frontend sẽ vào trang payement (bỏ trang mock payment): Server sẽ nhận yêu cầu đơn hàng, và khỏi tạo giao dịch (tạo 1 payment URL tương ứng với cổng thanh toán, gửi lại frontend)
++ Khi nhận được payment URL, frontend sẽ chuyển hướng người dùng đến trang payment. (Trang payment là trang của cổng thanh toán, ví dụ VNPAY, MoMo. Trang này cần phải hiện trực tiếp trên website này, không nên chuyển sang 1 website của cổng thanh toán)
++ Người dùng dựa vào thông tin trên trang thanh toán (mã giao dịch, số tài khoản, mã qr) để thanh toán. 
 
-
-## Hard
-- [ ] Add register/login validation via email or SMS message via phone
-- [ ] Connect with payment API like Momo API
-- [ ] Dùng tính năng AI để tóm tắt thông tin nghệ sĩ (ca sĩ, diễn viên,...) trong list khách mời tại trang concert details, và hiển thị thông tin tóm tắt của nghệ sĩ tại trang riêng.
+- Cài đặt hệ thống sử dụng v

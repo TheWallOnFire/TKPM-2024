@@ -12,21 +12,39 @@ export default function MyTicketsPage() {
   const [groupedTickets, setGroupedTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedGroups, setExpandedGroups] = useState({});
+  const [generating, setGenerating] = useState(null);
 
-  useEffect(() => {
+  const fetchTickets = () => {
     setLoading(true);
     ticketService.getMyGroupedTickets()
       .then(groups => {
         setGroupedTickets(groups);
-        // Expand the first group by default
-        if (groups.length > 0) {
+        if (groups.length > 0 && Object.keys(expandedGroups).length === 0) {
           const firstKey = `${groups[0].concertId}_${groups[0].ticketTypeId}`;
           setExpandedGroups({ [firstKey]: true });
         }
       })
       .catch(console.error)
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchTickets();
   }, []);
+
+  const handleGenerateTicket = async (concertId, ticketTypeId) => {
+    const key = `${concertId}_${ticketTypeId}`;
+    setGenerating(key);
+    try {
+      await ticketService.generateTicket(concertId, ticketTypeId);
+      // refetch ticket groups to reflect newly created ticket
+      ticketService.getMyGroupedTickets().then(setGroupedTickets);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Lỗi khi tạo vé');
+    } finally {
+      setGenerating(null);
+    }
+  };
 
   const toggleGroup = (groupId) => {
     setExpandedGroups(prev => ({
@@ -106,7 +124,8 @@ export default function MyTicketsPage() {
                             {group.ticketTypeName}
                           </span>
                           <span className="text-sm text-outline-variant font-medium">
-                            × {group.tickets.length} vé
+                            Đã mua {group.totalPurchased || group.tickets.length} vé 
+                            {group.availableToGenerate > 0 ? ` (Còn ${group.availableToGenerate} chưa tạo)` : ''}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 mt-2 text-xs text-on-surface-variant">
@@ -120,6 +139,17 @@ export default function MyTicketsPage() {
                       {isExpired && (
                         <span className="text-xs font-bold text-error bg-error/10 px-2 py-1 rounded-md">Đã qua sự kiện</span>
                       )}
+                      
+                      {!isExpired && group.availableToGenerate > 0 && (
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); handleGenerateTicket(group.concertId, group.ticketTypeId); }}
+                          disabled={generating === groupId}
+                          className="px-4 py-2 bg-primary text-on-primary text-sm font-bold rounded-lg hover:bg-primary/90 disabled:opacity-50"
+                        >
+                          {generating === groupId ? 'Đang tạo...' : 'Tạo vé'}
+                        </button>
+                      )}
+
                       <div className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface">
                         {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                       </div>

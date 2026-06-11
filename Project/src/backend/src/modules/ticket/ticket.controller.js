@@ -168,8 +168,8 @@ exports.getTicket = async (req, res) => {
             status: true,
             paid_at: true,
             concerts: {
-              select: { 
-                id: true, title: true, description: true, 
+              select: {
+                id: true, title: true, description: true,
                 event_date: true, doors_open: true, cover_image: true,
                 venues: { select: { name: true, address: true } },
                 concert_artists: { include: { artists: { select: { id: true, name: true } } } }
@@ -234,8 +234,13 @@ exports.getGroupedTickets = async (req, res) => {
   const userId = req.user.id;
 
   try {
-    const rawTickets = await prisma.tickets.findMany({
-      where: { user_id: userId },
+    const orderItems = await prisma.order_items.findMany({
+      where: {
+        orders: {
+          user_id: userId,
+          status: { in: ['PAID', 'SUCCESS'] }
+        }
+      },
       include: {
         ticket_types: {
           select: { id: true, name: true, price: true, zone_id: true }
@@ -254,23 +259,14 @@ exports.getGroupedTickets = async (req, res) => {
           }
         }
       },
-      orderBy: [
-        {
-          orders: {
-            concerts: {
-              event_date: 'asc'
-            }
-          }
-        }
-      ]
+      orderBy: { orders: { concerts: { event_date: 'asc' } } }
     });
 
     const grouped = {};
 
-    rawTickets.forEach(t => {
-      // Group key by concert ID + ticket type ID
-      const concertId = t.orders?.concerts?.id;
-      const ticketTypeId = t.ticket_types?.id;
+    orderItems.forEach(item => {
+      const concertId = item.orders?.concerts?.id;
+      const ticketTypeId = item.ticket_types?.id;
       if (!concertId || !ticketTypeId) return;
 
       const groupKey = `${concertId}_${ticketTypeId}`;
@@ -278,33 +274,129 @@ exports.getGroupedTickets = async (req, res) => {
       if (!grouped[groupKey]) {
         grouped[groupKey] = {
           concertId: concertId,
-          concertTitle: t.orders.concerts.title,
-          eventDate: t.orders.concerts.event_date,
-          venue: t.orders.concerts.venues?.name || null,
-          coverImage: t.orders.concerts.cover_image,
+          concertTitle: item.orders.concerts.title,
+          eventDate: item.orders.concerts.event_date,
+          venue: item.orders.concerts.venues?.name || null,
+          coverImage: item.orders.concerts.cover_image,
           ticketTypeId: ticketTypeId,
-          ticketTypeName: t.ticket_types.name,
-          price: t.ticket_types.price,
-          zoneId: t.ticket_types.zone_id,
+          ticketTypeName: item.ticket_types.name,
+          price: item.ticket_types.price,
+          zoneId: item.ticket_types.zone_id,
+          totalPurchased: 0,
           tickets: []
         };
       }
-
-      grouped[groupKey].tickets.push({
-        id: t.id,
-        qrCode: t.qr_code,
-        status: t.status,
-        checkedInAt: t.checked_in_at,
-        orderId: t.order_id,
-        purchaseDate: t.createdAt
-      });
+      grouped[groupKey].totalPurchased += item.quantity;
     });
 
-    const result = Object.values(grouped).sort((a, b) => new Date(a.eventDate) - new Date(b.eventDate));
+    const rawTickets = await prisma.tickets.findMany({
+      where: { user_id: userId },
+      include: {
+        orders: { select: { concert_id: true } }
+      }
+    });
+
+    rawTickets.forEach(t => {
+      const concertId = t.orders?.concert_id;
+      const ticketTypeId = t.ticket_type_id;
+      if (!concertId || !ticketTypeId) return;
+
+      const groupKey = `${concertId}_${ticketTypeId}`;
+      if (grouped[groupKey]) {
+        grouped[groupKey].tickets.push({
+          id: t.id,
+          qrCode: t.qr_code,
+          status: t.status,
+          checkedInAt: t.checked_in_at,
+          orderId: t.order_id,
+          purchaseDate: t.createdAt
+        });
+      }
+    });
+
+    const result = Object.values(grouped).map(g => ({
+      ...g,
+      availableToGenerate: Math.max(0, g.totalPurchased - g.tickets.length)
+    })).sort((a, b) => new Date(a.eventDate) - new Date(b.eventDate));
 
     return res.json({ groups: result });
   } catch (err) {
     console.error('[Ticket] Grouped error:', err);
     return res.status(500).json({ error: 'Lỗi server khi lấy danh sách vé gom nhóm.' });
+  }
+};
+
+/**
+ * POST /api/tickets/generate
+ * Token — Tạo 1 vé (QR code) từ số lượng đã mua
+ */
+exports.generateTicket = async (req, res) => {
+  const userId = req.user.id;
+  const { concertId, ticketTypeId } = req.body;
+
+  if (!concertId || !ticketTypeId) {
+    return res.status(400).json({ error: 'Thiếu concertId hoặc ticketTypeId.' });
+  }
+
+  try {
+    const orderItems = await prisma.order_items.findMany({
+      where: {
+        ticket_type_id: ticketTypeId,
+        orders: {
+          user_id: userId,
+          concert_id: concertId,
+          status: { in: ['PAID', 'SUCCESS'] }
+        }
+      }
+    });
+
+    let totalPurchased = 0;
+    let orderIdToUse = null;
+    orderItems.forEach(item => {
+      totalPurchased += item.quantity;
+      if (!orderIdToUse) orderIdToUse = item.order_id;
+    });
+
+    if (totalPurchased === 0) {
+      return res.status(400).json({ error: 'Bạn chưa mua vé loại này hoặc đơn hàng chưa thanh toán thành công.' });
+    }
+
+    const generatedTicketsCount = await prisma.tickets.count({
+      where: {
+        user_id: userId,
+        ticket_type_id: ticketTypeId,
+        orders: { concert_id: concertId }
+      }
+    });
+
+    if (generatedTicketsCount >= totalPurchased) {
+      return res.status(400).json({ error: 'Bạn đã tạo đủ số vé tương ứng với số lượng đã mua.' });
+    }
+
+    const crypto = require('crypto');
+    const qrCode = crypto.randomUUID();
+
+    const newTicket = await prisma.tickets.create({
+      data: {
+        order_id: orderIdToUse,
+        ticket_type_id: ticketTypeId,
+        user_id: userId,
+        qr_code: qrCode,
+        status: 'UNUSED'
+      }
+    });
+
+    return res.status(201).json({
+      message: 'Tạo vé thành công.',
+      ticket: {
+        id: newTicket.id,
+        qrCode: newTicket.qr_code,
+        status: newTicket.status,
+        createdAt: newTicket.createdAt
+      }
+    });
+  } catch (err) {
+    console.error('[Ticket] Generate error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi tạo vé.' });
   }
 };

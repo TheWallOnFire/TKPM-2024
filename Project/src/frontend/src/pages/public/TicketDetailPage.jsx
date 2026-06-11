@@ -162,20 +162,25 @@ export default function TicketDetailPage() {
               <div className="absolute -top-3 -left-9 w-6 h-6 rounded-full bg-background border-r border-outline-variant" />
               <div className="absolute -top-3 -right-9 w-6 h-6 rounded-full bg-background border-l border-outline-variant" />
               
-              {(status === 'SUCCESS' || status === 'UNUSED' || status === 'USED') && !isExpired ? (
+              {(status === 'SUCCESS' || status === 'UNUSED') && !isExpired ? (
                 <div className="relative w-fit h-fit mx-auto">
-                  <div className={`bg-white p-3 rounded-2xl shadow-inner mb-3 transition-all duration-500 ${isUsed ? 'blur-[4px] grayscale opacity-50 pointer-events-none' : ''}`}>
+                  <div className="bg-white p-3 rounded-2xl shadow-inner mb-3 transition-all duration-500">
                     <canvas ref={canvasRef} />
                   </div>
-                  {isUsed && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-                      <span className="bg-error text-white font-extrabold px-6 py-2 rounded shadow-lg -rotate-12 border-2 border-white/20 tracking-widest text-lg drop-shadow-xl backdrop-blur-none">
-                        ĐÃ SỬ DỤNG
-                      </span>
-                    </div>
-                  )}
-                  <p className={`text-center text-xs text-outline-variant font-mono ${isUsed ? 'opacity-30' : ''}`}>
+                  <p className="text-center text-xs text-outline-variant font-mono">
                     {ticket.qrCode.substring(0, 8)}...{ticket.qrCode.substring(ticket.qrCode.length - 8)}
+                  </p>
+                </div>
+              ) : isUsed && !isExpired ? (
+                <div className="py-8 flex flex-col items-center">
+                  <div className="w-16 h-16 bg-surface-container-highest rounded-full flex items-center justify-center mb-4">
+                    <QrCode size={32} className="text-outline-variant opacity-30" />
+                  </div>
+                  <span className="bg-error text-white font-extrabold px-6 py-2 rounded shadow-lg border-2 border-error/20 tracking-widest text-lg drop-shadow-xl">
+                    ĐÃ SỬ DỤNG
+                  </span>
+                  <p className="text-center text-xs text-outline-variant font-mono mt-4">
+                    Mã QR đã được ẩn
                   </p>
                 </div>
               ) : (

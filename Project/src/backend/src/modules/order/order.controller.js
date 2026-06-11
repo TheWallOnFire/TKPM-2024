@@ -6,7 +6,7 @@ const { createPaymentLink } = require('../../services/paymentService');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ORDER_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
+const ORDER_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
 
 const LUA_SCRIPT_RESERVE_TICKET = `
   local stockKey = KEYS[1]
@@ -609,7 +609,7 @@ exports.validateCart = async (req, res) => {
     for (const [ticketTypeId, totalQty] of Object.entries(requestedMap)) {
       const ticketType = await TicketType.findOne({ where: { id: ticketTypeId, concertId } });
       if (!ticketType) {
-        errors.push(`Loại vé ${ticketTypeId} không tồn tại.`);
+        errors.push(`Loại vé ${ticketTypeId} không tồn tại hoặc không thuộc sự kiện này.`);
         continue;
       }
 

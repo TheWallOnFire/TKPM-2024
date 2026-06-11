@@ -298,10 +298,8 @@ const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {
         order.paidAt = new Date();
         await order.save({ transaction });
 
-        const { ticketQueue } = require('../config/queue');
-        await ticketQueue.add('generate-tickets', { orderId: order.id });
-
-        console.log(`[Order Expiry Worker] Order ${orderId} recovered. Enqueued ticket generation.`);
+        // Ticket generation is now on-demand via the Ticket API
+        console.log(`[Order Expiry Worker] Order ${orderId} recovered.`);
       } else {
         // Trường hợp A: Thực sự chưa trả tiền
         console.log(`[Order Expiry Worker] Cross-check confirmed order ${orderId} is UNPAID. Expiring order...`);

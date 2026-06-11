@@ -68,8 +68,7 @@ exports.handleWebhook = async (req, res) => {
       await transaction.commit();
       console.log(`[Payment Webhook] Order ${orderId} marked as PAID. Enqueued ticket generation.`);
 
-      const { ticketQueue } = require('../../config/queue');
-      await ticketQueue.add('generate-tickets', { orderId: order.id });
+      // Ticket generation is now done on-demand via the Ticket API, not automatically.
 
       const io = req.app.get('io');
       if (io) {

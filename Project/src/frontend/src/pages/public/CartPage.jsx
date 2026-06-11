@@ -1,10 +1,10 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { useCart } from '../../contexts/CartContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { ShoppingCart, Trash2, ArrowRight, Ticket, AlertCircle, CreditCard, Info } from 'lucide-react';
+import { ShoppingCart, Trash2, ArrowRight, Ticket, AlertCircle, Info, Calendar } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
 import Button from '../../components/Button/Button';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import concertService from '../../services/concertService';
 import orderService from '../../services/orderService';
 
@@ -13,45 +13,51 @@ export default function CartPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [stockMap, setStockMap] = useState({});
+  const [concertMap, setConcertMap] = useState({});
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
 
-  // Fetch real-time stock for items in cart
+  // Fetch real-time stock and concert details
   useEffect(() => {
     if (cart.length === 0) return;
     
-    const fetchStock = async () => {
+    const fetchConcertsAndStock = async () => {
       const concertIds = [...new Set(cart.map(item => item.concertId))];
       try {
         const newStockMap = { ...stockMap };
+        const newConcertMap = { ...concertMap };
         for (const cid of concertIds) {
           const concert = await concertService.getById(cid);
-          if (concert && concert.ticketTypes) {
-            concert.ticketTypes.forEach(tt => {
-              newStockMap[tt.id] = tt.remainingQuantity;
-            });
+          if (concert) {
+            newConcertMap[cid] = concert.title;
+            if (concert.ticketTypes) {
+              concert.ticketTypes.forEach(tt => {
+                newStockMap[tt.id] = tt.remainingQuantity;
+              });
+            }
           }
         }
         setStockMap(newStockMap);
+        setConcertMap(newConcertMap);
       } catch (err) {
-        console.error('Failed to fetch real-time stock', err);
+        console.error('Failed to fetch real-time stock and concerts', err);
       }
     };
     
-    fetchStock();
+    fetchConcertsAndStock();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart.length]);
 
-  const handleCheckout = async (specificItem = null) => {
-    if (cart.length === 0) return;
-    const itemsToCheckout = specificItem ? [specificItem] : cart;
-    const total = specificItem ? specificItem.price * specificItem.quantity : cartTotal;
+  const handleCheckoutGroup = async (concertId, itemsToCheckout) => {
+    if (!itemsToCheckout || itemsToCheckout.length === 0) return;
+    
+    const total = itemsToCheckout.reduce((acc, item) => acc + (item.price * item.quantity), 0);
     const firstItem = itemsToCheckout[0];
     
     setIsCheckoutLoading(true);
     try {
       // 1. Validate cart with backend
       const payload = {
-        concertId: firstItem.concertId,
+        concertId: concertId,
         items: itemsToCheckout.map(item => ({
           ticketTypeId: item.ticketTypeId,
           quantity: item.quantity
@@ -62,7 +68,7 @@ export default function CartPage() {
       if (res.valid) {
         // 2. If valid, proceed to checkout
         navigate('/checkout', { state: {
-          concertId: firstItem.concertId,
+          concertId: concertId,
           ticketTypeId: firstItem.ticketTypeId,
           ticketTypeName: firstItem.name,
           unitPrice: firstItem.price,
@@ -73,7 +79,6 @@ export default function CartPage() {
         }});
       }
     } catch (err) {
-      // Backend returns 400 with { valid: false, errors: [...] }
       if (err.response && err.response.data && err.response.data.errors) {
         alert(err.response.data.errors.join('\n'));
       } else if (err.response && err.response.data && err.response.data.error) {
@@ -87,10 +92,21 @@ export default function CartPage() {
   };
 
   const handleDelete = (ticketTypeId) => {
-    if (window.confirm(t('cart.confirmDelete'))) {
+    if (window.confirm(t('cart.confirmDelete') || 'Bạn có chắc chắn muốn xóa vé này?')) {
       removeFromCart(ticketTypeId);
     }
   };
+
+  // Group cart items by concertId
+  const groupedCart = useMemo(() => {
+    return cart.reduce((acc, item) => {
+      if (!acc[item.concertId]) {
+        acc[item.concertId] = [];
+      }
+      acc[item.concertId].push(item);
+      return acc;
+    }, {});
+  }, [cart]);
 
   return (
     <div className="min-h-screen bg-background pt-24 pb-20">
@@ -130,61 +146,92 @@ export default function CartPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-            <div className="lg:col-span-2 space-y-6">
-              {cart.map((item) => (
-                <div key={item.ticketTypeId} className="bg-surface border border-outline-variant rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center gap-6 relative overflow-hidden">
-                  <div className="absolute top-0 left-0 w-2 h-full bg-primary" />
-                  
-                  <div className="flex-1">
-                    <Link to={`/concerts/${item.concertId}`} className="hover:underline">
-                      <h4 className="font-sora text-lg font-bold text-on-surface mb-2">{item.name}</h4>
-                    </Link>
-                    <div className="flex items-center gap-4 text-sm text-on-surface-variant font-medium">
-                      <span className="flex items-center gap-1.5"><Ticket size={16} className="text-primary"/> {t('cart.ticketType')}: {item.ticketTypeId}</span>
-                      <span className="flex items-center gap-1.5 text-primary">
-                        <Info size={16} /> Số lượng còn lại: {stockMap[item.ticketTypeId] !== undefined ? stockMap[item.ticketTypeId] : '...'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-6 w-full sm:w-auto justify-between sm:justify-start">
-                    <div className="flex items-center gap-3 bg-surface-container border border-outline-variant rounded-full p-1">
-                      <button 
-                        className="w-8 h-8 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container transition-colors disabled:opacity-30" 
-                        onClick={() => updateQuantity(item.ticketTypeId, Math.max(1, item.quantity - 1))} 
-                        disabled={item.quantity <= 1}
-                      >
-                        -
-                      </button>
-                      <span className="font-bold text-lg w-6 text-center">{item.quantity}</span>
-                      <button 
-                        className="w-8 h-8 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container transition-colors" 
-                        onClick={() => updateQuantity(item.ticketTypeId, item.quantity + 1)}
-                      >
-                        +
-                      </button>
+            <div className="lg:col-span-2 space-y-8">
+              {Object.entries(groupedCart).map(([concertId, items]) => {
+                const groupTotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                
+                return (
+                  <div key={concertId} className="bg-surface border border-outline-variant rounded-3xl overflow-hidden shadow-sm">
+                    {/* Concert Header */}
+                    <div className="bg-surface-container-low px-6 py-4 border-b border-outline-variant flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <Calendar className="text-primary" size={20} />
+                        <Link to={`/concerts/${concertId}`} className="hover:underline">
+                          <h3 className="font-sora text-lg font-bold text-on-surface">
+                            {concertMap[concertId] || 'Đang tải sự kiện...'}
+                          </h3>
+                        </Link>
+                      </div>
                     </div>
 
-                    <div className="text-right w-24">
-                      <div className="font-bold text-primary-fixed-dim text-lg">{formatCurrency(item.price * item.quantity)}</div>
+                    {/* Ticket Items */}
+                    <div className="divide-y divide-outline-variant">
+                      {items.map((item) => (
+                        <div key={item.ticketTypeId} className="p-6 flex flex-col sm:flex-row items-start sm:items-center gap-6 relative">
+                          <div className="absolute top-0 left-0 w-1.5 h-full bg-primary/20" />
+                          
+                          <div className="flex-1">
+                            <h4 className="font-sora text-base font-bold text-on-surface mb-2">{item.name}</h4>
+                            <div className="flex items-center gap-4 text-sm text-on-surface-variant font-medium">
+                              <span className="flex items-center gap-1.5"><Ticket size={16} className="text-primary"/> {t('cart.ticketType')}: {item.ticketTypeId.split('-')[0]}...</span>
+                              <span className="flex items-center gap-1.5 text-primary">
+                                <Info size={16} /> Còn lại: {stockMap[item.ticketTypeId] !== undefined ? stockMap[item.ticketTypeId] : '...'}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-6 w-full sm:w-auto justify-between sm:justify-start">
+                            <div className="flex items-center gap-3 bg-surface-container border border-outline-variant rounded-full p-1">
+                              <button 
+                                className="w-8 h-8 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container transition-colors disabled:opacity-30" 
+                                onClick={() => updateQuantity(item.ticketTypeId, Math.max(1, item.quantity - 1))} 
+                                disabled={item.quantity <= 1}
+                              >
+                                -
+                              </button>
+                              <span className="font-bold text-base w-6 text-center">{item.quantity}</span>
+                              <button 
+                                className="w-8 h-8 flex items-center justify-center rounded-full text-on-surface hover:bg-surface-container transition-colors" 
+                                onClick={() => updateQuantity(item.ticketTypeId, item.quantity + 1)}
+                              >
+                                +
+                              </button>
+                            </div>
+
+                            <div className="text-right w-24">
+                              <div className="font-bold text-primary-fixed-dim text-base">{formatCurrency(item.price * item.quantity)}</div>
+                            </div>
+
+                            <button 
+                              onClick={() => handleDelete(item.ticketTypeId)}
+                              className="p-2 text-outline-variant hover:text-error hover:bg-error-container rounded-lg transition-colors disabled:opacity-50"
+                              title={t('cart.deleteTicket')}
+                              disabled={isCheckoutLoading}
+                            >
+                              <Trash2 size={20} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
 
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm" onClick={() => handleCheckout(item)} disabled={isCheckoutLoading}>
-                        {isCheckoutLoading ? '...' : t('cart.checkout')}
-                      </Button>
-                      <button 
-                        onClick={() => handleDelete(item.ticketTypeId)}
-                        className="p-2 text-outline-variant hover:text-error hover:bg-error-container rounded-lg transition-colors disabled:opacity-50"
-                        title={t('cart.deleteTicket')}
+                    {/* Group Footer & Checkout */}
+                    <div className="bg-surface-container-lowest px-6 py-4 border-t border-outline-variant flex items-center justify-between">
+                      <div className="font-medium text-on-surface-variant">
+                        Tổng cộng sự kiện này: <strong className="text-secondary font-sora text-xl ml-2">{formatCurrency(groupTotal)}</strong>
+                      </div>
+                      <Button 
+                        size="md" 
+                        onClick={() => handleCheckoutGroup(concertId, items)} 
                         disabled={isCheckoutLoading}
+                        className="shadow-[0_0_15px_rgba(157,0,255,0.2)]"
                       >
-                        <Trash2 size={20} />
-                      </button>
+                        {isCheckoutLoading ? '...' : 'Thanh toán sự kiện này'} <ArrowRight size={18} className="ml-2" />
+                      </Button>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="lg:col-span-1">
@@ -195,6 +242,10 @@ export default function CartPage() {
                   <div className="flex justify-between text-on-surface-variant font-medium">
                     <span>{t('cart.totalTickets')}</span>
                     <span>{cart.reduce((sum, item) => sum + item.quantity, 0)} {t('cart.tickets')}</span>
+                  </div>
+                  <div className="flex justify-between text-on-surface-variant font-medium">
+                    <span>Tổng số sự kiện</span>
+                    <span>{Object.keys(groupedCart).length}</span>
                   </div>
                   <div className="flex justify-between text-on-surface-variant font-medium">
                     <span>{t('cart.transactionFee')}</span>
@@ -209,9 +260,19 @@ export default function CartPage() {
                   <strong className="font-sora text-2xl text-secondary">{formatCurrency(cartTotal)}</strong>
                 </div>
 
-                <Button fullWidth size="lg" onClick={() => handleCheckout()} className="shadow-[0_0_20px_rgba(157,0,255,0.3)]" disabled={isCheckoutLoading}>
-                  {isCheckoutLoading ? 'Đang kiểm tra...' : <>{t('cart.checkoutAll')} <ArrowRight size={20} className="ml-2" /></>}
-                </Button>
+                {Object.keys(groupedCart).length > 1 ? (
+                  <div className="p-4 bg-error-container text-on-error-container rounded-xl text-sm font-medium flex items-start gap-3">
+                    <AlertCircle size={20} className="shrink-0 mt-0.5" />
+                    <p>Hệ thống chỉ hỗ trợ thanh toán riêng lẻ cho từng sự kiện. Vui lòng chọn <strong>"Thanh toán sự kiện này"</strong> ở trên.</p>
+                  </div>
+                ) : (
+                  <Button fullWidth size="lg" onClick={() => {
+                    const firstConcertId = Object.keys(groupedCart)[0];
+                    handleCheckoutGroup(firstConcertId, groupedCart[firstConcertId]);
+                  }} className="shadow-[0_0_20px_rgba(157,0,255,0.3)]" disabled={isCheckoutLoading}>
+                    {isCheckoutLoading ? 'Đang kiểm tra...' : <>{t('cart.checkoutAll')} <ArrowRight size={20} className="ml-2" /></>}
+                  </Button>
+                )}
 
                 <div className="mt-6 flex items-start gap-3 p-4 bg-secondary-container text-on-secondary-container rounded-xl text-sm font-medium">
                   <AlertCircle size={20} className="shrink-0 mt-0.5" />

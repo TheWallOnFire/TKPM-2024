@@ -19,6 +19,31 @@ router.get('/grouped', authenticateToken, ticketController.getGroupedTickets);
 
 /**
  * @openapi
+ * /api/tickets/generate:
+ *   post:
+ *     summary: Tạo 1 vé (QR code) từ số lượng đã mua
+ *     tags: [General - Ticket]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               concertId:
+ *                 type: string
+ *               ticketTypeId:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Tạo vé thành công
+ */
+router.post('/generate', authenticateToken, ticketController.generateTicket);
+
+/**
+ * @openapi
  * /api/tickets:
  *   get:
  *     summary: Danh sách vé của user hiện tại
