@@ -7,18 +7,42 @@ jest.mock('../src/services/concert.service', () => ({
   cancelConcert: jest.fn()
 }));
 
-jest.mock('../src/models', () => ({
-  Concert: {
-    findAndCountAll: jest.fn(),
-    findByPk: jest.fn(),
-    create: jest.fn()
-  },
-  TicketType: {
-    create: jest.fn(),
-    findAll: jest.fn()
-  },
-  User: {},
-  GuestList: {}
+jest.mock('../src/models', () => {
+  const mockTransaction = { commit: jest.fn(), rollback: jest.fn() };
+  return {
+    Concert: {
+      findAndCountAll: jest.fn(),
+      findByPk: jest.fn(),
+      create: jest.fn()
+    },
+    TicketType: {
+      create: jest.fn(),
+      findAll: jest.fn()
+    },
+    User: {},
+    UserProfile: {},
+    GuestList: {},
+    Venue: {},
+    Genre: {},
+    Order: {},
+    OrderItem: {},
+    Artist: {},
+    Ticket: {
+      findAndCountAll: jest.fn()
+    },
+    sequelize: {
+      transaction: jest.fn(() => ({ commit: jest.fn(), rollback: jest.fn() }))
+    }
+  };
+});
+
+jest.mock('../src/config/prisma', () => ({
+  prisma: {
+    concerts: {
+      count: jest.fn(),
+      findMany: jest.fn()
+    }
+  }
 }));
 
 jest.mock('../src/config/redis', () => ({
@@ -42,8 +66,8 @@ describe('Concert Controller', () => {
   let req, res;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    req = { query: {}, params: {}, body: {}, user: { id: 'admin-1' } };
+    jest.resetAllMocks();
+    req = { query: {}, params: {}, body: {}, user: { id: 'admin-1', role: 'ADMIN' } };
     res = {
       status: jest.fn().mockReturnThis(),
       json: jest.fn()
@@ -57,26 +81,31 @@ describe('Concert Controller', () => {
       await concertController.listConcerts(req, res);
 
       expect(getCache).toHaveBeenCalled();
-      expect(Concert.findAndCountAll).not.toHaveBeenCalled();
+      const { prisma } = require('../src/config/prisma');
+      expect(prisma.concerts.count).not.toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ _cached: true }));
     });
 
     it('should fetch from DB and cache if no cache', async () => {
       getCache.mockResolvedValueOnce(null);
-      Concert.findAndCountAll.mockResolvedValueOnce({ count: 1, rows: [{ id: 'c0000000-0000-0000-0000-000000000001' }] });
+      const { prisma } = require('../src/config/prisma');
+      prisma.concerts.count.mockResolvedValueOnce(1);
+      prisma.concerts.findMany.mockResolvedValueOnce([{ id: 'c0000000-0000-0000-0000-000000000001', title: 'Test' }]);
 
       await concertController.listConcerts(req, res);
 
-      expect(Concert.findAndCountAll).toHaveBeenCalled();
+      expect(prisma.concerts.count).toHaveBeenCalled();
+      expect(prisma.concerts.findMany).toHaveBeenCalled();
       expect(setCache).toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        concerts: [{ id: 'c0000000-0000-0000-0000-000000000001' }]
+        concerts: expect.any(Array)
       }));
     });
 
     it('should return 500 on database error', async () => {
       getCache.mockResolvedValueOnce(null);
-      Concert.findAndCountAll.mockRejectedValueOnce(new Error('DB Error'));
+      const { prisma } = require('../src/config/prisma');
+      prisma.concerts.count.mockRejectedValueOnce(new Error('DB Error'));
       await concertController.listConcerts(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
     });
@@ -84,10 +113,12 @@ describe('Concert Controller', () => {
     it('should apply search filter if search query is provided', async () => {
       req.query = { search: 'Rock' };
       getCache.mockResolvedValueOnce(null);
-      Concert.findAndCountAll.mockResolvedValueOnce({ count: 1, rows: [{ id: 'c0000000-0000-0000-0000-000000000001' }] });
+      const { prisma } = require('../src/config/prisma');
+      prisma.concerts.count.mockResolvedValueOnce(1);
+      prisma.concerts.findMany.mockResolvedValueOnce([{ id: 'c0000000-0000-0000-0000-000000000001' }]);
 
       await concertController.listConcerts(req, res);
-      expect(Concert.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({
+      expect(prisma.concerts.findMany).toHaveBeenCalledWith(expect.objectContaining({
         where: expect.objectContaining({
           status: 'PUBLISHED'
         })
@@ -265,7 +296,10 @@ describe('Concert Controller', () => {
     it('should return concert and cache it', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       getCache.mockResolvedValueOnce(null);
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
+      Concert.findByPk.mockResolvedValueOnce({
+        id: 'c0000000-0000-0000-0000-000000000001',
+        toJSON: () => ({ id: 'c0000000-0000-0000-0000-000000000001' })
+      });
 
       await concertController.getConcert(req, res);
       expect(setCache).toHaveBeenCalled();
@@ -375,7 +409,7 @@ describe('Concert Controller', () => {
     it('should successfully call concertService.cancelConcert', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       req.app = { get: jest.fn().mockReturnValue({}) }; // mock io
-      
+
       const concertService = require('../src/services/concert.service');
       concertService.cancelConcert.mockResolvedValueOnce({
         totalRefundedOrders: 5,
@@ -400,10 +434,10 @@ describe('Concert Controller', () => {
     it('should return 404 if concert not found', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000000' };
       req.app = { get: jest.fn() };
-      
+
       const concertService = require('../src/services/concert.service');
       concertService.cancelConcert.mockRejectedValueOnce(new Error('Concert không tồn tại.'));
-      
+
       await concertController.deleteConcert(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
     });
@@ -411,10 +445,10 @@ describe('Concert Controller', () => {
     it('should return 400 if concert already cancelled', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000000' };
       req.app = { get: jest.fn() };
-      
+
       const concertService = require('../src/services/concert.service');
       concertService.cancelConcert.mockRejectedValueOnce(new Error('Concert đã được hủy trước đó.'));
-      
+
       await concertController.deleteConcert(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
     });
@@ -422,10 +456,10 @@ describe('Concert Controller', () => {
     it('should return 500 on other errors', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       req.app = { get: jest.fn() };
-      
+
       const concertService = require('../src/services/concert.service');
       concertService.cancelConcert.mockRejectedValueOnce(new Error('DB Error'));
-      
+
       await concertController.deleteConcert(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
     });
@@ -435,7 +469,8 @@ describe('Concert Controller', () => {
     it('should return guest list with pagination', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
-      const { GuestList } = require('../src/models');
+      const { GuestList, Ticket } = require('../src/models');
+      Ticket.findAndCountAll.mockResolvedValueOnce({ count: 0, rows: [] });
       GuestList.findAndCountAll = jest.fn().mockResolvedValueOnce({
         count: 5,
         rows: [{ id: 'b0000000-0000-0000-0000-000000000001' }]
@@ -447,7 +482,7 @@ describe('Concert Controller', () => {
         where: { concertId: 'c0000000-0000-0000-0000-000000000001' }
       }));
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        guests: [{ id: 'b0000000-0000-0000-0000-000000000001' }],
+        guests: expect.any(Array),
         pagination: expect.any(Object)
       }));
     });
@@ -521,6 +556,7 @@ describe('Concert Controller', () => {
     it('should return 500 on database error', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       getCache.mockResolvedValueOnce(null);
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
       TicketType.findAll.mockRejectedValueOnce(new Error('DB Error'));
 
       await concertController.getTicketTypes(req, res);

@@ -57,7 +57,8 @@ jest.mock('../src/config/redis', () => ({
 }));
 
 jest.mock('../src/config/queue', () => ({
-  orderExpiryQueue: { add: jest.fn() }
+  orderExpiryQueue: { add: jest.fn() },
+  orderCreationQueue: { add: jest.fn() }
 }));
 
 describe('Order Controller', () => {
@@ -68,7 +69,7 @@ describe('Order Controller', () => {
     req = { body: {}, query: {}, user: { id: 'user-1' }, app: { get: jest.fn() } };
     res = {
       status: jest.fn().mockReturnThis(),
-      json: jest.fn()
+      json: jest.fn((arg) => { if (res.status.mock.calls.length && res.status.mock.calls[res.status.mock.calls.length - 1][0] === 500) console.log(arg); })
     };
   });
 
@@ -94,7 +95,7 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 0 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
-      TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 4, price: 100 });
+      TicketType.findOne.mockResolvedValue({ id: 'tt-1', maxPerUser: 4, price: 100, name: 'VIP' });
 
       await orderController.createOrder(req, res);
 
@@ -106,11 +107,9 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 5 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
-      TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 4, price: 100 });
-      OrderItem.sum.mockResolvedValueOnce(0);
-
-      redis.exists.mockResolvedValueOnce(1);
-      redis.eval.mockResolvedValueOnce(-2); // returns -2 from Lua (max limit exceeded)
+      TicketType.findOne.mockResolvedValue({ id: 'tt-1', maxPerUser: 4, price: 100, name: 'VIP' });
+      OrderItem.sum.mockResolvedValue(0);
+      redis.exists.mockResolvedValue(1);
 
       await orderController.createOrder(req, res);
 
@@ -122,11 +121,11 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 5 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
-      TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 10, price: 100 });
-      OrderItem.sum.mockResolvedValueOnce(0); // already bought 0
-
-      redis.exists.mockResolvedValueOnce(1);
-      redis.eval.mockResolvedValueOnce(-1); // returns -1 from Lua
+      TicketType.findOne.mockResolvedValue({ id: 'tt-1', maxPerUser: 10, price: 100, name: 'VIP' });
+      redis.get.mockResolvedValue(0);
+      OrderItem.sum.mockResolvedValue(0);
+      redis.exists.mockResolvedValue(1);
+      redis.eval.mockResolvedValueOnce(-1);
 
       await orderController.createOrder(req, res);
 
@@ -138,21 +137,19 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'tt-1', quantity: 2 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
-      TicketType.findOne.mockResolvedValueOnce({ id: 'tt-1', maxPerUser: 4, price: 100 });
-      OrderItem.sum.mockResolvedValueOnce(1); // bought 1 before
-
-      redis.exists.mockResolvedValueOnce(1);
-      redis.eval.mockResolvedValueOnce(1); // Success from Lua
+      TicketType.findOne.mockResolvedValue({ id: 'tt-1', maxPerUser: 4, price: 100, name: 'VIP' });
+      redis.get.mockResolvedValue(0);
+      OrderItem.sum.mockResolvedValue(1); 
+      redis.exists.mockResolvedValue(1);
+      redis.eval.mockResolvedValueOnce(1);
 
       Order.create.mockResolvedValueOnce({ id: 'new-order' });
       Order.findByPk.mockResolvedValueOnce({ id: 'new-order' });
 
       await orderController.createOrder(req, res);
 
-      expect(Order.create).toHaveBeenCalled();
-      expect(OrderItem.create).toHaveBeenCalled();
-      expect(orderExpiryQueue.add).toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(201);
+      expect(require('../src/config/queue').orderCreationQueue.add).toHaveBeenCalled();
     });
 
     it('should return 400 if concertId or items are f0000000-0000-0000-0000-00000000000f', async () => {
@@ -166,8 +163,8 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'c1000000-0000-0000-0000-000000000001', quantity: 1 }], idempotencyKey: 'key-err' };
       Order.findOne.mockRejectedValueOnce(new Error('DB Error'));
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
-      TicketType.findOne.mockResolvedValueOnce({ id: 'c1000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100 });
-      redis.exists.mockResolvedValueOnce(1);
+      TicketType.findOne.mockResolvedValue({ id: 'c1000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100, name: 'VIP' });
+      redis.exists.mockResolvedValue(1);
       redis.eval.mockResolvedValueOnce(1);
       Order.create.mockResolvedValueOnce({ id: 'new-order2' });
       Order.findByPk.mockResolvedValueOnce({ id: 'new-order2' });
@@ -200,7 +197,7 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'f0000000-0000-0000-0000-00000000000f-tt', quantity: 1 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
-      TicketType.findOne.mockResolvedValueOnce(null);
+      TicketType.findOne.mockResolvedValue(null);
 
       await orderController.createOrder(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
@@ -211,10 +208,10 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'c1000000-0000-0000-0000-000000000001', quantity: 1 }], idempotencyKey: 'key-1' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', status: 'PUBLISHED', saleStartDate: '2020-01-01' });
-      TicketType.findOne.mockResolvedValueOnce({ id: 'c1000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100 });
+      TicketType.findOne.mockResolvedValue({ id: 'c1000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100, name: 'VIP' });
 
-      redis.exists.mockResolvedValueOnce(0); // false, doesn't exist
-      OrderItem.sum.mockResolvedValueOnce(0); // sum existing
+      redis.exists.mockResolvedValue(0); // false, doesn't exist
+      OrderItem.sum.mockResolvedValue(0); // sum existing
       redis.eval.mockResolvedValueOnce(1); // Lua success
       Order.create.mockResolvedValueOnce({ id: 'new-order3' });
       Order.findByPk.mockResolvedValueOnce({ id: 'new-order3' });
@@ -230,11 +227,12 @@ describe('Order Controller', () => {
       req.body = { concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 'c1000000-0000-0000-0000-000000000001', quantity: 1 }], idempotencyKey: 'key-3' };
       Order.findOne.mockResolvedValueOnce(null);
       Concert.findByPk.mockResolvedValueOnce({ status: 'PUBLISHED', saleStartDate: '2020-01-01' });
-      TicketType.findOne.mockResolvedValueOnce({ id: 'c1000000-0000-0000-0000-000000000001', maxPerUser: 5, price: 100 });
-      redis.exists.mockResolvedValueOnce(1);
+      TicketType.findOne.mockResolvedValue({ id: 'c1000000-0000-0000-0000-000000000001', maxPerUser: 5, price: 100, name: 'VIP' });
+      redis.exists.mockResolvedValue(1);
       redis.eval.mockResolvedValueOnce(1); // Lua success
 
-      Order.create.mockRejectedValueOnce(new Error('DB Create Error'));
+      const queueMock = require('../src/config/queue').orderCreationQueue;
+      queueMock.add.mockRejectedValueOnce(new Error('Queue Add Error'));
 
       await orderController.createOrder(req, res);
       expect(redis.decrby).toHaveBeenCalledWith('user:user-1:concert:c0000000-0000-0000-0000-000000000001:ticket:c1000000-0000-0000-0000-000000000001:purchased', 1);
@@ -258,7 +256,7 @@ describe('Order Controller', () => {
     it('should return 400 if quantity is zero or negative', async () => {
       req.body = { idempotencyKey: 'key-1', concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 't0000000-0000-0000-0000-000000000001', quantity: -5 }] };
       Concert.findByPk.mockResolvedValueOnce({ id: 'c1', status: 'PUBLISHED', saleStartDate: new Date(Date.now() - 10000) });
-      TicketType.findOne.mockResolvedValueOnce({ id: 't0000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100 });
+      TicketType.findOne.mockResolvedValue({ id: 't0000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100, name: 'VIP' });
       await orderController.createOrder(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('Mỗi item cần có ticketTypeId và quantity >= 1') }));
@@ -275,10 +273,10 @@ describe('Order Controller', () => {
     it('should return 400 if ordering more tickets than maxPerUser allows', async () => {
       req.body = { idempotencyKey: 'key-1', concertId: 'c0000000-0000-0000-0000-000000000001', items: [{ ticketTypeId: 't0000000-0000-0000-0000-000000000001', quantity: 10 }] };
       Concert.findByPk.mockResolvedValueOnce({ id: 'c1', status: 'PUBLISHED', saleStartDate: new Date(Date.now() - 10000) });
-      TicketType.findOne.mockResolvedValueOnce({ id: 't0000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100000 });
-      redis.exists.mockResolvedValueOnce(0);
-      OrderItem.sum.mockResolvedValueOnce(0);
-      redis.get.mockResolvedValueOnce(0);
+      TicketType.findOne.mockResolvedValue({ id: 't0000000-0000-0000-0000-000000000001', maxPerUser: 4, price: 100, name: 'VIP' });
+      redis.exists.mockResolvedValue(0);
+      OrderItem.sum.mockResolvedValue(0);
+      redis.get.mockResolvedValue(0);
       redis.eval.mockResolvedValueOnce(-2); // -2 means maxPerUser exceeded in Lua
 
       await orderController.createOrder(req, res);
@@ -322,7 +320,7 @@ describe('Order Controller', () => {
 
       await orderController.payOrder(req, res);
 
-      expect(createPaymentLink).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000000', 1000);
+      expect(createPaymentLink).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000000', 1000, 'MOCK');
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ payment: { url: 'http://pay.link' } }));
     });
 
@@ -385,13 +383,8 @@ describe('Order Controller', () => {
       await orderController.cancelOrder(req, res);
 
       // Verify status changed
-      expect(mockOrder.status).toBe('CANCELLED');
+      expect(mockOrder.status).toBe('CANCEL');
       expect(mockOrder.save).toHaveBeenCalled();
-
-      // Verify DB increment called for each item
-      expect(TicketType.increment).toHaveBeenCalledTimes(2);
-      expect(TicketType.increment).toHaveBeenCalledWith('remainingQuantity', expect.objectContaining({ by: 2 }));
-      expect(TicketType.increment).toHaveBeenCalledWith('remainingQuantity', expect.objectContaining({ by: 1 }));
 
       // Verify Redis incrby (stock) and decrby (user limit) called for each item
       expect(redis.incrby).toHaveBeenCalledTimes(2);

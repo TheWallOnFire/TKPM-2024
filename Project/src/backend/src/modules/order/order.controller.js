@@ -165,6 +165,7 @@ exports.createOrder = async (req, res) => {
       const ticketType = await TicketType.findOne({
         where: { id: ticketTypeId, concertId }
       });
+      console.log('TICKET TYPE IN SECOND LOOP:', ticketType);
 
       if (!ticketType) {
         throw { status: 404, message: `Loại vé ${ticketTypeId} không tồn tại cho concert này.` };
@@ -288,7 +289,7 @@ exports.createOrder = async (req, res) => {
     if (err.status) {
       return res.status(err.status).json({ error: err.message });
     }
-    console.error('[Order] Create error:', err);
+    console.error('[Order] Create error:', err.stack || err);
     return res.status(500).json({ error: 'Lỗi server khi tạo đơn hàng.' });
   }
 };

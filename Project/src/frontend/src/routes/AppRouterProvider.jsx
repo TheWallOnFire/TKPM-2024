@@ -1,0 +1,127 @@
+import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
+import MainLayout from '../layouts/MainLayout';
+import AuthLayout from '../layouts/AuthLayout';
+import ProtectedRoute from '../components/ProtectedRoute/ProtectedRoute';
+import RootErrorBoundary from '../components/RootErrorBoundary/RootErrorBoundary';
+import { LoadingSpinner } from '../components/LoadingSpinner/LoadingSpinner';
+import { useAuth } from '../contexts/AuthContext';
+
+import HomePage from '../pages/public/HomePage';
+import ConcertDetailPage from '../pages/public/ConcertDetailPage';
+import CheckoutPage from '../pages/public/CheckoutPage';
+import PaymentResultPage from '../pages/public/PaymentResultPage';
+import ProcessPaymentPage from '../pages/public/ProcessPaymentPage';
+import PendingOrderPage from '../pages/public/PendingOrderPage';
+import TicketDetailPage from '../pages/public/TicketDetailPage';
+import MyTicketsPage from '../pages/public/MyTicketsPage';
+import ProfilePage from '../pages/public/ProfilePage';
+import TransactionHistoryPage from '../pages/public/TransactionHistoryPage';
+import SettingsPage from '../pages/public/SettingsPage';
+import CartPage from '../pages/public/CartPage';
+import ArtistsPage from '../pages/public/ArtistsPage';
+import ArtistDetailPage from '../pages/public/ArtistDetailPage';
+import ConcertsPage from '../pages/public/ConcertsPage';
+import LoginPage from '../pages/auth/LoginPage';
+import RegisterPage from '../pages/auth/RegisterPage';
+import ForbiddenPage from '../pages/ForbiddenPage';
+import NotFoundPage from '../pages/NotFoundPage';
+import UserHomePage from '../pages/public/UserHomePage';
+
+function AudienceGuard({ children }) {
+  return (
+    <ProtectedRoute allowedRoles={['AUDIENCE']}>
+      {children}
+    </ProtectedRoute>
+  );
+}
+
+function PublicRoleGate({ children }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (user?.role === 'CHECKER') {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user?.role === 'ADMIN' || user?.role === 'ORGANIZER') {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user?.role === 'AUDIENCE') {
+    return <Navigate to="/home" replace />;
+  }
+
+  return children;
+}
+
+const router = createBrowserRouter([
+  {
+    path: '/',
+    errorElement: <RootErrorBoundary />,
+    children: [
+      { index: true, element: <PublicRoleGate><HomePage /></PublicRoleGate> },
+      {
+        element: <MainLayout />,
+        children: [
+          { path: 'home', element: <AudienceGuard><UserHomePage /></AudienceGuard> },
+          { path: 'concerts', element: <AudienceGuard><ConcertsPage /></AudienceGuard> },
+          { path: 'concerts/:id', element: <AudienceGuard><ConcertDetailPage /></AudienceGuard> },
+          { path: 'artists', element: <AudienceGuard><ArtistsPage /></AudienceGuard> },
+          { path: 'artists/:id', element: <AudienceGuard><ArtistDetailPage /></AudienceGuard> },
+          { path: 'cart', element: <AudienceGuard><CartPage /></AudienceGuard> },
+          {
+            path: 'checkout',
+            element: <AudienceGuard><CheckoutPage /></AudienceGuard>,
+          },
+          { path: 'orders/pending/:id', element: <AudienceGuard><PendingOrderPage /></AudienceGuard> },
+          { path: 'payment-result', element: <AudienceGuard><PaymentResultPage /></AudienceGuard> },
+          { path: 'process', element: <AudienceGuard><ProcessPaymentPage /></AudienceGuard> },
+          {
+            path: 'my-tickets',
+            element: <AudienceGuard><MyTicketsPage /></AudienceGuard>,
+          },
+          {
+            path: 'my-tickets/:id',
+            element: <AudienceGuard><TicketDetailPage /></AudienceGuard>,
+          },
+          {
+            path: 'profile',
+            element: <AudienceGuard><ProfilePage /></AudienceGuard>,
+          },
+          {
+            path: 'history',
+            element: <AudienceGuard><TransactionHistoryPage /></AudienceGuard>,
+          },
+          {
+            path: 'settings',
+            element: <AudienceGuard><SettingsPage /></AudienceGuard>,
+          },
+          { path: '403', element: <ForbiddenPage /> },
+        ],
+      },
+    ],
+  },
+  {
+    element: <AuthLayout />,
+    errorElement: <RootErrorBoundary />,
+    children: [
+      { path: 'login', element: <LoginPage /> },
+      { path: 'register', element: <RegisterPage /> },
+    ],
+  },
+  {
+    path: '*',
+    element: <NotFoundPage />,
+  },
+]);
+
+export default function AppRouterProvider() {
+  return <RouterProvider router={router} />;
+}

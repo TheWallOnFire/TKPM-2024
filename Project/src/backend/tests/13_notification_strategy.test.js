@@ -5,7 +5,12 @@ const InAppChannel = require('../src/services/notification/channels/InAppChannel
 const SmsChannel = require('../src/services/notification/channels/SmsChannel');
 const ZaloChannel = require('../src/services/notification/channels/ZaloChannel');
 
-jest.mock('../src/config/db', () => ({}));
+jest.mock('../src/config/db', () => ({
+  define: jest.fn((name, attributes, options) => ({
+    name, attributes, options,
+    hasMany: jest.fn(), belongsTo: jest.fn(), hasOne: jest.fn(), belongsToMany: jest.fn()
+  }))
+}));
 jest.mock('../src/config/queue', () => ({
   emailQueue: { add: jest.fn() },
   csvImportQueue: { add: jest.fn() },
@@ -48,18 +53,18 @@ describe('Notification Strategy', () => {
       expect(mockModel.create).toHaveBeenCalled();
     });
 
-    it('SmsChannel should return stub success if phone provided', async () => {
+    it('SmsChannel should return false if webhook not configured', async () => {
       const channel = new SmsChannel();
       const result = await channel.send({ phone: '123', content: 'test content' });
-      expect(result.success).toBe(true);
-      expect(result.stub).toBe(true);
+      expect(result.success).toBe(false);
+      expect(result.reason).toBe('SMS provider is not configured');
     });
 
-    it('ZaloChannel should return stub success if phone provided', async () => {
+    it('ZaloChannel should return false if webhook not configured', async () => {
       const channel = new ZaloChannel();
       const result = await channel.send({ phone: '123', content: 'test content' });
-      expect(result.success).toBe(true);
-      expect(result.stub).toBe(true);
+      expect(result.success).toBe(false);
+      expect(result.reason).toBe('Zalo provider is not configured');
     });
   });
 

@@ -116,7 +116,9 @@ export default function CheckoutPage() {
           navigating = true;
           navigate('/process', { state: { paymentUrl: result.payment.paymentUrl, orderId: createdOrderId } });
         } else {
-          window.location.href = result.payment.paymentUrl;
+          window.open(result.payment.paymentUrl, '_blank');
+          navigating = true;
+          navigate(`/orders/pending/${createdOrderId}`);
         }
       } else {
         navigating = true;

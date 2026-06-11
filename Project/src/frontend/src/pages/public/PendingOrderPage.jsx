@@ -114,8 +114,7 @@ export default function PendingOrderPage() {
     try {
       const result = await orderService.payOrder(id);
       if (result.payment && result.payment.paymentUrl) {
-        redirecting = true;
-        window.location.href = result.payment.paymentUrl;
+        window.open(result.payment.paymentUrl, '_blank');
       } else {
         toast.error(result.payment?.message || t('pending.error.paymentFailed'));
       }

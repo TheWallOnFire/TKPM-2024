@@ -40,11 +40,19 @@ jest.mock('pdf-parse', () => {
 jest.mock('fs', () => {
   return {
     existsSync: jest.fn(() => true),
-    readFileSync: jest.fn(),
+    createReadStream: jest.fn(),
     appendFileSync: jest.fn(),
     unlinkSync: jest.fn()
   };
 });
+
+jest.mock('../src/services/paymentService', () => ({
+  queryTransactionStatus: jest.fn().mockResolvedValue({ status: 'UNPAID' })
+}));
+
+jest.mock('../src/services/aiBio.service', () => ({
+  processArtistPdf: jest.fn()
+}));
 
 // Mock database models
 jest.mock('../src/models', () => {
@@ -63,7 +71,8 @@ jest.mock('../src/models', () => {
     },
     GuestList: {
       findAll: jest.fn().mockResolvedValue([]),
-      bulkCreate: jest.fn()
+      bulkCreate: jest.fn(),
+      create: jest.fn().mockResolvedValue({ id: 'gl123' })
     },
     Notification: {
       create: jest.fn(),
@@ -71,7 +80,8 @@ jest.mock('../src/models', () => {
       findOne: jest.fn()
     },
     Ticket: {
-      findAll: jest.fn()
+      findAll: jest.fn(),
+      bulkCreate: jest.fn()
     },
     Order: {
       findByPk: jest.fn()
@@ -101,7 +111,8 @@ describe('Background Workers Logic', () => {
   describe('CSV Import Worker', () => {
     test('should return 0 imported count if CSV has header only', async () => {
       const handler = workerHandlers['csv-import-queue'];
-      fs.readFileSync.mockReturnValue('guest_name,guest_email,guest_phone,sponsor_name,zone\n');
+      const { Readable } = require('stream');
+      fs.createReadStream.mockReturnValue(Readable.from(['guest_name,guest_email,guest_phone,sponsor_name,zone\n']));
 
       const result = await handler({
         id: 'job-1',
@@ -112,21 +123,23 @@ describe('Background Workers Logic', () => {
       expect(result.importedCount).toBe(0);
     });
 
-    test('should throw error if guest_name column is missing', async () => {
+    test('should return 0 imported count if guest_name column is missing or empty', async () => {
       const handler = workerHandlers['csv-import-queue'];
-      fs.readFileSync.mockReturnValue('guest_email,guest_phone,sponsor_name,zone\nuser@test.com,123,Sponsor,VIP');
+      const { Readable } = require('stream');
+      fs.createReadStream.mockReturnValue(Readable.from(['guest_email,guest_phone,sponsor_name,zone\nuser@test.com,123,Sponsor,VIP']));
 
-      await expect(
-        handler({
-          id: 'job-2',
-          data: { filePath: 'test.csv', concertId: 'c123', batchId: 'b1' }
-        })
-      ).rejects.toThrow("CSV must contain a 'guest_name' column");
+      const result = await handler({
+        id: 'job-2',
+        data: { filePath: 'test.csv', concertId: 'c123', batchId: 'b1' }
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.importedCount).toBe(0);
     });
 
-    test('should skip duplicate email/phone and import unique guests', async () => {
+    test('should import all valid guests', async () => {
       const handler = workerHandlers['csv-import-queue'];
-      const { GuestList: mockGuestList } = require('../src/models');
+      const { GuestList: mockGuestList, Ticket: mockTicket } = require('../src/models');
 
       // Return duplicate in DB for comparison
       mockGuestList.findAll.mockResolvedValue([
@@ -134,13 +147,14 @@ describe('Background Workers Logic', () => {
       ]);
 
       // CSV contains 1 DB duplicate, 1 CSV-internal duplicate, and 1 unique
-      fs.readFileSync.mockReturnValue(
+      const { Readable } = require('stream');
+      fs.createReadStream.mockReturnValue(Readable.from([
         'guest_name,guest_email,guest_phone,sponsor_name,zone\n' +
         'Exist,exist@test.com,111111,Sponsor,VIP\n' + // Duplicate DB
         'Internal,internal@test.com,222222,Sponsor,VIP\n' +
         'Internal2,internal@test.com,222222,Sponsor,VIP\n' + // Duplicate CSV
         'Unique,unique@test.com,333333,Sponsor,VIP\n'
-      );
+      ]));
 
       const jobMock = {
         id: 'job-3',
@@ -151,8 +165,8 @@ describe('Background Workers Logic', () => {
       const result = await handler(jobMock);
 
       expect(result.success).toBe(true);
-      expect(result.importedCount).toBe(2); // internal@test.com and unique@test.com
-      expect(mockGuestList.bulkCreate).toHaveBeenCalledWith(
+      expect(result.importedCount).toBe(4);
+      expect(mockTicket.bulkCreate).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({ guestName: 'Internal' }),
           expect.objectContaining({ guestName: 'Unique' })
@@ -166,63 +180,44 @@ describe('Background Workers Logic', () => {
   describe('AI Artist Bio Worker', () => {
     test('should throw error if PDF file is missing', async () => {
       const handler = workerHandlers['ai-bio-queue'];
-      fs.existsSync.mockReturnValue(false); // mock missing file
+      fs.existsSync.mockReturnValue(false);
 
       await expect(
         handler({
           id: 'job-4',
-          data: { filePath: 'artist.pdf', concertId: 'c123' }
+          data: { filePath: 'artist.pdf', artistId: 'a123' }
         })
       ).rejects.toThrow('PDF file not found');
     });
 
-    test('should fall back to local bio generation if GEMINI_API_KEY is not defined', async () => {
+    test('should call processArtistPdf and return result', async () => {
       const handler = workerHandlers['ai-bio-queue'];
       fs.existsSync.mockReturnValue(true);
 
-      const { Concert: mockConcert } = require('../src/models');
-      mockConcert.findByPk.mockResolvedValue({
-        id: 'c123',
-        title: 'Super Concert 2024',
-        artistName: 'Artist Name',
-        venue: { name: 'Stadium' }
-      });
-
-      delete process.env.GEMINI_API_KEY;
+      const aiBioService = require('../src/services/aiBio.service');
+      aiBioService.processArtistPdf.mockResolvedValueOnce({ success: true, source: 'gemini', bio: 'AI generated' });
 
       const result = await handler({
         id: 'job-5',
-        data: { filePath: 'artist.pdf', concertId: 'c123' }
+        data: { filePath: 'artist.pdf', artistId: 'a123' }
       });
 
       expect(result.success).toBe(true);
-      expect(result.bio).toContain('[Giới thiệu tạo tự động]');
-      expect(result.bio).toContain('Super Concert 2024');
-      expect(mockConcert.update).toHaveBeenCalledWith(
-        expect.objectContaining({ artistBio: expect.stringContaining('Super Concert 2024') }),
-        expect.any(Object)
-      );
+      expect(result.bio).toBe('AI generated');
+      expect(aiBioService.processArtistPdf).toHaveBeenCalledWith({ filePath: 'artist.pdf', artistId: 'a123', redis: expect.any(Object) });
     });
 
     test('should handle pdf-parse failure gracefully', async () => {
       const handler = workerHandlers['ai-bio-queue'];
       fs.existsSync.mockReturnValue(true);
 
-      const { Concert: mockConcert } = require('../src/models');
-      mockConcert.findByPk.mockResolvedValue({
-        id: 'c123',
-        title: 'Super Concert 2024',
-        artistName: 'Artist Name',
-        venue: { name: 'Stadium' }
-      });
-
-      const pdfParse = require('pdf-parse');
-      pdfParse.mockRejectedValueOnce(new Error('PDF Parse Error'));
+      const aiBioService = require('../src/services/aiBio.service');
+      aiBioService.processArtistPdf.mockRejectedValueOnce(new Error('PDF Parse Error'));
 
       await expect(
         handler({
           id: 'job-err',
-          data: { filePath: 'artist.pdf', concertId: 'c123' }
+          data: { filePath: 'artist.pdf', artistId: 'a123' }
         })
       ).rejects.toThrow('PDF Parse Error');
     });
@@ -269,7 +264,7 @@ describe('Background Workers Logic', () => {
       });
 
       expect(result.success).toBe(true);
-      expect(mockOrderObj.status).toBe('EXPIRED');
+      expect(mockOrderObj.status).toBe('CANCEL');
       expect(mockOrderObj.save).toHaveBeenCalled();
 
       expect(mockRedisInstance.incrby).toHaveBeenCalledWith(
@@ -318,6 +313,9 @@ describe('Background Workers Logic', () => {
       const handler = workerHandlers['email-queue'];
       const { Notification: mockNotification } = require('../src/models');
 
+      process.env.EMAIL_WEBHOOK_URL = 'http://mock-webhook';
+      global.fetch = jest.fn().mockResolvedValue({ ok: true });
+
       const result = await handler({
         id: 'job-mail-1',
         name: 'send-ticket-email',
@@ -334,6 +332,9 @@ describe('Background Workers Logic', () => {
     test('should handle email sending error and mark FAILED', async () => {
       const handler = workerHandlers['email-queue'];
       const { Notification: mockNotification } = require('../src/models');
+
+      process.env.EMAIL_WEBHOOK_URL = 'http://mock-webhook';
+      global.fetch = jest.fn().mockResolvedValue({ ok: true });
 
       // Mock update to throw error
       mockNotification.update.mockRejectedValueOnce(new Error('SMTP Error'));

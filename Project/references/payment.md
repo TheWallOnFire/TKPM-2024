@@ -123,7 +123,7 @@
           "orderId": "1024",
           "paymentUrl": "https://test-payment.momo.vn/v2/gateway/api/create?amount=5000000&orderId=1024&signature=abc123xyz..."
         }
-    - Server sẽ đóng gói các thông tin này vào JSON gửi về cho frontend, frontend sẽ nhận được và chuyển hướng người dùng sang trang thanh toán của cổng thanh toán.   
+    - Server sẽ đóng gói các thông tin này vào JSON gửi về cho frontend, frontend sẽ nhận được và chuyển hướng người dùng sang trang thanh toán của cổng thanh toán ở một tab mới.   
 
 #### Thực hiện thanh toán ở cổng thanh toán
 - Frontend sau khi nhận được paymentUrl từ server sẽ thực hiện chuyển hướng người dùng sang trang thanh toán của cổng thanh toán.

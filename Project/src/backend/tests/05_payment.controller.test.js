@@ -130,7 +130,7 @@ describe('Payment Controller Webhook Processor', () => {
     await paymentController.handleWebhook(req, res);
 
     const order = await Order.findByPk('order-111');
-    expect(order.status).toBe('SUCCESS');
+    expect(order.status).toBe('PAID');
     expect(order.paymentRef).toBe('MOCK-REF-777');
     expect(order.save).toHaveBeenCalled();
 

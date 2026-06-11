@@ -18,7 +18,7 @@ describe('Payment Service & Circuit Breaker', () => {
     process.env.USE_MOCK_PAYMENT = 'true';
     const result = await createPaymentLink('order-123', 2500000);
     expect(result.status).toBe('SUCCESS');
-    expect(result.paymentUrl).toContain('mock-payment?orderId=');
+    expect(result.paymentUrl).toContain('http://localhost:4000/pay?orderId=');
 
     // Extract query parameters
     const url = new URL(result.paymentUrl);

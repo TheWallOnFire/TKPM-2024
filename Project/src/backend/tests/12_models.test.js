@@ -4,7 +4,7 @@ jest.mock('../src/config/db', () => {
   const mockSequelize = {
     define: jest.fn((name, attributes, options) => ({
       name, attributes, options,
-      hasMany: jest.fn(), belongsTo: jest.fn(), hasOne: jest.fn()
+      hasMany: jest.fn(), belongsTo: jest.fn(), hasOne: jest.fn(), belongsToMany: jest.fn()
     }))
   };
   return mockSequelize;
@@ -62,7 +62,7 @@ describe('Database Models (Schema Assertions)', () => {
   it('should validate GuestList model schema correctly', () => {
     const def = definitions.find(c => c[0] === 'GuestList')[1];
     expect(def.id).toBeDefined();
-    expect(def.status.defaultValue).toBe('PENDING');
+    expect(def.status.defaultValue).toBe('COMPLETED');
   });
 
   it('should validate CheckInSync model schema correctly', () => {
