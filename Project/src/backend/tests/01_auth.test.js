@@ -16,6 +16,14 @@ jest.mock('../src/models', () => ({
   },
   Notification: {
     create: jest.fn()
+  },
+  sequelize: {
+    transaction: jest.fn(async (cb) => {
+      if (typeof cb === 'function') {
+        return cb({ commit: jest.fn(), rollback: jest.fn() });
+      }
+      return { commit: jest.fn(), rollback: jest.fn() };
+    })
   }
 }));
 
@@ -127,7 +135,7 @@ describe('Auth Controller', () => {
 
     it('should return 401 if password is wrong', async () => {
       req.body = { email: 'test@test.com', password: 'WrongPassword1!' };
-      User.findOne.mockResolvedValueOnce({ passwordHash: 'hash' });
+      User.findOne.mockResolvedValueOnce({ passwordHash: 'hash', role: 'AUDIENCE' });
       bcrypt.compare.mockResolvedValueOnce(false);
 
       await authController.login(req, res);
@@ -136,7 +144,7 @@ describe('Auth Controller', () => {
 
     it('should return token on valid login', async () => {
       req.body = { email: 'test@test.com', password: 'ValidPassword1!' };
-      User.findOne.mockResolvedValueOnce({ id: 'uuid-1', passwordHash: 'hash', role: 'AUDIENCE' });
+      User.findOne.mockResolvedValueOnce({ id: 'uuid-1', passwordHash: 'hash', role: 'AUDIENCE', save: jest.fn() });
       bcrypt.compare.mockResolvedValueOnce(true);
       jwt.sign.mockReturnValueOnce('mock_token');
 
@@ -158,7 +166,7 @@ describe('Auth Controller', () => {
   describe('getMe', () => {
     it('should return user info', async () => {
       req.user = { id: 'd0000000-0000-0000-0000-000000000001' };
-      User.findByPk.mockResolvedValueOnce({ id: 'd0000000-0000-0000-0000-000000000001', email: 'test@test.com' });
+      User.findByPk.mockResolvedValueOnce({ id: 'd0000000-0000-0000-0000-000000000001', email: 'test@test.com', role: 'AUDIENCE', save: jest.fn() });
 
       await authController.getMe(req, res);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
@@ -196,19 +204,20 @@ describe('Auth Controller', () => {
       req.user = { id: 'a0000000-0000-0000-0000-000000000001' };
       req.body = { fullName: 'New Name', phone: '0123456789', role: 'ADMIN' };
 
-      const mockUser = {
-        id: 'a0000000-0000-0000-0000-000000000001',
-        role: 'AUDIENCE',
-        save: jest.fn()
-      };
       const mockProfile = {
         userId: 'a0000000-0000-0000-0000-000000000001',
         fullName: 'Old Name',
         phone: '111',
         save: jest.fn()
       };
+      const mockUser = {
+        id: 'a0000000-0000-0000-0000-000000000001',
+        role: 'AUDIENCE',
+        profile: mockProfile,
+        save: jest.fn()
+      };
       User.findByPk.mockResolvedValue(mockUser);
-      require('../src/models').UserProfile.findOne = jest.fn().mockResolvedValue(mockProfile);
+      require('../src/models').UserProfile.findOne.mockResolvedValue(mockProfile);
 
       await authController.updateMe(req, res);
 
@@ -225,17 +234,19 @@ describe('Auth Controller', () => {
     it('should set phone to null if an empty string is provided', async () => {
       req.user = { id: 'a0000000-0000-0000-0000-000000000001' };
       req.body = { phone: '' };
-      const mockUser = {
-        id: 'a0000000-0000-0000-0000-000000000001',
-        save: jest.fn()
-      };
       const mockProfile = {
         userId: 'a0000000-0000-0000-0000-000000000001',
         phone: '111',
         save: jest.fn()
       };
+      const mockUser = {
+        id: 'a0000000-0000-0000-0000-000000000001',
+        role: 'AUDIENCE',
+        profile: mockProfile,
+        save: jest.fn()
+      };
       User.findByPk.mockResolvedValue(mockUser);
-      require('../src/models').UserProfile.findOne = jest.fn().mockResolvedValue(mockProfile);
+      require('../src/models').UserProfile.findOne.mockResolvedValue(mockProfile);
 
       await authController.updateMe(req, res);
 
@@ -284,7 +295,7 @@ describe('Auth Controller', () => {
       req.user = { id: 'a0000000-0000-0000-0000-000000000001' };
       req.body = { currentPassword: 'WrongPassword1!', newPassword: 'NewPassword123!' };
 
-      User.findByPk.mockResolvedValue({ id: 'a0000000-0000-0000-0000-000000000001', passwordHash: 'hash' });
+      User.findByPk.mockResolvedValue({ id: 'a0000000-0000-0000-0000-000000000001', passwordHash: 'hash', role: 'AUDIENCE', save: jest.fn() });
       bcrypt.compare.mockResolvedValue(false);
 
       await authController.changePassword(req, res);
@@ -295,7 +306,7 @@ describe('Auth Controller', () => {
       req.user = { id: 'a0000000-0000-0000-0000-000000000001' };
       req.body = { currentPassword: 'CorrectPassword1!', newPassword: 'NewPassword123!' };
 
-      const mockUser = { id: 'a0000000-0000-0000-0000-000000000001', passwordHash: 'hash', save: jest.fn() };
+      const mockUser = { id: 'a0000000-0000-0000-0000-000000000001', passwordHash: 'hash', role: 'AUDIENCE', save: jest.fn() };
       User.findByPk.mockResolvedValue(mockUser);
       bcrypt.compare.mockResolvedValue(true);
       bcrypt.hash.mockResolvedValue('new_hash');
@@ -379,7 +390,7 @@ describe('Auth Controller', () => {
 
     it('should generate a token and return success if user exists', async () => {
       req.body = { email: 'exist@test.com' };
-      User.findOne.mockResolvedValueOnce({ id: 'a0000000-0000-0000-0000-000000000001', email: 'exist@test.com' });
+      User.findOne.mockResolvedValueOnce({ id: 'a0000000-0000-0000-0000-000000000001', email: 'exist@test.com', role: 'AUDIENCE', save: jest.fn() });
       jwt.sign.mockReturnValueOnce('mock_reset_token');
 
       // mock process.env for email provider

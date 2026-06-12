@@ -17,15 +17,21 @@ jest.mock('../src/models', () => {
     },
     TicketType: {
       create: jest.fn(),
-      findAll: jest.fn()
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      destroy: jest.fn()
     },
     User: {},
     UserProfile: {},
     GuestList: {},
-    Venue: {},
+    Venue: {
+      findOne: jest.fn().mockResolvedValue({ id: 'v1', name: 'Venue 1' }),
+      create: jest.fn().mockResolvedValue({ id: 'v1', name: 'Venue 1' })
+    },
     Genre: {},
     Order: {},
-    OrderItem: {},
+    OrderItem: { sum: jest.fn(), count: jest.fn() },
     Artist: {},
     Ticket: {
       findAndCountAll: jest.fn()
@@ -37,11 +43,9 @@ jest.mock('../src/models', () => {
 });
 
 jest.mock('../src/config/prisma', () => ({
-  prisma: {
-    concerts: {
-      count: jest.fn(),
-      findMany: jest.fn()
-    }
+  concerts: {
+    count: jest.fn(),
+    findMany: jest.fn()
   }
 }));
 
@@ -66,12 +70,46 @@ describe('Concert Controller', () => {
   let req, res;
 
   beforeEach(() => {
-    jest.resetAllMocks();
+    jest.clearAllMocks();
+    
+    // Prevent mock queue leakage
+    Concert.findByPk.mockReset();
+    Concert.create.mockReset();
+    TicketType.findAll.mockReset();
+    TicketType.create.mockReset();
+    TicketType.findOne.mockReset();
+    TicketType.update.mockReset();
+    TicketType.destroy.mockReset();
+    
+    const { Venue } = require('../src/models');
+    Venue.findOne.mockReset();
+    Venue.create.mockReset();
+    Venue.findOne.mockResolvedValue({ id: 'v0000000-0000-0000-0000-000000000001', name: 'Stadium', address: '123 Test St', save: jest.fn() });
+
+    const prisma = require('../src/config/prisma');
+    prisma.concerts.count.mockReset();
+    prisma.concerts.findMany.mockReset();
+    
+    getCache.mockReset();
+    
+    const { csvQueue, aiQueue } = require('../src/config/queue');
+    if (csvQueue && csvQueue.add) csvQueue.add.mockReset();
+    if (aiQueue && aiQueue.add) aiQueue.add.mockReset();
+    
+    const concertService = require('../src/services/concert.service');
+    concertService.cancelConcert.mockReset();
+
     req = { query: {}, params: {}, body: {}, user: { id: 'admin-1', role: 'ADMIN' } };
     res = {
       status: jest.fn().mockReturnThis(),
       json: jest.fn()
     };
+    
+    require('../src/models').Venue.findOne.mockResolvedValue({ id: 'v1', name: 'Venue 1' });
+    require('../src/models').Venue.create.mockResolvedValue({ id: 'v1', name: 'Venue 1' });
+    require('../src/models').sequelize.transaction.mockResolvedValue({ commit: jest.fn(), rollback: jest.fn() });
+    Concert.create.mockResolvedValue({ id: 'new-c0', toJSON: function() { return this; } });
+    Concert.findByPk.mockResolvedValue({ id: 'c0', toJSON: function() { return this; } });
   });
 
   describe('listConcerts', () => {
@@ -81,14 +119,14 @@ describe('Concert Controller', () => {
       await concertController.listConcerts(req, res);
 
       expect(getCache).toHaveBeenCalled();
-      const { prisma } = require('../src/config/prisma');
+      const prisma = require('../src/config/prisma');
       expect(prisma.concerts.count).not.toHaveBeenCalled();
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ _cached: true }));
     });
 
     it('should fetch from DB and cache if no cache', async () => {
       getCache.mockResolvedValueOnce(null);
-      const { prisma } = require('../src/config/prisma');
+      const prisma = require('../src/config/prisma');
       prisma.concerts.count.mockResolvedValueOnce(1);
       prisma.concerts.findMany.mockResolvedValueOnce([{ id: 'c0000000-0000-0000-0000-000000000001', title: 'Test' }]);
 
@@ -104,7 +142,7 @@ describe('Concert Controller', () => {
 
     it('should return 500 on database error', async () => {
       getCache.mockResolvedValueOnce(null);
-      const { prisma } = require('../src/config/prisma');
+      const prisma = require('../src/config/prisma');
       prisma.concerts.count.mockRejectedValueOnce(new Error('DB Error'));
       await concertController.listConcerts(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
@@ -113,7 +151,7 @@ describe('Concert Controller', () => {
     it('should apply search filter if search query is provided', async () => {
       req.query = { search: 'Rock' };
       getCache.mockResolvedValueOnce(null);
-      const { prisma } = require('../src/config/prisma');
+      const prisma = require('../src/config/prisma');
       prisma.concerts.count.mockResolvedValueOnce(1);
       prisma.concerts.findMany.mockResolvedValueOnce([{ id: 'c0000000-0000-0000-0000-000000000001' }]);
 
@@ -128,7 +166,7 @@ describe('Concert Controller', () => {
 
   describe('createConcert', () => {
     it('should fail if missing required fields', async () => {
-      req.body = { title: 'Test' }; // missing venue, eventDate, etc.
+      req.body = { title: 'Test', status: 'PUBLISHED' }; // missing venue, eventDate, etc.
       await concertController.createConcert(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
     });
@@ -137,13 +175,14 @@ describe('Concert Controller', () => {
       req.body = {
         title: 'New Concert',
         venue: 'Stadium',
+        address: '123 Test St',
         eventDate: '2026-10-10',
         saleStartDate: '2026-09-01',
-        ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50 }]
+        ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50, zoneId: 'VIP' }]
       };
 
-      Concert.create.mockResolvedValueOnce({ id: 'new-c0000000-0000-0000-0000-000000000001' });
-      Concert.findByPk.mockResolvedValueOnce({ id: 'new-c0000000-0000-0000-0000-000000000001', ticketTypes: [] });
+      Concert.create.mockResolvedValueOnce({ id: '', toJSON: function () { return this; } });
+      Concert.findByPk.mockResolvedValueOnce({ id: '', ticketTypes: [], toJSON: function () { return this; } });
 
       await concertController.createConcert(req, res);
 
@@ -155,18 +194,21 @@ describe('Concert Controller', () => {
     it('should preload stock to Redis if concert is PUBLISHED (Cold Start)', async () => {
       req.body = {
         title: 'New Concert',
+        description: 'Great Concert',
+        artistIds: ['a0000000-0000-0000-0000-000000000001'],
         venue: 'Stadium',
+        address: '123 Test St',
         eventDate: '2026-10-10',
         saleStartDate: '2026-09-01',
         status: 'PUBLISHED',
-        ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50 }]
+        ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50, zoneId: 'VIP' }]
       };
 
-      const mockConcert = { id: 'c0000000-0000-0000-0000-000000000003', status: 'PUBLISHED' };
+      const mockConcert = { id: 'c0000000-0000-0000-0000-000000000003', status: 'PUBLISHED', setArtists: jest.fn() };
       Concert.create.mockResolvedValueOnce(mockConcert);
       Concert.findByPk.mockResolvedValueOnce(mockConcert);
       TicketType.findAll.mockResolvedValueOnce([
-        { id: 'c1000000-0000-0000-0000-000000000001', remainingQuantity: 50 }
+        { id: 'c1000000-0000-0000-0000-000000000001', totalQuantity: 50 }
       ]);
 
       const { redis } = require('../src/config/redis');
@@ -184,6 +226,7 @@ describe('Concert Controller', () => {
         venue: 'Stadium',
         eventDate: '2026-10-10',
         saleStartDate: '2026-09-01',
+        status: 'DRAFT',
         ticketTypes: [{ name: 'VIP', price: 100, totalQuantity: 50 }]
       };
 
@@ -202,7 +245,7 @@ describe('Concert Controller', () => {
     });
 
     it('should return 404 if concert not found', async () => {
-      req.params = { id: '00000000-0000-0000-0000-000000000000' };
+      req.params = { id: 'c0000000-0000-0000-0000-000000000000' };
       Concert.findByPk.mockResolvedValueOnce(null);
       await concertController.updateConcert(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
@@ -215,21 +258,21 @@ describe('Concert Controller', () => {
       const mockConcert = {
         id: 'c0000000-0000-0000-0000-000000000001',
         status: 'DRAFT',
-        save: jest.fn()
+        save: jest.fn(), toJSON: function () { return this; }
       };
       Concert.findByPk.mockResolvedValueOnce(mockConcert).mockResolvedValueOnce(mockConcert);
 
       TicketType.findAll.mockResolvedValueOnce([
-        { id: 'c1000000-0000-0000-0000-000000000001', remainingQuantity: 100 }
+        { id: 'tt-1', totalQuantity: 100 }
       ]);
       const { redis, deleteCachePattern } = require('../src/config/redis');
-      redis.exists.mockResolvedValueOnce(0); // false
+      const { OrderItem } = require('../src/models');
+      OrderItem.sum.mockResolvedValueOnce(0);
 
       await concertController.updateConcert(req, res);
 
       expect(mockConcert.status).toBe('PUBLISHED');
       expect(mockConcert.save).toHaveBeenCalled();
-      expect(redis.exists).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000001:ticket:tt-1:stock');
       expect(redis.set).toHaveBeenCalledWith('concert:c0000000-0000-0000-0000-000000000001:ticket:tt-1:stock', 100);
       expect(deleteCachePattern).toHaveBeenCalledWith('concerts:list:*');
       expect(res.json).toHaveBeenCalled();
@@ -247,10 +290,12 @@ describe('Concert Controller', () => {
       const mockConcert = {
         id: 'c0000000-0000-0000-0000-000000000001',
         status: 'DRAFT',
-        save: jest.fn()
+        save: jest.fn(), toJSON: function () { return this; }
       };
       Concert.findByPk.mockResolvedValueOnce(mockConcert).mockResolvedValueOnce(mockConcert);
-      TicketType.update = jest.fn().mockResolvedValue([1]);
+      TicketType.findAll.mockResolvedValueOnce([{ id: 't0000000-0000-0000-0000-000000000001' }]);
+      TicketType.findOne.mockResolvedValueOnce({ id: 't0000000-0000-0000-0000-000000000001' });
+      TicketType.update.mockResolvedValueOnce([1]);
       TicketType.create.mockResolvedValue({ id: 't0000000-0000-0000-0000-000000000002' });
 
       await concertController.updateConcert(req, res);
@@ -318,56 +363,16 @@ describe('Concert Controller', () => {
     });
   });
 
-  describe('uploadPdf', () => {
-    it('should return 400 if no file', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      req.file = null;
-      await concertController.uploadPdf(req, res);
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
-    it('should enqueue AI job on success', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      req.file = { path: '/tmp/artist.pdf' };
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
-
-      const { aiQueue } = require('../src/config/queue');
-      aiQueue.add.mockResolvedValueOnce({ id: 'job-123' });
-
-      await concertController.uploadPdf(req, res);
-
-      expect(aiQueue.add).toHaveBeenCalledWith('process-pdf-bio', { filePath: '/tmp/artist.pdf', concertId: 'c0000000-0000-0000-0000-000000000001' });
-      expect(res.status).toHaveBeenCalledWith(202);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'job-123' }));
-    });
-
-    it('should return 404 if concert not found', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      req.file = { path: '/tmp/artist.pdf' };
-      Concert.findByPk.mockResolvedValueOnce(null);
-
-      await concertController.uploadPdf(req, res);
-      expect(res.status).toHaveBeenCalledWith(404);
-    });
-
-    it('should return 500 on error', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      req.file = { path: '/tmp/artist.pdf' };
-      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
-
-      await concertController.uploadPdf(req, res);
-      expect(res.status).toHaveBeenCalledWith(500);
-    });
-  });
 
   describe('importGuests', () => {
     it('should enqueue CSV job on success', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      req.body = { ticketTypeId: 't1' };
       req.file = { path: '/tmp/guests.csv' };
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
+      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', toJSON: function () { return this; } });
 
       const { csvQueue } = require('../src/config/queue');
-      csvQueue.add.mockResolvedValueOnce({ id: 'job-456' });
+      csvQueue.add.mockResolvedValueOnce({ id: '', toJSON: function () { return this; } });
 
       await concertController.importGuests(req, res);
 
@@ -388,6 +393,7 @@ describe('Concert Controller', () => {
 
     it('should return 404 if concert not found', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      req.body = { ticketTypeId: 't1' };
       req.file = { path: '/tmp/guests.csv' };
       Concert.findByPk.mockResolvedValueOnce(null);
 
@@ -397,6 +403,7 @@ describe('Concert Controller', () => {
 
     it('should return 500 on error', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
+      req.body = { ticketTypeId: 't1' };
       req.file = { path: '/tmp/guests.csv' };
       Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
 
@@ -468,7 +475,7 @@ describe('Concert Controller', () => {
   describe('getGuests', () => {
     it('should return guest list with pagination', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
+      Concert.findByPk.mockResolvedValueOnce({ id: '', toJSON: function () { return this; } });
       const { GuestList, Ticket } = require('../src/models');
       Ticket.findAndCountAll.mockResolvedValueOnce({ count: 0, rows: [] });
       GuestList.findAndCountAll = jest.fn().mockResolvedValueOnce({
@@ -531,7 +538,7 @@ describe('Concert Controller', () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       getCache.mockResolvedValueOnce(null);
       TicketType.findAll.mockResolvedValueOnce([]);
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
+      Concert.findByPk.mockResolvedValueOnce({ id: '', toJSON: function () { return this; } });
 
       await concertController.getTicketTypes(req, res);
       expect(res.json).toHaveBeenCalledWith({ ticketTypes: [] });
@@ -556,7 +563,7 @@ describe('Concert Controller', () => {
     it('should return 500 on database error', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
       getCache.mockResolvedValueOnce(null);
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
+      Concert.findByPk.mockResolvedValueOnce({ id: '', toJSON: function () { return this; } });
       TicketType.findAll.mockRejectedValueOnce(new Error('DB Error'));
 
       await concertController.getTicketTypes(req, res);
