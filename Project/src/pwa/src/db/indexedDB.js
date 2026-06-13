@@ -76,7 +76,7 @@ export async function checkInTicketOffline(qrCode, checkerId) {
     request.onsuccess = (event) => {
       const cursor = event.target.result;
       if (cursor) {
-        if (cursor.value.qr_code === qrCode) {
+        if (cursor.value.qr_code === qrCode || cursor.value.id === qrCode) {
           found = true;
           const ticket = cursor.value;
 

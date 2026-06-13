@@ -67,7 +67,7 @@ class ConcertService {
               email: order.User.email,
               type: 'CONCERT_CANCELLED',
               subject: `[TicketBox] Concert "${concert.title}" đã bị hủy — Hoàn tiền đơn hàng`,
-              content: `Thông báo: Concert "${concert.title}" tại ${venueName} ngày ${concert.eventDate.toLocaleString('vi-VN')} đã bị hủy. Đơn hàng #${order.id.substring(0, 8)} của bạn (${parseFloat(order.totalAmount).toLocaleString('vi-VN')}đ) đã được hoàn tiền tự động. Chúng tôi xin lỗi vì sự bất tiện này.`
+              content: `Xin chào ${userFullName},\n\nThông báo: Concert "${concert.title}" tại ${venueName} ngày ${concert.eventDate.toLocaleString('vi-VN')} đã bị hủy. Đơn hàng #${order.id.substring(0, 8)} của bạn (${parseFloat(order.totalAmount).toLocaleString('vi-VN')}đ) đã được hoàn tiền tự động. Chúng tôi xin lỗi vì sự bất tiện này.`
             })
           );
         }

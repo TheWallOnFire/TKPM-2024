@@ -121,8 +121,9 @@ exports.verifyCheckin = async (req, res) => {
 
   try {
     if (qrCode) {
+      console.log('Verifying QR Code:', qrCode);
       const ticket = await Ticket.findOne({
-        where: { qrCode },
+        where: { [Op.or]: [{ qrCode }, { id: qrCode }] },
         include: [
           { model: TicketType, attributes: ['name', 'zoneId', 'concertId'] },
           {
@@ -334,7 +335,7 @@ exports.syncOfflineCheckins = async (req, res) => {
     try {
       if (qrCode) {
         const ticket = await Ticket.findOne({
-          where: { qrCode },
+          where: { [Op.or]: [{ qrCode }, { id: qrCode }] },
           include: [
             { model: Order, attributes: ['concertId', 'status'] },
             { model: TicketType, attributes: ['concertId'] },

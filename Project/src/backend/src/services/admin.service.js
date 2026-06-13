@@ -186,7 +186,7 @@ class AdminService {
       ],
       where: { ...scopedConcertFilter, status: { [Op.in]: paidStatuses } },
       include: [{ model: Concert, attributes: ['title', 'eventDate'], include: [{ model: Venue, as: 'venue', attributes: ['name'] }] }],
-      group: ['concertId', 'Concert.id'],
+      group: ['concertId', 'Concert.id', 'Concert->venue.id'],
       order: [[sequelize.fn('SUM', sequelize.col('total_amount')), 'DESC']],
       limit: 10,
       raw: true

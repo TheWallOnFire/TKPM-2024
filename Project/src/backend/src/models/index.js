@@ -173,7 +173,7 @@ const GuestList = sequelize.define('GuestList', {
   csvBatchId: { type: DataTypes.STRING(255), field: 'csv_batch_id' },
   status: { type: DataTypes.STRING(50), defaultValue: 'COMPLETED' },
   importedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'imported_at' },
-  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'created_at' },
+  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'createdAt' },
   updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'updatedAt' }
 }, { tableName: 'guest_list', timestamps: false });
 

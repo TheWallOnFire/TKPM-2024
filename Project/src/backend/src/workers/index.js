@@ -13,7 +13,7 @@ console.log(`🔧 [DEBUG] REDIS_HOST  = ${process.env.REDIS_HOST || 'localhost'}
 console.log(`🔧 [DEBUG] REDIS_PORT  = ${process.env.REDIS_PORT || 6379}`);
 console.log('==========================================');
 
-const { sequelize, Concert, GuestList, Notification, Ticket, Order, User, UserProfile, Venue, TicketType, OrderItem } = require('../models');
+const { sequelize, Concert, GuestList, Notification, Ticket, Order, User, UserProfile, Venue, OrderItem } = require('../models');
 console.log('✅ [DEBUG] Sequelize models loaded in worker.');
 
 const redisHost = process.env.REDIS_HOST || 'localhost';
