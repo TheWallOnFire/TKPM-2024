@@ -12,7 +12,6 @@ model users {
   checker_assignments_checker_assignments_assigned_byTousers checker_assignments[] @relation("checker_assignments_assigned_byTousers")
   checker_assignments_checker_assignments_checker_idTousers  checker_assignments[] @relation("checker_assignments_checker_idTousers")
   concerts                                                   concerts[]
-  notifications                                              notifications[]
   orders                                                     orders[]
   reviews_reviews_organizer_idTousers                        reviews[]             @relation("reviews_organizer_idTousers")
   reviews_reviews_user_idTousers                             reviews[]             @relation("reviews_user_idTousers")

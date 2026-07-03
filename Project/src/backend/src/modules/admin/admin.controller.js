@@ -1,5 +1,5 @@
 const bcrypt = require('bcryptjs');
-const { Order, OrderItem, Concert, TicketType, Ticket, User, UserProfile, Venue, EventMetric, Notification, CheckerAssignment, sequelize } = require('../../models');
+const { Order, OrderItem, Concert, TicketType, Ticket, User, UserProfile, Venue, EventMetric, CheckerAssignment, sequelize } = require('../../models');
 const { Op } = require('sequelize');
 const { redis, deleteCache, deleteCachePattern } = require('../../config/redis');
 
@@ -229,7 +229,7 @@ exports.listPendingConcerts = async (req, res) => {
 
 exports.updateConcertApproval = async (req, res) => {
   const { id } = req.params;
-  const { status, reason } = req.body;
+  const { status } = req.body;
 
   if (!uuidRegex.test(id)) {
     return res.status(400).json({ error: 'Invalid concert id.' });
@@ -256,21 +256,7 @@ exports.updateConcertApproval = async (req, res) => {
       }
     }
 
-    if (concert.createdBy) {
-      await Notification.create({
-        userId: concert.createdBy,
-        type: 'CONCERT_APPROVAL',
-        channel: 'IN_APP',
-        content: JSON.stringify({
-          concertId: concert.id,
-          title: concert.title,
-          status,
-          reason: reason || null
-        }),
-        status: 'SENT',
-        sentAt: new Date()
-      });
-    }
+
 
     await deleteCache(`concerts:detail:${concert.id}`);
     await deleteCachePattern('concerts:list:*');

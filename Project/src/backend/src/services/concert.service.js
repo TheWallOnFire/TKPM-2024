@@ -1,6 +1,6 @@
 const { Concert, TicketType, Order, OrderItem, Ticket, Venue, sequelize } = require('../models');
 const { deleteCache, deleteCachePattern, redis } = require('../config/redis');
-const notificationDispatcher = require('./notification/NotificationDispatcher');
+
 
 class ConcertService {
   /**
@@ -61,11 +61,10 @@ class ConcertService {
           const userFullName = order.User.profile?.fullName || order.User.email;
           
           // Prepare notification payload
+          const { emailQueue } = require('../config/queue');
           notificationPromises.push(
-            notificationDispatcher.dispatch({
-              userId: order.User.id,
+            emailQueue.add('send-ticket-email', {
               email: order.User.email,
-              type: 'CONCERT_CANCELLED',
               subject: `[TicketBox] Concert "${concert.title}" đã bị hủy — Hoàn tiền đơn hàng`,
               content: `Xin chào ${userFullName},\n\nThông báo: Concert "${concert.title}" tại ${venueName} ngày ${concert.eventDate.toLocaleString('vi-VN')} đã bị hủy. Đơn hàng #${order.id.substring(0, 8)} của bạn (${parseFloat(order.totalAmount).toLocaleString('vi-VN')}đ) đã được hoàn tiền tự động. Chúng tôi xin lỗi vì sự bất tiện này.`
             })

@@ -236,19 +236,6 @@ const CheckInSync = sequelize.define('CheckInSync', {
   updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'updatedAt' }
 }, { tableName: 'check_in_sync', timestamps: false });
 
-// 9. Notification Model
-const Notification = sequelize.define('Notification', {
-  id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
-  userId: { type: DataTypes.UUID, allowNull: false, field: 'user_id' },
-  type: { type: DataTypes.STRING(50) },
-  channel: { type: DataTypes.STRING(50) },
-  content: { type: DataTypes.TEXT, allowNull: false },
-  status: { type: DataTypes.STRING(50), defaultValue: 'PENDING' },
-  sentAt: { type: DataTypes.DATE, field: 'sent_at' },
-  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'createdAt' },
-  updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'updatedAt' }
-}, { tableName: 'notifications', timestamps: false });
-
 // 10. EventMetric Model
 const EventMetric = sequelize.define('EventMetric', {
   id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
@@ -330,9 +317,6 @@ GuestList.belongsTo(Sponsor, { foreignKey: 'sponsorId', as: 'sponsor' });
 GuestList.hasMany(Ticket, { foreignKey: 'guestListId', as: 'tickets' });
 Ticket.belongsTo(GuestList, { foreignKey: 'guestListId', as: 'guestList' });
 
-User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications' });
-Notification.belongsTo(User, { foreignKey: 'userId' });
-
 Concert.hasMany(EventMetric, { foreignKey: 'concertId', as: 'metrics' });
 EventMetric.belongsTo(Concert, { foreignKey: 'concertId' });
 
@@ -387,7 +371,6 @@ module.exports = {
   Sponsor,
   GuestList,
   CheckInSync,
-  Notification,
   EventMetric,
   CheckerAssignment,
   Review,

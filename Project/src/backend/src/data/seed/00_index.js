@@ -39,7 +39,6 @@ async function main() {
   await prisma.venues.deleteMany();
   await prisma.user_addresses.deleteMany();
   await prisma.user_profiles.deleteMany();
-  await prisma.notifications.deleteMany();
   await prisma.guest_list.deleteMany();
   await prisma.checker_assignments.deleteMany();
   await prisma.users.deleteMany();

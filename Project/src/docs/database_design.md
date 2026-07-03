@@ -1,0 +1,225 @@
+# Design Database
+
+## Teckstack
+
+## Design process (Top-Down)
+
+### Step 1: Requirements gathering
+    - What data needs to be stored? What questions will the data answer?
+        - For a ticket selling website, we need to store information about:
+            - **Users** (Core Account & Roles):
+                - Attributes:
+                    - user_id: PK
+                    - email: unique email for login
+                    - password_hash: hashed password
+                    - role: enum (AUDIENCE, CHECKER, ADMIN)
+                    - status: account status
+                - Relationships:
+                    - profile_id: profile details (One-to-One via `user_profiles`)
+                    - address_ids: delivery addresses (One-to-Many via `user_addresses`)
+                    - order_ids: tickets purchased (One-to-Many via `orders`)
+                    - checker_assignments: concerts assigned for scanning (One-to-Many via `checker_assignments`)
+            - **User Profiles**:
+                - Attributes:
+                    - profile_id: PK
+                    - user_id: FK (One-to-One)
+                    - full_name: user name
+                    - phone: phone number
+                    - avatar: user avatar URL
+            - **User Addresses**:
+                - Attributes:
+                    - address_id: PK
+                    - user_id: FK (One-to-Many)
+                    - address, city, state, country: physical location details
+                    - is_default: boolean
+            - **Checker Assignments** (Mapping staff to events):
+                - Attributes:
+                    - assignment_id: PK
+                    - checker_id: FK (references `users`)
+                    - concert_id: FK (references `concerts`)
+            - **Artists**:
+                - Attributes:
+                    - artist_id: PK
+                    - name: name of the artist
+                    - bio: biography text (AI summarized from uploaded CV)
+                    - avatar: artist image URL
+                    - pdf_url: link to the uploaded CV/portfolio PDF
+                - Relationships:
+                    - concert_artists: mapping to concerts they perform in (One-to-Many)
+            - **Concert Artists** (Mapping artists to events):
+                - Attributes:
+                    - concert_artist_id: PK
+                    - concert_id: FK (references `concerts`)
+                    - artist_id: FK (references `artists`)
+            - **Guest List (VIP/Invited Guests)**:
+                - Attributes:
+                    - guest_list_id: PK
+                    - concert_id: FK (references `concerts`)
+                    - guest_name: name of the VIP/invited guest
+                    - guest_email: email for sending invitation
+                    - guest_phone: contact number
+                    - sponsor_name: which sponsor invited them
+                    - zone: default VIP
+                    - status: invitation status (e.g., PENDING, SENT, CONFIRMED)
+                    - csv_batch_id: tracking the bulk import action
+                - Relationships:
+                    - concert_id: event they are invited to (Many-to-One)
+                - *Questions*: Who is on the VIP list? Which sponsor invited them?
+            - **Concerts**:
+                - Attribute: 
+                    - name: name of concert
+                    - description: description of concert
+                    - organizer_id: organizer of concert
+                    - banner_image: banner image of concert
+                    - date and time: start_date -> end_date (duration, start and end hour)
+                    - location: location of concert (venue_id)
+                    - status: status of concert (enum: DRAFT, PENDING_REVIEW, APPROVED, PUBLISHED, REJECTED, CANCELLED, COMPLETED)
+                - Relationships:
+                    - venue_id: venue of concert (concert has Many-to-one venue)
+                    - artist_ids: artists of concert (concert has Many-to-many artists)
+                    - genre_ids: genres of concert (concert has many-to-many genres)
+                    - ticket_type_ids: ticket types of concert (concert has one-to-many ticket types)
+                    - guest_ids: guests of concert (concert has Many-to-many guests)
+                    - review_ids: reviews submitted for this concert (concert has many reviews)
+                    - zone_ids: seating zones configured for this concert (One concert has many zones)
+            - **Venues**:
+                - Attribute:
+                    - name: name of the venue
+                    - address: physical address
+                    - seat_map: SVG layout or seating chart
+                - Relationships:
+                    - concert_ids: concerts hosted at this venue (One-to-Many)
+                    - zone_ids: seating zones within the venue (One-to-Many)
+            - **Zones** (Physical layout areas):
+                - Attributes:
+                    - zone_id: PK
+                    - concert_id: FK
+                    - name: name of the zone (e.g., VIP, General)
+                    - color: visual color code
+                    - level: floor level
+                    - side: left, right, center
+                - Relationships:
+                    - seats: individual seats within this zone (One-to-Many via `seats`)
+            - **Ticket Types**:
+                - Attribute:
+                    - ticket_type_id: PK
+                    - concert_id: FK
+                    - description: description of ticket type
+                    - ticket_type: class (VIP, Standard, Early Bird)
+                    - base_price: cost per ticket
+                    - base_quantity: base tickets quantity
+                    - max_per_user: purchase limit per user (default 4)
+                    - sale_time: sale_start -> sale_end
+            - **Ticket inventory**:
+                - Attribute:
+                    - ticket_inventory_id: PK/FK 
+                    - current_quantity: current tickets quantity
+                    - query_quantity: query tickets quantity in transaction
+            - **Tickets**:
+                - Attribute:
+                    - ticket_id: PK/FK 
+                    - ticket_type_id: FK
+                    - status: ticket status (VALID, USED, CANCELLED)
+                    - timestamp: created_at, used_at, cancelled_at                    
+            - **Orders**: (A single order belongs to a user and can have multiple ticket types)
+                - Attribute:
+                    - order_id: PK
+                    - user_id: FK
+                    - concert_id: FK (the event this order is for)
+                    - total_amount: total calculated price
+                    - status: payment status (PENDING, COMPLETED, CANCELLED)
+                    - payment_method: method of payment (e.g., Stripe, VNPay)
+                    - payment_ref: reference code for the payment
+                    - idempotency_key: key to prevent duplicate charges
+            - **Order Items**: (Line items for each ticket type in the order)
+                - Attribute:
+                    - order_item_id: PK
+                    - order_id: FK (belongs to which order)
+                    - ticket_type_id: FK (which ticket type)
+                    - quantity: number of tickets bought
+                    - unit_price: price at the time of purchase
+            - **Transactions**: (Payment gateway logs)
+                - Attribute:
+                    - transaction_id: PK
+                    - order_id: FK
+                    - gateway: payment gateway used
+                    - gateway_transaction_id: ID returned by the payment provider
+                    - amount: transaction amount
+                    - status: transaction status
+            - **Reviews**:
+                - Attributes:
+                    - review_id: PK
+                    - rating: 1-5 stars
+                    - comment: text feedback
+                    - status: review status (e.g., PUBLISHED, HIDDEN)
+                - Relationships:
+                    - user_id: FK (who wrote the review)
+                    - concert_id: FK (which event is being reviewed)
+                    - organizer_id: FK (which organizer is receiving this review)
+                - *Questions*: How was the customer's experience? How is the organizer rated overall?
+            - **Check-ins (Offline Sync)**:
+                - Attributes:
+                    - sync_id: PK
+                    - checked_at: exact timestamp when the QR was scanned on device
+                    - synced_at: timestamp when it successfully reached the server
+                    - device_id: identifying which offline device scanned it
+                    - is_synced: boolean indicating sync status
+                - Relationships:
+                    - ticket_id: FK (if scanning a purchased ticket)
+                    - guest_id: FK (if scanning a VIP guest list QR)
+                    - checker_id: FK (which staff member performed the scan)
+                - *Questions*: Did this person already enter? Which offline device and staff member scanned their ticket?
+
+            - **Seats**:
+                - Attributes:
+                    - seat_id: PK
+                    - zone_id: FK
+                    - row: row identifier
+                    - number: seat number
+                    - status: AVAILABLE, RESERVED, SOLD
+                - Relationships:
+                    - zone_id: which zone this seat belongs to (Many-to-One via `zones`)
+    - What are the read/write patterns? (read-heavy vs write-heavy)
+        - Read-heavy: Concert listings, event details, artist information, venue details
+        - Write-heavy: Ticket purchases, order creation, user registration, reviews, check-ins
+    - What's the expected scale? (rows, concurrent users, growth rate)
+        - Users: 1M - 10M      
+        - Concerts: 100K - 1M
+        - Orders: 10M - 100M
+        - Concurrent users: 100K - 1M
+        - Growth rate: 10% - 20% per year
+
+2. Conceptual design (ER Modeling)
+    - Identify entities (User, Order, Product)
+        -   
+    - Identify attributes (User has email, name, created_at)
+        - 
+    - Identify relationships (one-to-one, one-to-many, many-to-many)
+        - 
+    - Draw an Entity-Relationship Diagram (ERD)
+        - 
+
+Step 3: Logical design
+    - Convert entities into tables
+        - 
+    - Define primary keys, foreign keys
+        - 
+    - Apply normalization rules
+        - 
+
+Step 4: Physical design
+    - Choose data types, indexes, partitioning strategy
+        - 
+    - Choose the actual DBMS (PostgreSQL, MySQL, MongoDB)
+        - PostgreSQL
+    - Choose the ORM (Prisma, Sequelize, TypeORM)
+        - Prisma
+    - Choose the caching strategy (Redis, Memcached)
+        - Redis
+    - Choose the message queue (RabbitMQ, Kafka, etc.)
+        - RabbitMQ
+    - Choose the logging strategy (Winston, Pino, etc.)
+        - Winston
+    - Choose the monitoring strategy (Prometheus, Grafana, etc.)
+        - Prometheus
+    

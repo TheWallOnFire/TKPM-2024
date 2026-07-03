@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { User, UserProfile, UserAddress, Notification, sequelize } = require('../../models');
+const { User, UserProfile, UserAddress, sequelize } = require('../../models');
 const { redis } = require('../../config/redis');
 const { emailQueue } = require('../../config/queue');
 
@@ -464,19 +464,11 @@ exports.forgotPassword = async (req, res) => {
 
     const resetBaseUrl = process.env.RESET_PASSWORD_URL || `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password`;
     const resetUrl = `${resetBaseUrl}?token=${encodeURIComponent(resetToken)}`;
-    const notification = await Notification.create({
-      userId: user.id,
-      type: 'PASSWORD_RESET',
-      channel: 'EMAIL',
-      content: `Password reset requested. Open this link to set a new password: ${resetUrl}`,
-      status: 'PENDING'
-    });
 
     await emailQueue.add('send-password-reset-email', {
       email: user.email,
       subject: 'TicketBox password reset',
-      content: notification.content,
-      notificationId: notification.id
+      content: `Password reset requested. Open this link to set a new password: ${resetUrl}`
     });
 
     return res.json({

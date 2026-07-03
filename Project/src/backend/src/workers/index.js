@@ -13,7 +13,7 @@ console.log(`🔧 [DEBUG] REDIS_HOST  = ${process.env.REDIS_HOST || 'localhost'}
 console.log(`🔧 [DEBUG] REDIS_PORT  = ${process.env.REDIS_PORT || 6379}`);
 console.log('==========================================');
 
-const { sequelize, Concert, GuestList, Notification, Ticket, Order, User, UserProfile, Venue, OrderItem } = require('../models');
+const { sequelize, Concert, GuestList, Ticket, Order, User, UserProfile, Venue, OrderItem } = require('../models');
 console.log('✅ [DEBUG] Sequelize models loaded in worker.');
 
 const redisHost = process.env.REDIS_HOST || 'localhost';
@@ -151,40 +151,19 @@ const emailWorker = new Worker('email-queue', async (job) => {
         const user = ticket.User;
         if (!user) continue;
 
-        const existing = await Notification.findOne({
-          where: {
-            userId: user.id,
-            type: 'CONCERT_REMINDER',
-            content: {
-              [Op.like]: `%${concert.title}%`
-            }
-          }
-        });
-
-        if (!existing) {
-          const notification = await Notification.create({
-            userId: user.id,
-            type: 'CONCERT_REMINDER',
-            channel: 'EMAIL',
-            content: `Chào ${user.profile?.fullName || user.email}, concert '${concert.title}' bạn đặt vé sẽ chính thức diễn ra vào ngày ${concert.eventDate.toLocaleString('vi-VN')} tại ${concert.venue?.name || 'N/A'}. Vui lòng mang theo QR Code ${ticket.qrCode} để check-in tại cửa. Chúc bạn có một đêm nhạc tuyệt vời!`,
-            status: 'PENDING'
-          });
-
           const { emailQueue } = require('../config/queue');
           await emailQueue.add('send-ticket-email', {
             email: user.email,
             subject: `Nhắc nhở: Concert ${concert.title} sẽ diễn ra trong 24 giờ tới!`,
-            content: notification.content,
-            notificationId: notification.id
+            content: `Chào ${user.profile?.fullName || user.email}, concert '${concert.title}' bạn đặt vé sẽ chính thức diễn ra vào ngày ${concert.eventDate.toLocaleString('vi-VN')} tại ${concert.venue?.name || 'N/A'}. Vui lòng mang theo QR Code ${ticket.qrCode} để check-in tại cửa. Chúc bạn có một đêm nhạc tuyệt vời!`
           });
           console.log(`[Email Worker] Enqueued reminder email for user ${user.email} (Ticket: ${ticket.id})`);
-        }
       }
     }
     return { success: true, processedConcertsCount: upcomingConcerts.length };
   }
 
-  const { email, subject, content, notificationId } = job.data;
+  const { email, subject, content } = job.data;
   console.log(`[Email Worker] Processing job ${job.id}: Send email to ${email}`);
 
   try {
@@ -195,29 +174,16 @@ const emailWorker = new Worker('email-queue', async (job) => {
     const response = await fetch(process.env.EMAIL_WEBHOOK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, subject, content, notificationId })
+      body: JSON.stringify({ email, subject, content })
     });
 
     if (!response.ok) {
       throw new Error(`Email provider returned HTTP ${response.status}`);
     }
 
-    // Update Notification status in DB
-    if (notificationId) {
-      await Notification.update(
-        { status: 'SENT', sentAt: new Date() },
-        { where: { id: notificationId } }
-      );
-    }
     return { success: true };
   } catch (err) {
     console.error(`[Email Worker] Error processing job ${job.id}:`, err);
-    if (notificationId) {
-      await Notification.update(
-        { status: 'FAILED' },
-        { where: { id: notificationId } }
-      );
-    }
     throw err;
   }
 }, { connection });
@@ -444,20 +410,11 @@ const ticketWorker = new Worker('ticket-generation-queue', async (job) => {
         ticketsCreated.push(ticket);
 
         if (user) {
-          const notification = await Notification.create({
-            userId: order.userId,
-            type: 'TICKET_CONFIRMATION',
-            channel: 'EMAIL',
-            content: `Your TicketBox order is paid. Ticket QR code: ${qrCode}.`,
-            status: 'PENDING'
-          }, { transaction });
-
           const { emailQueue } = require('../config/queue');
           await emailQueue.add('send-ticket-email', {
             email: user.email,
             subject: 'Your TicketBox ticket is ready',
-            content: notification.content,
-            notificationId: notification.id
+            content: `Your TicketBox order is paid. Ticket QR code: ${qrCode}.`
           });
         }
       }

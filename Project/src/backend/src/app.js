@@ -94,7 +94,6 @@ const swaggerOptions = {
       { name: 'General - Concert', description: 'Khám phá & Xem sự kiện' },
       { name: 'General - Order', description: 'Đặt vé & Quản lý đơn hàng cá nhân' },
       { name: 'General - Ticket', description: 'Quản lý vé của tôi' },
-      { name: 'General - Notification', description: 'Thông báo cá nhân' },
       { name: 'Admin - System', description: 'Dashboard & Quản trị hệ thống' },
       { name: 'Admin - Concert', description: 'Tạo & Quản lý Concerts' },
       { name: 'Admin - User', description: 'Quản lý tài khoản & Phân quyền' },
@@ -145,10 +144,6 @@ console.log('✅ [DEBUG] Route mounted: /api/organizer');
 // Payments (provider webhook, trigger-link)
 app.use('/api/payments', require('./modules/payment/payment.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/payments');
-
-// Notifications (list, mark-read)
-app.use('/api/notifications', require('./modules/notification/notification.routes'));
-console.log('✅ [DEBUG] Route mounted: /api/notifications');
 
 app.use('/api/reviews', require('./modules/review/review.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/reviews');
