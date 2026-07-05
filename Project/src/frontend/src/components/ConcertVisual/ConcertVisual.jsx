@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Music, Sparkles } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 const palettes = [
   ['#9d00ff', '#ff30d4', '#00dbe9'],
@@ -14,6 +15,7 @@ function hashText(text = '') {
 
 export default function ConcertVisual({ src, title, className = '', overlay = true }) {
   const [failed, setFailed] = useState(false);
+  const { t } = useLanguage();
   const palette = useMemo(() => palettes[hashText(title) % palettes.length], [title]);
   const shouldRenderImage = src && !failed;
 
@@ -48,7 +50,7 @@ export default function ConcertVisual({ src, title, className = '', overlay = tr
       <div className="absolute bottom-5 left-5 right-5">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-white/80 backdrop-blur-md">
           <Sparkles size={12} />
-          Live Event
+          {t('concert.liveEvent') || 'Live Event'}
         </div>
         <div className="line-clamp-2 font-sora text-xl font-extrabold leading-tight text-white drop-shadow-lg">
           {title}

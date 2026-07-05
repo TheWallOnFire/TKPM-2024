@@ -43,7 +43,7 @@ class ApiClient {
   }
 
   get(endpoint) {
-    return this.request(endpoint, { method: 'GET' });
+    return this.request(endpoint, { method: 'GET', cache: 'no-store' });
   }
 
   post(endpoint, data) {

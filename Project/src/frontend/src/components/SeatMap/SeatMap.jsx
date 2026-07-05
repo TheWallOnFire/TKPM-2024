@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 const ZONES = [
   { id: 'SVIP', label: 'SVIP', d: 'M 280 140 L 320 120 L 480 120 L 520 140 L 500 180 L 300 180 Z', color: '#ec4899' },
@@ -11,13 +12,13 @@ const ZONES = [
 const STAGE_PATH = 'M 300 60 Q 400 30 500 60 L 520 100 Q 400 80 280 100 Z';
 
 function normalizeZone(value = '') {
-  const normalized = String(value).toUpperCase().replace(/^ZONE_/, '').replace(/[^A-Z0-9]/g, '');
-  if (normalized.includes('SVIP') || normalized.includes('VVIP')) return 'SVIP';
-  if (normalized.includes('VIP')) return 'VIP';
-  if (normalized.includes('CAT1')) return 'CAT1';
-  if (normalized.includes('CAT2')) return 'CAT2';
-  if (normalized.includes('GA')) return 'GA';
-  return normalized;
+  const upper = String(value).toUpperCase();
+  if (upper.includes('SVIP') || upper.includes('VVIP')) return 'SVIP';
+  if (upper.includes('VIP')) return 'VIP';
+  if (upper.includes('CAT1') || upper.includes('CAT 1')) return 'CAT1';
+  if (upper.includes('CAT2') || upper.includes('CAT 2')) return 'CAT2';
+  if (upper.includes('GA')) return 'GA';
+  return upper.replace(/^ZONE_/, '').replace(/[^A-Z0-9]/g, '');
 }
 
 function formatCurrency(value) {
@@ -50,12 +51,21 @@ function buildConfiguredZones(config) {
 }
 
 export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, seatMapConfig = null }) {
+  const { t } = useLanguage();
   const [hoveredZone, setHoveredZone] = useState(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
   const zones = buildConfiguredZones(seatMapConfig);
 
   const getZoneInfo = (zoneId) => {
-    return ticketTypes.find(tt => normalizeZone(tt.zoneId || tt.type || tt.name) === zoneId);
+    const matching = ticketTypes.filter(tt => normalizeZone(tt.name || tt.type || tt.zoneId) === zoneId);
+    console.log('getZoneInfo for', zoneId, 'found:', matching, 'from ticketTypes:', ticketTypes);
+    if (!matching.length) return undefined;
+    return {
+      ...matching[0],
+      matchingIds: matching.map(tt => tt.id),
+      remainingQuantity: matching.reduce((sum, tt) => sum + Number(tt.remainingQuantity || 0), 0),
+      totalQuantity: matching.reduce((sum, tt) => sum + Number(tt.totalQuantity || 0), 0)
+    };
   };
 
   const handleMouseMove = (e, zoneId) => {
@@ -94,12 +104,12 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, 
           <rect width="800" height="520" fill="url(#bgGrad)" rx="16" />
 
           <path d={STAGE_PATH} fill="url(#grad-SVIP)" stroke="#ec4899" strokeWidth="2" filter="url(#glow)" />
-          <text x="400" y="78" textAnchor="middle" fill="white" fontSize="14" fontWeight="800" fontFamily="Inter, sans-serif" letterSpacing="3">SAN KHAU</text>
+          <text x="400" y="78" textAnchor="middle" fill="white" fontSize="14" fontWeight="800" fontFamily="Inter, sans-serif" letterSpacing="3">{t('seatmap.stage') || 'SAN KHAU'}</text>
 
           {zones.map(zone => {
             const info = getZoneInfo(zone.id);
             const isUnavailable = !info || Number(info.remainingQuantity || 0) === 0;
-            const isSelected = selectedType === info?.id;
+            const isSelected = info?.matchingIds?.includes(selectedType);
             const isHovered = hoveredZone === zone.id;
             const y = zone.textY || (zone.id === 'SVIP' ? 160 : zone.id === 'VIP' ? 218 : zone.id === 'CAT1' ? 288 : zone.id === 'CAT2' ? 368 : 443);
 
@@ -134,14 +144,14 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, 
                 </text>
                 {isUnavailable && (
                   <text x="400" y={y + 18} textAnchor="middle" fontSize="11" fill="#666" fontFamily="Inter, sans-serif" pointerEvents="none">
-                    HET VE
+                    {t('concert.detail.soldOut') || 'HET VE'}
                   </text>
                 )}
               </g>
             );
           })}
 
-          <text x="400" y="505" textAnchor="middle" fill="#4a4a6a" fontSize="12" fontFamily="Inter, sans-serif" fontWeight="600">KHAN DAI</text>
+          <text x="400" y="505" textAnchor="middle" fill="#4a4a6a" fontSize="12" fontFamily="Inter, sans-serif" fontWeight="600">{t('seatmap.grandstand') || 'KHAN DAI'}</text>
         </svg>
 
         {hoveredZone && (
@@ -160,11 +170,11 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, 
                   {info ? (
                     <div className="flex flex-col gap-1 text-xs text-on-surface-variant font-medium">
                       <div className="flex justify-between gap-3">
-                        <span>Gia:</span>
+                        <span>{t('seatmap.price') || 'Gia:'}</span>
                         <strong className="text-on-surface">{formatCurrency(info.price)}</strong>
                       </div>
                       <div className="flex justify-between gap-3">
-                        <span>Con lai:</span>
+                        <span>{t('seatmap.remaining') || 'Con lai:'}</span>
                         <strong className="text-on-surface">{Number(info.remainingQuantity || 0).toLocaleString()}/{Number(info.totalQuantity || 0).toLocaleString()}</strong>
                       </div>
                       {info.benefits && (
@@ -174,7 +184,7 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, 
                       )}
                     </div>
                   ) : (
-                    <div className="text-xs text-on-surface-variant">Khong co hang ve cho khu vuc nay.</div>
+                    <div className="text-xs text-on-surface-variant">{t('seatmap.noTicketZone') || 'Khong co hang ve cho khu vuc nay.'}</div>
                   )}
                 </>
               );
@@ -187,7 +197,7 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, 
         {zones.map(zone => {
           const info = getZoneInfo(zone.id);
           const isUnavailable = !info || Number(info.remainingQuantity || 0) === 0;
-          const isSelected = selectedType === info?.id;
+          const isSelected = info?.matchingIds?.includes(selectedType);
           return (
             <button
               key={zone.id}

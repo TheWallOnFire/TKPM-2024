@@ -93,10 +93,10 @@ export default function ArtistsPage() {
               onChange={(e) => setSortBy(e.target.value)}
               className="bg-transparent text-sm font-medium text-on-surface outline-none cursor-pointer w-full"
             >
-              <option value="name_asc">Tên (A-Z)</option>
-              <option value="name_desc">Tên (Z-A)</option>
-              <option value="concerts_desc">Nhiều sự kiện nhất</option>
-              <option value="concerts_asc">Ít sự kiện nhất</option>
+              <option value="name_asc">{t('artist.sort.nameAsc') || 'Tên (A-Z)'}</option>
+              <option value="name_desc">{t('artist.sort.nameDesc') || 'Tên (Z-A)'}</option>
+              <option value="concerts_desc">{t('artist.sort.concertsDesc') || 'Nhiều sự kiện nhất'}</option>
+              <option value="concerts_asc">{t('artist.sort.concertsAsc') || 'Ít sự kiện nhất'}</option>
             </select>
           </div>
         </div>
@@ -140,7 +140,7 @@ export default function ArtistsPage() {
                       </Link>
                     ))}
                     {artist.concerts?.length > 2 && (
-                      <span className="text-xs text-outline-variant italic">+{artist.concerts.length - 2} {t('artist.moreEvents')}</span>
+                      <span className="text-xs text-outline-variant italic">+{artist.concerts.length - 2} {t('artist.moreEvents') || 'sự kiện khác'}</span>
                     )}
                   </div>
                 </div>

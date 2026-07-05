@@ -36,7 +36,7 @@ export default function ArtistDetailPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center text-on-surface-variant">
         <h2 className="font-sora text-3xl font-bold mb-4">{t('artist.empty.title')}</h2>
-        <Button onClick={() => navigate('/artists')}><ArrowLeft size={16} className="mr-2" /> Về danh sách nghệ sĩ</Button>
+        <Button onClick={() => navigate('/artists')}><ArrowLeft size={16} className="mr-2" /> {t('artist.backToList') || 'Về danh sách nghệ sĩ'}</Button>
       </div>
     );
   }
@@ -49,7 +49,7 @@ export default function ArtistDetailPage() {
           onClick={() => navigate(-1)} 
           className="flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors mb-8 font-semibold"
         >
-          <ArrowLeft size={18} /> {t('common.back')}
+          <ArrowLeft size={18} /> {t('common.back') || 'Quay lại'}
         </button>
 
         {/* Artist Profile Section */}
@@ -75,7 +75,7 @@ export default function ArtistDetailPage() {
               <div className="flex flex-wrap items-center gap-4 mb-6">
                 <span className="flex items-center gap-2 px-3 py-1 bg-tertiary-container/30 text-tertiary border border-tertiary/20 rounded-full text-sm font-bold tracking-wider">
                   <Music size={16} />
-                  {artist.concerts?.length || 0} {t('artist.page.subtitle')}
+                  {artist.concerts?.length || 0} {t('artist.eventsCount') || 'Sự kiện'}
                 </span>
                 
                 {artist.pdfUrl && (
@@ -85,7 +85,7 @@ export default function ArtistDetailPage() {
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 px-4 py-1.5 bg-surface-container text-on-surface hover:text-primary border border-outline-variant hover:border-primary/50 rounded-full text-sm font-bold transition-all"
                   >
-                    <FileText size={16} /> Xem Hồ Sơ (PDF)
+                    <FileText size={16} /> {t('artist.viewProfilePdf') || 'Xem Hồ Sơ (PDF)'}
                   </a>
                 )}
               </div>
@@ -100,7 +100,7 @@ export default function ArtistDetailPage() {
         {/* Concerts List */}
         <div>
           <h2 className="font-sora text-3xl font-bold mb-8 flex items-center gap-3">
-            <Music className="text-tertiary" /> {t('artist.concertsCount', { count: '' }).trim()} Sự kiện tham gia
+            <Music className="text-tertiary" /> {t('artist.participatedEvents') || 'Sự kiện tham gia'} ({artist.concerts?.length || 0})
           </h2>
 
           {artist.concerts && artist.concerts.length > 0 ? (
@@ -125,7 +125,7 @@ export default function ArtistDetailPage() {
                       {!isPublished && (
                         <div className="absolute inset-0 bg-black/60 z-20 flex items-center justify-center">
                           <span className="px-3 py-1 bg-surface-variant text-on-surface-variant font-bold text-xs rounded-full uppercase tracking-wider border border-outline-variant">
-                            Chưa mở bán
+                            {t('ticket.status.NOT_OPEN') || 'Chưa mở bán'}
                           </span>
                         </div>
                       )}
@@ -156,8 +156,8 @@ export default function ArtistDetailPage() {
           ) : (
             <div className="py-20 flex flex-col items-center justify-center text-on-surface-variant bg-surface border border-outline-variant rounded-[16px] border-dashed">
               <Calendar size={48} className="mb-4 text-outline-variant opacity-50" />
-              <h3 className="font-sora text-lg font-semibold mb-2">Chưa có sự kiện nào</h3>
-              <p className="text-sm">Nghệ sĩ này hiện chưa tham gia sự kiện nào.</p>
+              <h3 className="font-sora text-lg font-semibold mb-2">{t('artist.emptyEvents.title') || 'Chưa có sự kiện nào'}</h3>
+              <p className="text-sm">{t('artist.emptyEvents.subtitle') || 'Nghệ sĩ này hiện chưa tham gia sự kiện nào.'}</p>
             </div>
           )}
         </div>

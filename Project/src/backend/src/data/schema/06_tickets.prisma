@@ -1,8 +1,12 @@
 model tickets {
   id                                 String          @id @default(uuid()) @db.Uuid
-  order_id                           String          @db.Uuid
+  order_id                           String?         @db.Uuid
   ticket_type_id                     String          @db.Uuid
-  user_id                            String          @db.Uuid
+  user_id                            String?         @db.Uuid
+  guest_list_id                      String?         @db.Uuid
+  guest_name                         String?         @db.VarChar(255)
+  guest_email                        String?         @db.VarChar(255)
+  guest_phone                        String?         @db.VarChar(50)
   qr_code                            String          @unique @db.VarChar(255)
   status                             String?         @default("VALID") @db.VarChar(50)
   checked_in_at                      DateTime?       @db.Timestamp(6)
@@ -11,9 +15,9 @@ model tickets {
   updatedAt                          DateTime?       @default(now()) @db.Timestamp(6)
   check_in_sync                      check_in_sync[]
   users_tickets_checked_in_byTousers users?          @relation("tickets_checked_in_byTousers", fields: [checked_in_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  orders                             orders          @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  orders                             orders?         @relation(fields: [order_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   ticket_types                       ticket_types    @relation(fields: [ticket_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  users_tickets_user_idTousers       users           @relation("tickets_user_idTousers", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_tickets_user_idTousers       users?          @relation("tickets_user_idTousers", fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([order_id], map: "idx_tickets_order_id")
   @@index([qr_code], map: "idx_tickets_qr_code")

@@ -6,141 +6,145 @@
 
 ### Step 1: Requirements gathering
     - What data needs to be stored? What questions will the data answer?
-        - For a ticket selling website, we need to store information about:
+        - For a ticket selling website, we n eed to store information about:
             - **Users** (Core Account & Roles):
                 - Attributes:
-                    - user_id: PK
+                    - id: PK (UUID)
                     - email: unique email for login
                     - password_hash: hashed password
-                    - role: enum (AUDIENCE, CHECKER, ADMIN)
-                    - status: account status
+                    - role: enum (AUDIENCE, CHECKER, ADMIN, ORGANIZER)
+                    - status: account status (ACTIVE, SUSPENDED, PENDING)
+                    - is_verified: boolean
+                    - last_activity_at: timestamp
                 - Relationships:
-                    - profile_id: profile details (One-to-One via `user_profiles`)
-                    - address_ids: delivery addresses (One-to-Many via `user_addresses`)
-                    - order_ids: tickets purchased (One-to-Many via `orders`)
-                    - checker_assignments: concerts assigned for scanning (One-to-Many via `checker_assignments`)
+                    - profile: profile details (One-to-One via `user_profiles`)
+                    - addresses: delivery addresses (One-to-Many via `user_addresses`)
+                    - orders: tickets purchased (One-to-Many via `orders`)
+                    - createdConcerts: concerts created by organizer (One-to-Many)
+                    - assignments: concerts assigned for scanning (One-to-Many via `checker_assignments`)
             - **User Profiles**:
                 - Attributes:
-                    - profile_id: PK
+                    - id: PK (UUID)
                     - user_id: FK (One-to-One)
                     - full_name: user name
                     - phone: phone number
                     - avatar: user avatar URL
+                    - bio, facebook_link, x_link: social information
             - **User Addresses**:
                 - Attributes:
-                    - address_id: PK
+                    - id: PK (UUID)
                     - user_id: FK (One-to-Many)
                     - address, city, state, country: physical location details
                     - is_default: boolean
             - **Checker Assignments** (Mapping staff to events):
                 - Attributes:
-                    - assignment_id: PK
+                    - id: PK (UUID)
                     - checker_id: FK (references `users`)
                     - concert_id: FK (references `concerts`)
+                    - assigned_by: FK (references `users`)
             - **Artists**:
                 - Attributes:
-                    - artist_id: PK
+                    - id: PK (UUID)
                     - name: name of the artist
                     - bio: biography text (AI summarized from uploaded CV)
                     - avatar: artist image URL
                     - pdf_url: link to the uploaded CV/portfolio PDF
                 - Relationships:
-                    - concert_artists: mapping to concerts they perform in (One-to-Many)
-            - **Concert Artists** (Mapping artists to events):
-                - Attributes:
-                    - concert_artist_id: PK
-                    - concert_id: FK (references `concerts`)
-                    - artist_id: FK (references `artists`)
+                    - concerts: mapping to concerts they perform in (Many-to-Many via `concert_artists`)
             - **Guest List (VIP/Invited Guests)**:
                 - Attributes:
-                    - guest_list_id: PK
+                    - id: PK (UUID)
                     - concert_id: FK (references `concerts`)
-                    - guest_name: name of the VIP/invited guest
-                    - guest_email: email for sending invitation
-                    - guest_phone: contact number
+                    - guest_name, guest_email, guest_phone: guest contact info
                     - sponsor_name: which sponsor invited them
-                    - zone: default VIP
-                    - status: invitation status (e.g., PENDING, SENT, CONFIRMED)
+                    - sponsor_id: FK (references `sponsors`)
+                    - zone: default zone for the guest
+                    - total_quota, imported_count: batch import tracking
                     - csv_batch_id: tracking the bulk import action
-                - Relationships:
-                    - concert_id: event they are invited to (Many-to-One)
-                - *Questions*: Who is on the VIP list? Which sponsor invited them?
+                    - status: import status
             - **Concerts**:
-                - Attribute: 
-                    - name: name of concert
+                - Attributes: 
+                    - id: PK (UUID)
+                    - title: name of concert
                     - description: description of concert
-                    - organizer_id: organizer of concert
-                    - banner_image: banner image of concert
-                    - date and time: start_date -> end_date (duration, start and end hour)
-                    - location: location of concert (venue_id)
-                    - status: status of concert (enum: DRAFT, PENDING_REVIEW, APPROVED, PUBLISHED, REJECTED, CANCELLED, COMPLETED)
+                    - venue_id: FK (references `venues`)
+                    - event_date, doors_open, end_time: date and time scheduling
+                    - cover_image: banner image of concert
+                    - seat_map_svg, seat_map_config: seating layout configuration
+                    - sale_start_date, sale_end_date: ticket sale window
+                    - status: enum (DRAFT, PENDING_REVIEW, APPROVED, PUBLISHED, REJECTED, CANCELLED, COMPLETED)
+                    - created_by: FK (references `users` - Organizer)
                 - Relationships:
-                    - venue_id: venue of concert (concert has Many-to-one venue)
-                    - artist_ids: artists of concert (concert has Many-to-many artists)
-                    - genre_ids: genres of concert (concert has many-to-many genres)
-                    - ticket_type_ids: ticket types of concert (concert has one-to-many ticket types)
-                    - guest_ids: guests of concert (concert has Many-to-many guests)
-                    - review_ids: reviews submitted for this concert (concert has many reviews)
-                    - zone_ids: seating zones configured for this concert (One concert has many zones)
+                    - venue: venue of concert (Many-to-one)
+                    - artists: artists of concert (Many-to-many)
+                    - genres: genres of concert (Many-to-many)
+                    - ticketTypes: ticket types of concert (One-to-many)
+                    - zones: seating zones configured for this concert (One-to-many)
+                    - metrics: analytics for the concert (One-to-many)
             - **Venues**:
-                - Attribute:
+                - Attributes:
+                    - id: PK (UUID)
                     - name: name of the venue
-                    - address: physical address
-                    - seat_map: SVG layout or seating chart
-                - Relationships:
-                    - concert_ids: concerts hosted at this venue (One-to-Many)
-                    - zone_ids: seating zones within the venue (One-to-Many)
+                    - address, city: physical location
+                    - capacity: maximum capacity
             - **Zones** (Physical layout areas):
                 - Attributes:
-                    - zone_id: PK
+                    - id: PK (UUID)
                     - concert_id: FK
                     - name: name of the zone (e.g., VIP, General)
                     - color: visual color code
                     - level: floor level
                     - side: left, right, center
-                - Relationships:
-                    - seats: individual seats within this zone (One-to-Many via `seats`)
+            - **Seats** (Physical seating tracking):
+                - Attributes:
+                    - id: PK (UUID)
+                    - zone_id: FK
+                    - row, number: seat identifiers
+                    - status: seat availability
             - **Ticket Types**:
-                - Attribute:
-                    - ticket_type_id: PK
+                - Attributes:
+                    - id: PK (UUID)
                     - concert_id: FK
-                    - description: description of ticket type
-                    - ticket_type: class (VIP, Standard, Early Bird)
-                    - base_price: cost per ticket
-                    - base_quantity: base tickets quantity
-                    - max_per_user: purchase limit per user (default 4)
-                    - sale_time: sale_start -> sale_end
-            - **Ticket inventory**:
-                - Attribute:
-                    - ticket_inventory_id: PK/FK 
-                    - current_quantity: current tickets quantity
-                    - query_quantity: query tickets quantity in transaction
+                    - name: ticket class (VIP, Standard, Early Bird)
+                    - price: cost per ticket
+                    - total_quantity: maximum capacity for this ticket type
+                    - max_per_user: purchase limit per user
+                    - sale_start, sale_end: specific sale time window
+                    - zone_id: FK (references `zones`)
+                    - benefits: perk descriptions
             - **Tickets**:
-                - Attribute:
-                    - ticket_id: PK/FK 
+                - Attributes:
+                    - id: PK (UUID)
+                    - order_id: FK (if purchased)
                     - ticket_type_id: FK
-                    - status: ticket status (VALID, USED, CANCELLED)
-                    - timestamp: created_at, used_at, cancelled_at                    
-            - **Orders**: (A single order belongs to a user and can have multiple ticket types)
-                - Attribute:
-                    - order_id: PK
+                    - user_id: FK (if tied to registered user)
+                    - guest_list_id: FK (if tied to a VIP guest list)
+                    - guest_name, guest_email, guest_phone: guest contact info
+                    - qr_code: unique string for scanning
+                    - status: ticket status (VALID, UNUSED, CANCELLED)
+                    - checked_in_at: timestamp of physical check-in
+                    - checked_in_by: FK (checker who scanned it)
+            - **Orders**: (A single order belongs to a user/guest and can have multiple ticket types)
+                - Attributes:
+                    - id: PK (UUID)
                     - user_id: FK
+                    - guest_id: FK (for off-platform purchasers)
                     - concert_id: FK (the event this order is for)
                     - total_amount: total calculated price
-                    - status: payment status (PENDING, COMPLETED, CANCELLED)
-                    - payment_method: method of payment (e.g., Stripe, VNPay)
-                    - payment_ref: reference code for the payment
+                    - status: payment status (PENDING, PAID, SUCCESS, CANCELLED, REFUNDED)
+                    - payment_method, payment_ref: gateway reference details
                     - idempotency_key: key to prevent duplicate charges
+                    - paid_at: timestamp of payment
             - **Order Items**: (Line items for each ticket type in the order)
-                - Attribute:
-                    - order_item_id: PK
-                    - order_id: FK (belongs to which order)
-                    - ticket_type_id: FK (which ticket type)
+                - Attributes:
+                    - id: PK (UUID)
+                    - order_id: FK
+                    - ticket_type_id: FK
                     - quantity: number of tickets bought
                     - unit_price: price at the time of purchase
             - **Transactions**: (Payment gateway logs)
-                - Attribute:
-                    - transaction_id: PK
+                - Attributes:
+                    - id: PK (UUID)
                     - order_id: FK
                     - gateway: payment gateway used
                     - gateway_transaction_id: ID returned by the payment provider
@@ -148,7 +152,7 @@
                     - status: transaction status
             - **Reviews**:
                 - Attributes:
-                    - review_id: PK
+                    - id: PK (UUID)
                     - rating: 1-5 stars
                     - comment: text feedback
                     - status: review status (e.g., PUBLISHED, HIDDEN)
@@ -156,29 +160,22 @@
                     - user_id: FK (who wrote the review)
                     - concert_id: FK (which event is being reviewed)
                     - organizer_id: FK (which organizer is receiving this review)
-                - *Questions*: How was the customer's experience? How is the organizer rated overall?
+            - **Event Metrics**:
+                - Attributes:
+                    - id: PK (UUID)
+                    - concert_id: FK
+                    - metric_date: date for the data
+                    - page_views, unique_visitors: traffic analytics
+                    - conversion_rate: sales performance
             - **Check-ins (Offline Sync)**:
                 - Attributes:
-                    - sync_id: PK
+                    - id: PK (UUID)
+                    - ticket_id, guest_id: FKs identifying the entry pass
+                    - checker_id: FK (staff who scanned)
                     - checked_at: exact timestamp when the QR was scanned on device
                     - synced_at: timestamp when it successfully reached the server
                     - device_id: identifying which offline device scanned it
                     - is_synced: boolean indicating sync status
-                - Relationships:
-                    - ticket_id: FK (if scanning a purchased ticket)
-                    - guest_id: FK (if scanning a VIP guest list QR)
-                    - checker_id: FK (which staff member performed the scan)
-                - *Questions*: Did this person already enter? Which offline device and staff member scanned their ticket?
-
-            - **Seats**:
-                - Attributes:
-                    - seat_id: PK
-                    - zone_id: FK
-                    - row: row identifier
-                    - number: seat number
-                    - status: AVAILABLE, RESERVED, SOLD
-                - Relationships:
-                    - zone_id: which zone this seat belongs to (Many-to-One via `zones`)
     - What are the read/write patterns? (read-heavy vs write-heavy)
         - Read-heavy: Concert listings, event details, artist information, venue details
         - Write-heavy: Ticket purchases, order creation, user registration, reviews, check-ins
@@ -190,36 +187,47 @@
         - Growth rate: 10% - 20% per year
 
 2. Conceptual design (ER Modeling)
-    - Identify entities (User, Order, Product)
-        -   
-    - Identify attributes (User has email, name, created_at)
-        - 
-    - Identify relationships (one-to-one, one-to-many, many-to-many)
-        - 
+    - Identify core entities
+        - Account Management: Users, UserProfiles, UserAddresses
+        - Concert Management: Concerts, Venues, Artists, Genres
+        - Inventory & Seating: Zones, Seats, TicketTypes
+        - Sales & Fulfillment: Orders, OrderItems, Tickets, Transactions
+        - Off-platform Guests: Guests, GuestLists, Sponsors
+        - Event Operations: Reviews, EventMetrics, CheckerAssignments, CheckInSync
+    - Identify key attributes
+        - User: email, password_hash, role (ADMIN, CHECKER, AUDIENCE, ORGANIZER), status
+        - Concert: title, event_date, status, sale_start_date, venue_id
+        - TicketType: name, price, total_quantity, max_per_user
+        - Order: total_amount, status, idempotency_key, user_id, concert_id
+        - Ticket: qr_code, status, order_id, ticket_type_id
+    - Identify relationships
+        - One-to-One: User <-> UserProfile, Ticket <-> CheckInSync
+        - One-to-Many: User -> Orders, Concert -> Orders, Concert -> Zones, Zone -> Seats
+        - Many-to-Many: Concerts <-> Genres, Concerts <-> Artists
     - Draw an Entity-Relationship Diagram (ERD)
-        - 
+        - (Refer to Prisma Studio for the visual schema relationship graph automatically generated from the Prisma schema)
 
-Step 3: Logical design
+3. Logical design
     - Convert entities into tables
-        - 
+        - Managed via Prisma Data Model mapping directly to physical PostgreSQL tables (`users`, `orders`, `concerts`, etc).
     - Define primary keys, foreign keys
-        - 
+        - Primary keys: Uniformly use `UUIDv4` across all entities to support distributed ID generation and prevent enumeration attacks.
+        - Foreign keys: Strictly enforced at the database level with defined cascading operations.
     - Apply normalization rules
-        - 
+        - Reached 3NF (Third Normal Form) to prevent data anomalies.
+        - Strategic Denormalization: `remaining_quantity` is completely offloaded to Redis for lock-free flash sale capabilities.
 
-Step 4: Physical design
-    - Choose data types, indexes, partitioning strategy
-        - 
-    - Choose the actual DBMS (PostgreSQL, MySQL, MongoDB)
-        - PostgreSQL
-    - Choose the ORM (Prisma, Sequelize, TypeORM)
-        - Prisma
-    - Choose the caching strategy (Redis, Memcached)
-        - Redis
-    - Choose the message queue (RabbitMQ, Kafka, etc.)
-        - RabbitMQ
-    - Choose the logging strategy (Winston, Pino, etc.)
-        - Winston
-    - Choose the monitoring strategy (Prometheus, Grafana, etc.)
-        - Prometheus
-    
+4. Physical design
+    - Database Engine: PostgreSQL 15+
+    - High-Performance Indexing Strategy:
+        - Primary B-Tree Indexes on all UUID `id` fields.
+        - Unique Indexes on `users.email`, `tickets.qr_code`, `orders.idempotency_key`.
+        - Secondary Indexes on frequently filtered columns like `concerts.status`, `orders.user_id`, `tickets.status`.
+    - Hot Storage / In-memory: Redis handles real-time stock decrements (`INCRBY`/`DECRBY`) and limits per user during massive ticket sale spikes.
+    - Distributed Job Processing: BullMQ tracks delayed order expiration (restoring stock after 15 mins unpaid).
+    - Client Offline Layer: IndexedDB handles local caching for PWA offline QR check-ins, deferring sync requests to `check_in_sync` via Background Sync API.
+    - DBMS: PostgreSQL
+    - ORM: Prisma & Sequelize (hybrid approach)
+    - Caching Strategy: Redis (ElastiCache/Upstash)
+    - Message Queue: BullMQ (over Redis, instead of RabbitMQ)
+    - API Documentation: Swagger/OpenAPI

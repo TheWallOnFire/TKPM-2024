@@ -512,5 +512,86 @@ const en = {
   'checker.statusSuccess': 'Success',
   'checker.statusDuplicate': 'Duplicate',
   'checker.statusError': 'Error',
+  
+  // SeatMap
+  'seatmap.noTicketZone': 'No tickets available for this zone.',
+  'seatmap.price': 'Price:',
+  'seatmap.remaining': 'Remaining:',
+  'seatmap.grandstand': 'GRANDSTAND',
+  'seatmap.stage': 'STAGE',
+  
+  // Error
+  'error.title': 'An error occurred!',
+  'error.404': 'The page you are looking for does not exist or has been removed.',
+  'error.500': 'The system encountered an error while processing your request.',
+  
+  // Visual
+  'concert.liveEvent': 'Live Event',
+
+  // User Home Page
+  'home.user.welcomeBack': 'Welcome back,',
+  'home.user.you': 'you',
+  'home.user.prompt': 'Which event do you want to join today? Explore premium music events and book tickets now!',
+  'home.user.exploreEvents': 'Explore Events',
+
+  // Footer Additions
+  'footer.newsletter.title': 'Subscribe to our newsletter',
+  'footer.newsletter.desc': 'Get the latest updates on new concerts, exclusive promotions, and presale access directly in your inbox.',
+  'footer.newsletter.placeholder': 'Enter your email address',
+  'footer.newsletter.button': 'Subscribe',
+  'footer.explore': 'Explore',
+  'footer.company': 'Company',
+  'footer.contactInfo': 'Contact Us',
+  'footer.venues': 'Venues',
+  'footer.careers': 'Careers',
+  'footer.press': 'Press',
+
+  // Concerts Page Filters
+  'concert.filter.title': 'Filters',
+  'concert.filter.reset': 'Reset',
+  'concert.filter.sortBy': 'Sort By',
+  'concert.filter.eventDate': 'Event Date',
+  'concert.filter.priceMin': 'Price (Min)',
+  'concert.filter.name': 'Name',
+  'concert.filter.asc': 'Ascending',
+  'concert.filter.desc': 'Descending',
+  'concert.filter.timeline': 'Concert Timeline',
+  'concert.filter.ticketStatus': 'Ticket Status',
+  'concert.filter.genres': 'Genres',
+  'concert.filter.priceRange': 'Price Range',
+  'concert.filter.min': 'Min',
+  'concert.filter.max': 'Max',
+  'concert.filter.all': 'All',
+  'concert.status.FUTURE': 'Future',
+  'concert.status.SOON': 'Soon',
+  'concert.status.ONGOING': 'Ongoing',
+  'concert.status.ENDED': 'Ended',
+  'concert.status.DRAFT': 'Draft',
+  'ticket.status.NOT_OPEN': 'Not Open',
+  'ticket.status.ON_SALE': 'On Sale',
+  'ticket.status.SOLD_OUT': 'Sold Out',
+  'ticket.status.CLOSED': 'Closed',
+  'concert.from': 'From',
+
+  // Artists Page
+  'artist.page.title': 'Artists',
+  'artist.page.subtitle': 'Explore top artists',
+  'artist.search.placeholder': 'Search artists...',
+  'artist.empty.title': 'No artists found',
+  'artist.empty.subtitle': 'Try changing your search keywords.',
+  'artist.noBio': 'No biography available.',
+  'artist.moreEvents': 'more events',
+  'artist.concertsCount': '{count} events',
+  'artist.sort.nameAsc': 'Name (A-Z)',
+  'artist.sort.nameDesc': 'Name (Z-A)',
+  'artist.sort.concertsDesc': 'Most events',
+  'artist.sort.concertsAsc': 'Fewest events',
+  'artist.backToList': 'Back to artists list',
+  'artist.viewProfilePdf': 'View Profile (PDF)',
+  'artist.participatedEvents': 'Participated Events',
+  'artist.emptyEvents.title': 'No events yet',
+  'artist.emptyEvents.subtitle': 'This artist has not participated in any events yet.',
+  'artist.eventsCount': 'Events',
+  'common.back': 'Back'
 };
 export default en;

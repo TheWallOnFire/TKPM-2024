@@ -510,5 +510,85 @@ const vi = {
   'checker.statusSuccess': 'Thành công',
   'checker.statusDuplicate': 'Trùng',
   'checker.statusError': 'Lỗi',
+  
+  // SeatMap
+  'seatmap.noTicketZone': 'Không có hạng vé cho khu vực này.',
+  'seatmap.price': 'Giá:',
+  'seatmap.remaining': 'Còn lại:',
+  'seatmap.grandstand': 'KHÁN ĐÀI',
+  'seatmap.stage': 'SÂN KHẤU',
+  
+  // Error
+  'error.title': 'Đã xảy ra lỗi!',
+  'error.404': 'Trang bạn tìm kiếm không tồn tại hoặc đã bị xóa.',
+  'error.500': 'Hệ thống gặp sự cố trong quá trình xử lý yêu cầu của bạn.',
+  
+  // Visual
+  'concert.liveEvent': 'Sự kiện trực tiếp',
+
+  // User Home Page
+  'home.user.welcomeBack': 'Chào mừng trở lại,',
+  'home.user.you': 'bạn',
+  'home.user.prompt': 'Hôm nay bạn muốn tham gia sự kiện nào? Khám phá các sự kiện âm nhạc đỉnh cao và đặt vé ngay!',
+  'home.user.exploreEvents': 'Khám phá Sự kiện',
+
+  // Footer Additions
+  'footer.newsletter.title': 'Đăng ký nhận tin',
+  'footer.newsletter.desc': 'Nhận thông tin cập nhật mới nhất về các concert, khuyến mãi độc quyền và quyền truy cập mua vé sớm ngay trong hộp thư của bạn.',
+  'footer.newsletter.placeholder': 'Nhập địa chỉ email của bạn',
+  'footer.newsletter.button': 'Đăng ký',
+  'footer.explore': 'Khám phá',
+  'footer.company': 'Công ty',
+  'footer.contactInfo': 'Liên hệ',
+  'footer.venues': 'Địa điểm',
+  'footer.careers': 'Tuyển dụng',
+  'footer.press': 'Báo chí',
+
+  // Concerts Page Filters
+  'concert.filter.title': 'Bộ lọc',
+  'concert.filter.reset': 'Xóa lọc',
+  'concert.filter.sortBy': 'Sắp xếp theo',
+  'concert.filter.eventDate': 'Ngày diễn ra',
+  'concert.filter.priceMin': 'Giá (Thấp nhất)',
+  'concert.filter.name': 'Tên sự kiện',
+  'concert.filter.asc': 'Tăng dần',
+  'concert.filter.desc': 'Giảm dần',
+  'concert.filter.timeline': 'Trạng thái sự kiện',
+  'concert.filter.ticketStatus': 'Trạng thái vé',
+  'concert.filter.genres': 'Thể loại',
+  'concert.filter.priceRange': 'Khoảng giá',
+  'concert.filter.min': 'Tối thiểu',
+  'concert.filter.max': 'Tối đa',
+  'concert.filter.all': 'Tất cả',
+  'concert.status.FUTURE': 'Sắp tới',
+  'concert.status.SOON': 'Sắp diễn ra',
+  'concert.status.ONGOING': 'Đang diễn ra',
+  'concert.status.ENDED': 'Đã kết thúc',
+  'concert.status.DRAFT': 'Bản nháp',
+  'ticket.status.NOT_OPEN': 'Chưa mở bán',
+  'ticket.status.ON_SALE': 'Đang bán',
+  'ticket.status.SOLD_OUT': 'Hết vé',
+  'ticket.status.CLOSED': 'Đóng bán',
+  'concert.from': 'Từ',
+  // Artists Page
+  'artist.page.title': 'Nghệ sĩ',
+  'artist.page.subtitle': 'Khám phá các nghệ sĩ hàng đầu',
+  'artist.search.placeholder': 'Tìm kiếm nghệ sĩ...',
+  'artist.empty.title': 'Không tìm thấy nghệ sĩ',
+  'artist.empty.subtitle': 'Thử thay đổi từ khóa tìm kiếm của bạn.',
+  'artist.noBio': 'Chưa có thông tin giới thiệu.',
+  'artist.moreEvents': 'sự kiện khác',
+  'artist.concertsCount': '{count} sự kiện',
+  'artist.sort.nameAsc': 'Tên (A-Z)',
+  'artist.sort.nameDesc': 'Tên (Z-A)',
+  'artist.sort.concertsDesc': 'Nhiều sự kiện nhất',
+  'artist.sort.concertsAsc': 'Ít sự kiện nhất',
+  'artist.backToList': 'Về danh sách nghệ sĩ',
+  'artist.viewProfilePdf': 'Xem Hồ Sơ (PDF)',
+  'artist.participatedEvents': 'Sự kiện tham gia',
+  'artist.emptyEvents.title': 'Chưa có sự kiện nào',
+  'artist.emptyEvents.subtitle': 'Nghệ sĩ này hiện chưa tham gia sự kiện nào.',
+  'artist.eventsCount': 'Sự kiện',
+  'common.back': 'Quay lại'
 };
 export default vi;

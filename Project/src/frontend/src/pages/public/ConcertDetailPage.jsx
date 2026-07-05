@@ -23,13 +23,13 @@ const TICKET_COLORS = {
 };
 
 function normalizeZone(value = '') {
-  const normalized = String(value).toUpperCase().replace(/^ZONE_/, '').replace(/[^A-Z0-9]/g, '');
-  if (normalized.includes('SVIP') || normalized.includes('VVIP')) return 'SVIP';
-  if (normalized.includes('VIP')) return 'VIP';
-  if (normalized.includes('CAT1')) return 'CAT1';
-  if (normalized.includes('CAT2')) return 'CAT2';
-  if (normalized.includes('GA')) return 'GA';
-  return normalized;
+  const upper = String(value).toUpperCase();
+  if (upper.includes('SVIP') || upper.includes('VVIP')) return 'SVIP';
+  if (upper.includes('VIP')) return 'VIP';
+  if (upper.includes('CAT1') || upper.includes('CAT 1')) return 'CAT1';
+  if (upper.includes('CAT2') || upper.includes('CAT 2')) return 'CAT2';
+  if (upper.includes('GA')) return 'GA';
+  return upper.replace(/^ZONE_/, '').replace(/[^A-Z0-9]/g, '');
 }
 
 function getTicketColor(ticketType) {
@@ -185,13 +185,13 @@ export default function ConcertDetailPage() {
           <div className="col-span-1 lg:col-span-2 space-y-8">
             {/* Tabs */}
             <div className="flex gap-2 overflow-x-auto border-b border-outline-variant pb-px hide-scrollbar">
-              {['overview', 'artists', 'venue', 'tickets'].map(tab => (
+              {['overview', 'artists', 'tickets'].map(tab => (
                 <button key={tab}
                   className={`px-6 py-4 text-sm font-bold uppercase tracking-wider transition-all border-b-2 whitespace-nowrap
                     ${activeTab === tab ? 'text-primary border-primary bg-primary/5' : 'text-on-surface-variant border-transparent hover:text-on-surface hover:bg-surface-container'}`}
                   onClick={() => setActiveTab(tab)}>
                   {tab === 'overview' ? t('concert.detail.overview') : tab === 'artists' ? t('concert.detail.artists')
-                    : tab === 'venue' ? t('concert.detail.venue') : t('concert.detail.tickets')}
+                    : t('concert.detail.tickets')}
                 </button>
               ))}
             </div>
@@ -242,21 +242,20 @@ export default function ConcertDetailPage() {
                 </div>
               )}
 
-              {activeTab === 'venue' && (
-                <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                  <h3 className="font-sora text-2xl font-bold mb-2">{t('concert.detail.zoneMap')}</h3>
-                  <p className="text-outline-variant text-sm mb-6">{t('concert.detail.selectZoneHint')}</p>
-                  <SeatMap
-                    ticketTypes={concert.ticketTypes}
-                    selectedType={selectedType}
-                    onSelectZone={handleSelectZone}
-                    seatMapConfig={concert.seatMapConfig}
-                  />
-                </div>
-              )}
-
               {activeTab === 'tickets' && (
-                <div className="animate-in fade-in slide-in-from-bottom-2 duration-300" ref={ticketRef}>
+                <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                  <div className="mb-12">
+                    <h3 className="font-sora text-2xl font-bold mb-2">{t('concert.detail.zoneMap')}</h3>
+                    <p className="text-outline-variant text-sm mb-6">{t('concert.detail.selectZoneHint')}</p>
+                    <SeatMap
+                      ticketTypes={concert.ticketTypes}
+                      selectedType={selectedType}
+                      onSelectZone={handleSelectZone}
+                      seatMapConfig={concert.seatMapConfig}
+                    />
+                  </div>
+
+                  <div ref={ticketRef} className="scroll-mt-24">
                   <div className="flex justify-between items-center mb-6 border-b border-outline-variant pb-4">
                     <h3 className="font-sora text-2xl font-bold">{t('concert.detail.selectTicket')}</h3>
                     <div className="flex items-center gap-2 px-3 py-1 bg-success/10 text-success rounded-full text-xs font-bold uppercase tracking-wider border border-success/20">
@@ -298,6 +297,7 @@ export default function ConcertDetailPage() {
                         </div>
                       );
                     })}
+                  </div>
                   </div>
                 </div>
               )}

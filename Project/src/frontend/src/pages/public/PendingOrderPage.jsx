@@ -129,9 +129,6 @@ export default function PendingOrderPage() {
   };
 
   const handleCancelOrder = async () => {
-    if (!window.confirm(t('pending.confirmCancel'))) {
-      return;
-    }
     setCancelLoading(true);
     try {
       await orderService.cancelOrder(id);
@@ -169,7 +166,12 @@ export default function PendingOrderPage() {
         <div className="bg-surface border border-outline-variant rounded-2xl p-8 shadow-xl text-center relative overflow-hidden">
           <div className="absolute top-0 left-0 w-full h-1.5 bg-primary" />
           
-          <h2 className="font-sora text-2xl font-bold mb-2">{t('pending.title')}</h2>
+          <h2 className="font-sora text-2xl font-bold mb-2">
+            {order.status === 'PENDING' && !isExpired ? t('pending.title') : 
+             order.status === 'VALIDATING' && !isExpired ? 'Đang xử lý giao dịch' :
+             (order.status === 'SUCCESS' || order.status === 'PAID') ? 'Chi tiết đơn hàng' :
+             'Đơn hàng đã huỷ'}
+          </h2>
           <p className="text-on-surface-variant text-sm mb-6">{t('pending.orderId')} <span className="font-mono text-on-surface">{order.id}</span></p>
 
           {order.status === 'PENDING' && !isExpired ? (
@@ -231,7 +233,7 @@ export default function PendingOrderPage() {
               <Button fullWidth size="lg" loading={payLoading} disabled={cancelLoading} onClick={handlePay} className="shadow-[0_4px_20px_rgba(157,0,255,0.3)] text-lg">
                 {payLoading ? t('common.processing') : <>{t('pending.payNow')} <ArrowRight size={20} className="ml-2" /></>}
               </Button>
-              <Button fullWidth variant="outline" loading={cancelLoading} disabled={payLoading} onClick={handleCancelOrder} className="text-error border-error hover:bg-error/10 hover:text-error">
+              <Button fullWidth variant="outline" loading={cancelLoading} disabled={cancelLoading} onClick={handleCancelOrder} className="text-error border-error hover:bg-error/10 hover:text-error">
                 {t('pending.cancelOrder')}
               </Button>
               <div className="flex items-center justify-center gap-2 text-xs font-medium text-success">

@@ -175,3 +175,15 @@ Một bộ tài liệu thử nghiệm API dạng file JSON Postman Collection đ
    - **Check-in**: Sync dữ liệu offline soát vé.
 4. Giá trị mặc định biến môi trường `baseUrl` là `http://localhost:5000` (Khớp cấu hình backend mặc định).
 
+
+Tài khoản Admin: localhost:3002/admin
+Email: admin@ticketbox.com
+Password: Admin@2024
+
+Tài khoản Checker: localhost:3001
+Email: checker@ticketbox.com
+Password: Checker@2024
+
+Tài khoản Audience (Người dùng): localhost:3000
+Email: audience@ticketbox.com
+Password: Audience@2024

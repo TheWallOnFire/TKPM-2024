@@ -71,10 +71,10 @@ export default function ConcertsPage() {
 
   const getStatusBadge = (status) => {
     const map = {
-      PUBLISHED: { label: t('home.status.published'), cls: 'bg-tertiary-container text-on-tertiary-container text-tertiary' },
-      DRAFT: { label: 'DRAFT', cls: 'bg-surface-variant/50 text-on-surface-variant' },
+      PUBLISHED: { label: t('home.status.published') || 'PUBLISHED', cls: 'bg-tertiary-container text-on-tertiary-container text-tertiary' },
+      DRAFT: { label: t('concert.status.DRAFT') || 'DRAFT', cls: 'bg-surface-variant/50 text-on-surface-variant' },
     };
-    return map[status] || { label: status, cls: 'bg-primary-container text-on-primary-container text-primary' };
+    return map[status] || { label: t(`concert.status.${status}`) || status, cls: 'bg-primary-container text-on-primary-container text-primary' };
   };
 
   const availableGenres = ['Pop', 'Country', 'Rap', 'Hip-hop', 'Classical', 'Instrumental', 'K-Pop', 'EDM', 'Rock'];
@@ -134,40 +134,40 @@ export default function ConcertsPage() {
           <div className={`lg:w-72 flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}>
             <div className="bg-surface border border-outline-variant rounded-[16px] p-6 space-y-8 sticky top-24">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-sora font-bold text-lg">Filters</h3>
+                <h3 className="font-sora font-bold text-lg">{t('concert.filter.title') || 'Filters'}</h3>
                 <div className="flex items-center gap-2">
-                  <button onClick={resetFilters} className="text-sm text-primary font-semibold hover:underline">Reset</button>
+                  <button onClick={resetFilters} className="text-sm text-primary font-semibold hover:underline">{t('concert.filter.reset') || 'Reset'}</button>
                   <button className="lg:hidden" onClick={() => setShowFilters(false)}><X size={20}/></button>
                 </div>
               </div>
 
               {/* Sort By */}
               <div>
-                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Sort By</h4>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">{t('concert.filter.sortBy') || 'Sort By'}</h4>
                 <div className="space-y-3">
                   <select 
                     value={sortBy} 
                     onChange={e => setSortBy(e.target.value)}
                     className="w-full p-3 bg-surface-container border border-outline-variant rounded-xl text-sm focus:outline-none focus:border-primary"
                   >
-                    <option value="eventDate">Event Date</option>
-                    <option value="minPrice">Price (Min)</option>
-                    <option value="title">Name</option>
+                    <option value="eventDate">{t('concert.filter.eventDate') || 'Event Date'}</option>
+                    <option value="minPrice">{t('concert.filter.priceMin') || 'Price (Min)'}</option>
+                    <option value="title">{t('concert.filter.name') || 'Name'}</option>
                   </select>
                   <select 
                     value={sortOrder} 
                     onChange={e => setSortOrder(e.target.value)}
                     className="w-full p-3 bg-surface-container border border-outline-variant rounded-xl text-sm focus:outline-none focus:border-primary"
                   >
-                    <option value="ASC">Ascending</option>
-                    <option value="DESC">Descending</option>
+                    <option value="ASC">{t('concert.filter.asc') || 'Ascending'}</option>
+                    <option value="DESC">{t('concert.filter.desc') || 'Descending'}</option>
                   </select>
                 </div>
               </div>
 
               {/* Concert Status */}
               <div>
-                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Concert Timeline</h4>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">{t('concert.filter.timeline') || 'Concert Timeline'}</h4>
                 <div className="space-y-2">
                   {['', 'FUTURE', 'SOON', 'ONGOING', 'ENDED'].map(status => (
                     <label key={status} className="flex items-center gap-3 cursor-pointer group">
@@ -179,7 +179,7 @@ export default function ConcertsPage() {
                         className="w-4 h-4 text-primary bg-surface-container border-outline-variant focus:ring-primary"
                       />
                       <span className="text-sm font-medium text-on-surface group-hover:text-primary transition-colors">
-                        {status || 'All'}
+                        {status ? (t(`concert.status.${status}`) || status) : (t('concert.filter.all') || 'All')}
                       </span>
                     </label>
                   ))}
@@ -188,7 +188,7 @@ export default function ConcertsPage() {
 
               {/* Ticket Status */}
               <div>
-                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Ticket Status</h4>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">{t('concert.filter.ticketStatus') || 'Ticket Status'}</h4>
                 <div className="space-y-2">
                   {['', 'NOT_OPEN', 'ON_SALE', 'SOLD_OUT', 'CLOSED'].map(status => (
                     <label key={status} className="flex items-center gap-3 cursor-pointer group">
@@ -200,7 +200,7 @@ export default function ConcertsPage() {
                         className="w-4 h-4 text-primary bg-surface-container border-outline-variant focus:ring-primary"
                       />
                       <span className="text-sm font-medium text-on-surface group-hover:text-primary transition-colors">
-                        {status ? status.replace('_', ' ') : 'All'}
+                        {status ? (t(`ticket.status.${status}`) || status.replace('_', ' ')) : (t('concert.filter.all') || 'All')}
                       </span>
                     </label>
                   ))}
@@ -209,7 +209,7 @@ export default function ConcertsPage() {
 
               {/* Genres */}
               <div>
-                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Genres</h4>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">{t('concert.filter.genres') || 'Genres'}</h4>
                 <div className="flex flex-wrap gap-2">
                   {availableGenres.map(genre => (
                     <button
@@ -229,11 +229,11 @@ export default function ConcertsPage() {
 
               {/* Price Range */}
               <div>
-                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">Price Range</h4>
+                <h4 className="font-semibold text-sm text-on-surface-variant uppercase tracking-wider mb-4">{t('concert.filter.priceRange') || 'Price Range'}</h4>
                 <div className="flex gap-2 items-center">
                   <input 
                     type="number" 
-                    placeholder="Min" 
+                    placeholder={t('concert.filter.min') || "Min"}
                     value={minPrice} 
                     onChange={e => setMinPrice(e.target.value)}
                     className="w-full p-2 bg-surface-container border border-outline-variant rounded-lg text-sm focus:outline-none focus:border-primary"
@@ -241,7 +241,7 @@ export default function ConcertsPage() {
                   <span className="text-outline-variant">-</span>
                   <input 
                     type="number" 
-                    placeholder="Max" 
+                    placeholder={t('concert.filter.max') || "Max"}
                     value={maxPrice} 
                     onChange={e => setMaxPrice(e.target.value)}
                     className="w-full p-2 bg-surface-container border border-outline-variant rounded-lg text-sm focus:outline-none focus:border-primary"
@@ -318,7 +318,7 @@ export default function ConcertsPage() {
                         
                         <div className="mt-auto pt-4 border-t border-outline-variant flex justify-between items-end">
                           <div>
-                            <p className="text-xs text-outline-variant mb-1 uppercase tracking-wider">Từ</p>
+                            <p className="text-xs text-outline-variant mb-1 uppercase tracking-wider">{t('concert.from') || 'Từ'}</p>
                             <p className="font-sora font-bold text-lg text-primary-fixed-dim">
                               {formatCurrency(concert.minPrice || 0)}
                             </p>

@@ -135,7 +135,7 @@ app.get('/pay', (req, res) => {
 
             if (response.ok) {
               // Redirect back to frontend
-              window.location.href = '${returnUrl}';
+              window.top.location.href = '${returnUrl}';
             } else {
               const err = await response.json();
               alert('Lỗi Webhook: ' + (err.error || response.statusText));
