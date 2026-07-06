@@ -58,10 +58,7 @@ function ConcertListPage({ onSelectConcert }) {
                   <span style={styles.statLabel}>Tổng vé</span>
                   <span style={styles.statValue}>{event.totalTickets}</span>
                 </div>
-                <div style={styles.statBox}>
-                  <span style={styles.statLabel}>Khách mời</span>
-                  <span style={styles.statValue}>{event.totalGuests}</span>
-                </div>
+
                 <div style={styles.statBox}>
                   <span style={styles.statLabel}>Đã check-in</span>
                   <span style={{...styles.statValue, color: 'var(--success-color)'}}>

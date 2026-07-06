@@ -594,7 +594,6 @@ exports.listOrders = async (req, res) => {
       where: whereClause,
       include: [
         { model: User, attributes: ['id', 'email'], include: [{ model: require('../../models').UserProfile, as: 'profile', attributes: ['fullName'] }] },
-        { model: require('../../models').Guest, as: 'guest', attributes: ['id', 'name', 'email', 'phone'] },
         { model: Concert, attributes: ['id', 'title'] }
       ],
       order: [['createdAt', 'DESC']],
@@ -602,11 +601,10 @@ exports.listOrders = async (req, res) => {
       offset
     });
 
-    // Map profile/guest back to frontend format
+    // Map profile back to frontend format
     const formattedRows = rows.map(order => {
       const o = order.toJSON();
       if (o.User && o.User.profile) o.User.fullName = o.User.profile.fullName;
-      if (o.guest) o.guestName = o.guest.name;
       return o;
     });
 
@@ -639,7 +637,6 @@ exports.getOrderDetails = async (req, res) => {
     const order = await Order.findByPk(id, {
       include: [
         { model: User, attributes: ['id', 'email', 'phone'], include: [{ model: require('../../models').UserProfile, as: 'profile', attributes: ['fullName'] }] },
-        { model: require('../../models').Guest, as: 'guest', attributes: ['id', 'name', 'email', 'phone'] },
         { model: Concert, attributes: ['id', 'title', 'eventDate', 'createdBy'], include: [{ model: require('../../models').Venue, as: 'venue' }] },
         {
           model: OrderItem,
@@ -663,7 +660,6 @@ exports.getOrderDetails = async (req, res) => {
 
     const o = order.toJSON();
     if (o.User && o.User.profile) o.User.fullName = o.User.profile.fullName;
-    if (o.guest) { o.guestName = o.guest.name; o.guestEmail = o.guest.email; }
     if (o.Concert && o.Concert.venue) o.Concert.venue = o.Concert.venue.name;
 
     return res.json({ order: o });

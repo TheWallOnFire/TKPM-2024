@@ -4,7 +4,7 @@ TicketBox là đồ án môn học thiết kế và phát triển phần mềm, 
 1. **Tranh chấp vé & Giới hạn mua per-user** dưới tải trọng cực cao (80.000 users).
 2. **Soát vé offline** tại địa điểm tổ chức thông qua Check-in PWA & IndexedDB.
 3. **Chống trừ tiền hai lần** (Idempotency) và **phục hồi lỗi cổng thanh toán** (Circuit Breaker).
-4. **Tự động hóa xử lý thông tin** bằng AI (Google Gemini) và nhập danh sách VIP Guest qua CSV.
+4. **Tự động hóa xử lý thông tin** bằng AI (Google Gemini).
 
 ---
 
@@ -20,7 +20,7 @@ Project/
 │
 ├── data/                      # Dữ liệu seed, cấu hình, công cụ test
 │   ├── seed/                  # Các file seed dữ liệu Prisma
-│   ├── guests_sample.csv      # File CSV mẫu cho danh sách khách mời VIP
+
 │   └── TicketBox.postman_collection.json # Bộ Postman API Collection dùng để test API nhanh
 │
 ├── src/                       # Mã nguồn hệ thống

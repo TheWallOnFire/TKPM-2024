@@ -16,10 +16,4 @@ Certain tasks take too long to complete during a standard HTTP request/response 
 5. **Database Update**: Once the summary is returned, the worker updates the `Artist` record in the PostgreSQL database with the new AI-generated biography.
 6. **Notification**: The worker emits a Socket.IO event to the organizer's frontend, notifying them that the bio generation is complete and ready to review.
 
-## 3. Flow: CSV Guest List Import
-1. **File Upload**: Organizers upload a CSV containing hundreds of VIP guest emails and names for a concert.
-2. **Queueing**: The API parses the basic file details and adds a `process-csv` job to the `import-tasks` queue.
-3. **Batch Processing**: The worker picks up the job and streams the CSV file.
-4. **Validation & Creation**: For each row, it checks if the user exists, creates guest tickets, and assigns them. 
-5. **Progress Tracking**: BullMQ allows the worker to report progress (e.g., 50/500 rows processed), which can be polled by the frontend or pushed via WebSockets to show a progress bar.
-6. **Completion**: Upon finishing the entire list, an email worker might be triggered to send out the QR codes to all newly imported guests.
+

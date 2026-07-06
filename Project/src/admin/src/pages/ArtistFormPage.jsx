@@ -3,8 +3,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Save, ArrowLeft, UploadCloud, Loader2, Sparkles, FileText } from 'lucide-react';
 import adminService from '../services/adminService';
 import toast from 'react-hot-toast';
+import { useLanguage } from '../contexts/LanguageContext';
+// from 'react-hot-toast';
 
 export default function ArtistFormPage() {
+  const { t } = useLanguage();
   const { id } = useParams();
   const navigate = useNavigate();
   const isEdit = Boolean(id);
@@ -39,7 +42,7 @@ export default function ArtistFormPage() {
         });
       }
     } catch (err) {
-      toast.error('Lỗi khi tải thông tin nghệ sĩ');
+      toast.error(t('admin.artist.errorLoadDetail', 'Lỗi khi tải thông tin nghệ sĩ'));
       navigate('/admin/artists');
     } finally {
       setIsLoading(false);
@@ -57,14 +60,14 @@ export default function ArtistFormPage() {
       setIsSaving(true);
       if (isEdit) {
         await adminService.updateArtist(id, formData);
-        toast.success('Cập nhật nghệ sĩ thành công');
+        toast.success(t('admin.artist.updateSuccess', 'Cập nhật nghệ sĩ thành công'));
       } else {
         await adminService.createArtist(formData);
-        toast.success('Thêm mới nghệ sĩ thành công');
+        toast.success(t('admin.artist.createSuccess', 'Thêm mới nghệ sĩ thành công'));
         navigate('/admin/artists');
       }
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Lỗi khi lưu nghệ sĩ');
+      toast.error(err.response?.data?.error || t('admin.artist.errorSave', 'Lỗi khi lưu nghệ sĩ'));
     } finally {
       setIsSaving(false);
     }
@@ -72,24 +75,24 @@ export default function ArtistFormPage() {
 
   const handlePdfUpload = async () => {
     if (!pdfFile) {
-      toast.error('Vui lòng chọn file PDF');
+      toast.error(t('admin.artist.errorNoPdf', 'Vui lòng chọn file PDF'));
       return;
     }
     
     // Nếu là form tạo mới, yêu cầu lưu trước
     if (!isEdit) {
-      toast.error('Vui lòng lưu Nghệ sĩ trước khi upload PDF để dùng AI!');
+      toast.error(t('admin.artist.errorSaveFirst', 'Vui lòng lưu Nghệ sĩ trước khi upload PDF để dùng AI!'));
       return;
     }
 
     try {
       setIsUploadingPdf(true);
       const res = await adminService.uploadArtistPdf(id, pdfFile);
-      toast.success(res.message || 'Đã gửi file PDF cho AI xử lý!');
+      toast.success(res.message || t('admin.artist.pdfSentSuccess', 'Đã gửi file PDF cho AI xử lý!'));
       setPdfFile(null);
       
       // Báo cho user chờ và tải lại sau 5 giây để xem kết quả AI
-      toast('Đang chờ AI Gemini tóm tắt... Vui lòng tải lại trang sau vài giây.', {
+      toast(t('admin.artist.waitingAI', 'Đang chờ AI Gemini tóm tắt... Vui lòng tải lại trang sau vài giây.'), {
         icon: '🤖',
         duration: 5000
       });
@@ -100,7 +103,7 @@ export default function ArtistFormPage() {
       }, 6000);
 
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Lỗi khi upload PDF');
+      toast.error(err.response?.data?.error || t('admin.artist.errorUploadPdf', 'Lỗi khi upload PDF'));
     } finally {
       setIsUploadingPdf(false);
     }
@@ -125,10 +128,10 @@ export default function ArtistFormPage() {
         </button>
         <div>
           <h1 className="text-2xl font-bold font-sora text-on-surface">
-            {isEdit ? 'Chỉnh sửa Nghệ sĩ' : 'Thêm mới Nghệ sĩ'}
+            {isEdit ? t('admin.artist.editTitle', 'Chỉnh sửa Nghệ sĩ') : t('admin.artist.addTitle', 'Thêm mới Nghệ sĩ')}
           </h1>
           <p className="text-sm text-on-surface-variant">
-            {isEdit ? 'Cập nhật thông tin và sử dụng AI để tóm tắt hồ sơ.' : 'Nhập thông tin cơ bản để tạo nghệ sĩ mới.'}
+            {isEdit ? t('admin.artist.editSubtitle', 'Cập nhật thông tin và sử dụng AI để tóm tắt hồ sơ.') : t('admin.artist.addSubtitle', 'Nhập thông tin cơ bản để tạo nghệ sĩ mới.')}
           </p>
         </div>
       </div>
@@ -137,7 +140,7 @@ export default function ArtistFormPage() {
         {/* Form cơ bản */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-surface border border-outline-variant rounded-2xl p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-on-surface mb-4">Thông tin cơ bản</h2>
+            <h2 className="text-lg font-bold text-on-surface mb-4">{t('admin.artist.basicInfo', 'Thông tin cơ bản')}</h2>
             <form id="artist-form" onSubmit={handleSave} className="space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-on-surface mb-1">Tên nghệ sĩ <span className="text-error">*</span></label>
@@ -148,12 +151,12 @@ export default function ArtistFormPage() {
                   onChange={handleInputChange}
                   required
                   className="w-full px-4 py-2 bg-surface-container rounded-xl border border-outline-variant focus:border-primary outline-none transition-colors"
-                  placeholder="Nhập tên nghệ sĩ..."
+                  placeholder={t('admin.artist.namePlaceholder', 'Nhập tên nghệ sĩ...')}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-on-surface mb-1">Ảnh đại diện (URL)</label>
+                <label className="block text-sm font-semibold text-on-surface mb-1">{t('admin.artist.avatarUrl', 'Ảnh đại diện (URL)')}</label>
                 <input
                   type="url"
                   name="avatar"
@@ -166,7 +169,7 @@ export default function ArtistFormPage() {
 
               <div>
                 <label className="flex items-center justify-between text-sm font-semibold text-on-surface mb-1">
-                  <span>Tiểu sử (Bio)</span>
+                  <span>{t('admin.artist.bioLabel', 'Tiểu sử (Bio)')}</span>
                   {isEdit && (
                     <span className="text-xs text-primary bg-primary-container px-2 py-0.5 rounded flex items-center gap-1">
                       <Sparkles size={12} />
@@ -180,7 +183,7 @@ export default function ArtistFormPage() {
                   onChange={handleInputChange}
                   rows={8}
                   className="w-full px-4 py-2 bg-surface-container rounded-xl border border-outline-variant focus:border-primary outline-none transition-colors resize-none"
-                  placeholder="Tiểu sử nghệ sĩ..."
+                  placeholder={t('admin.artist.bioPlaceholder', 'Tiểu sử nghệ sĩ...')}
                 />
               </div>
             </form>
@@ -215,9 +218,9 @@ export default function ArtistFormPage() {
                   <div className="flex flex-col items-center gap-2 text-outline-variant">
                     <FileText size={32} className={pdfFile ? 'text-primary' : ''} />
                     <span className="text-sm font-semibold text-on-surface">
-                      {pdfFile ? pdfFile.name : 'Nhấn hoặc kéo thả file PDF vào đây'}
+                      {pdfFile ? pdfFile.name : t('admin.artist.pdfPlaceholder', 'Nhấn hoặc kéo thả file PDF vào đây')}
                     </span>
-                    <span className="text-xs">Tối đa 5MB</span>
+                    <span className="text-xs">{t('admin.artist.maxSize', 'Tối đa 5MB')}</span>
                   </div>
                 </div>
 
@@ -251,7 +254,7 @@ export default function ArtistFormPage() {
               className="w-full flex items-center justify-center gap-2 bg-primary text-on-primary py-3 rounded-xl font-bold hover:bg-primary/90 transition-colors shadow-[0_4px_14px_rgba(157,0,255,0.2)] disabled:opacity-70"
             >
               {isSaving ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
-              {isEdit ? 'Lưu thay đổi' : 'Tạo mới nghệ sĩ'}
+              {isEdit ? t('profile.save', 'Lưu thay đổi') : t('admin.artist.createBtn', 'Tạo mới nghệ sĩ')}
             </button>
           </div>
         </div>

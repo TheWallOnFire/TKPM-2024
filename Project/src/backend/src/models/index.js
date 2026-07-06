@@ -140,15 +140,7 @@ const Seat = sequelize.define('Seat', {
 Zone.hasMany(Seat, { foreignKey: 'zoneId', as: 'seats' });
 Seat.belongsTo(Zone, { foreignKey: 'zoneId' });
 
-// Guest Model
-const Guest = sequelize.define('Guest', {
-  id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
-  name: { type: DataTypes.STRING(255), allowNull: false },
-  email: { type: DataTypes.STRING(255) },
-  phone: { type: DataTypes.STRING(50) },
-  facebookLink: { type: DataTypes.STRING(255), field: 'facebook_link' },
-  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'created_at' }
-}, { tableName: 'guests', timestamps: false });
+
 
 // Sponsor Model
 const Sponsor = sequelize.define('Sponsor', {
@@ -158,30 +150,12 @@ const Sponsor = sequelize.define('Sponsor', {
   createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'created_at' }
 }, { tableName: 'sponsors', timestamps: false });
 
-// GuestList Model (Batch Import)
-const GuestList = sequelize.define('GuestList', {
-  id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
-  concertId: { type: DataTypes.UUID, allowNull: false, field: 'concert_id' },
-  guestName: { type: DataTypes.STRING(255), field: 'guest_name' },
-  guestEmail: { type: DataTypes.STRING(255), field: 'guest_email' },
-  guestPhone: { type: DataTypes.STRING(50), field: 'guest_phone' },
-  sponsorName: { type: DataTypes.STRING(255), field: 'sponsor_name' },
-  zone: { type: DataTypes.STRING(50), defaultValue: 'VIP' },
-  sponsorId: { type: DataTypes.UUID, field: 'sponsor_id' },
-  totalQuota: { type: DataTypes.INTEGER, field: 'total_quota', defaultValue: 0 },
-  importedCount: { type: DataTypes.INTEGER, field: 'imported_count', defaultValue: 0 },
-  csvBatchId: { type: DataTypes.STRING(255), field: 'csv_batch_id' },
-  status: { type: DataTypes.STRING(50), defaultValue: 'COMPLETED' },
-  importedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'imported_at' },
-  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'createdAt' },
-  updatedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'updatedAt' }
-}, { tableName: 'guest_list', timestamps: false });
+
 
 // 4. Order Model
 const Order = sequelize.define('Order', {
   id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
   userId: { type: DataTypes.UUID, allowNull: true, field: 'user_id' },
-  guestId: { type: DataTypes.UUID, allowNull: true, field: 'guest_id' },
   concertId: { type: DataTypes.UUID, allowNull: false, field: 'concert_id' },
   totalAmount: { type: DataTypes.DECIMAL(12, 2), allowNull: false, field: 'total_amount' },
   status: { type: DataTypes.STRING(50), defaultValue: 'PENDING' },
@@ -192,8 +166,7 @@ const Order = sequelize.define('Order', {
   paidAt: { type: DataTypes.DATE, field: 'paid_at' }
 }, { tableName: 'orders', timestamps: false });
 
-Order.belongsTo(Guest, { foreignKey: 'guestId', as: 'guest' });
-Guest.hasMany(Order, { foreignKey: 'guestId' });
+
 
 // 5. OrderItem Model
 const OrderItem = sequelize.define('OrderItem', {
@@ -210,10 +183,6 @@ const Ticket = sequelize.define('Ticket', {
   orderId: { type: DataTypes.UUID, allowNull: true, field: 'order_id' },
   ticketTypeId: { type: DataTypes.UUID, allowNull: false, field: 'ticket_type_id' },
   userId: { type: DataTypes.UUID, allowNull: true, field: 'user_id' },
-  guestListId: { type: DataTypes.UUID, allowNull: true, field: 'guest_list_id' },
-  guestName: { type: DataTypes.STRING(255), field: 'guest_name' },
-  guestEmail: { type: DataTypes.STRING(255), field: 'guest_email' },
-  guestPhone: { type: DataTypes.STRING(50), field: 'guest_phone' },
   qrCode: { type: DataTypes.STRING(255), unique: true, allowNull: false, field: 'qr_code' },
   status: { type: DataTypes.STRING(50), defaultValue: 'VALID' },
   checkedInAt: { type: DataTypes.DATE, field: 'checked_in_at' },
@@ -226,7 +195,6 @@ const Ticket = sequelize.define('Ticket', {
 const CheckInSync = sequelize.define('CheckInSync', {
   id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
   ticketId: { type: DataTypes.UUID, field: 'ticket_id' },
-  guestId: { type: DataTypes.UUID, field: 'guest_id' },
   checkerId: { type: DataTypes.UUID, field: 'checker_id' },
   checkedAt: { type: DataTypes.DATE, allowNull: false, field: 'checked_at' },
   syncedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'synced_at' },
@@ -308,23 +276,7 @@ Ticket.belongsTo(Order, { foreignKey: 'orderId' });
 TicketType.hasMany(Ticket, { foreignKey: 'ticketTypeId' });
 Ticket.belongsTo(TicketType, { foreignKey: 'ticketTypeId' });
 
-Concert.hasMany(GuestList, { foreignKey: 'concertId', as: 'guestList' });
-GuestList.belongsTo(Concert, { foreignKey: 'concertId' });
 
-Sponsor.hasMany(GuestList, { foreignKey: 'sponsorId', as: 'guestLists' });
-GuestList.belongsTo(Sponsor, { foreignKey: 'sponsorId', as: 'sponsor' });
-
-GuestList.hasMany(Ticket, { foreignKey: 'guestListId', as: 'tickets' });
-Ticket.belongsTo(GuestList, { foreignKey: 'guestListId', as: 'guestList' });
-
-Concert.hasMany(EventMetric, { foreignKey: 'concertId', as: 'metrics' });
-EventMetric.belongsTo(Concert, { foreignKey: 'concertId' });
-
-Ticket.hasOne(CheckInSync, { foreignKey: 'ticketId' });
-CheckInSync.belongsTo(Ticket, { foreignKey: 'ticketId' });
-
-GuestList.hasOne(CheckInSync, { foreignKey: 'guestId' });
-CheckInSync.belongsTo(GuestList, { foreignKey: 'guestId' });
 
 User.hasMany(CheckInSync, { foreignKey: 'checkerId', as: 'scannedTickets' });
 CheckInSync.belongsTo(User, { foreignKey: 'checkerId', as: 'checker' });
@@ -334,6 +286,12 @@ CheckerAssignment.belongsTo(Concert, { foreignKey: 'concertId' });
 
 User.hasMany(CheckerAssignment, { foreignKey: 'checkerId', as: 'assignments' });
 CheckerAssignment.belongsTo(User, { foreignKey: 'checkerId', as: 'checker' });
+
+Concert.hasMany(EventMetric, { foreignKey: 'concertId', as: 'metrics' });
+EventMetric.belongsTo(Concert, { foreignKey: 'concertId' });
+
+Ticket.hasOne(CheckInSync, { foreignKey: 'ticketId' });
+CheckInSync.belongsTo(Ticket, { foreignKey: 'ticketId' });
 
 User.hasMany(CheckerAssignment, { foreignKey: 'assignedBy', as: 'assignedCheckers' });
 CheckerAssignment.belongsTo(User, { foreignKey: 'assignedBy', as: 'assigner' });
@@ -362,14 +320,12 @@ module.exports = {
   ConcertGenre,
   Zone,
   Seat,
-  Guest,
   Concert,
   TicketType,
   Order,
   OrderItem,
   Ticket,
   Sponsor,
-  GuestList,
   CheckInSync,
   EventMetric,
   CheckerAssignment,

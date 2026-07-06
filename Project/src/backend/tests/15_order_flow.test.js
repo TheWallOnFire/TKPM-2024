@@ -31,36 +31,37 @@ describe('Order Flow (Simulated e2e)', () => {
     // 1. Simulate Register
     const reqRegister = { body: { email: 'test@test.com', password: 'ValidPassword1!', fullName: 'Test User' } };
     const resRegister = { status: jest.fn().mockReturnThis(), json: jest.fn() };
-    
+
     User.findOne.mockResolvedValueOnce(null);
     bcrypt.hash.mockResolvedValueOnce('hashed');
     User.create.mockResolvedValueOnce({ id: 'user-1', email: 'test@test.com' });
     jwt.sign.mockReturnValueOnce('mock_token');
-    
+
     await authController.register(reqRegister, resRegister);
     expect(resRegister.status).toHaveBeenCalledWith(201);
-    
+
     // 2. Simulate Login
     const reqLogin = { body: { email: 'test@test.com', password: 'ValidPassword1!' } };
     const resLogin = { status: jest.fn().mockReturnThis(), json: jest.fn() };
-    
+
     User.findOne.mockResolvedValueOnce({ id: 'user-1', passwordHash: 'hashed', role: 'AUDIENCE', save: jest.fn() });
     bcrypt.compare.mockResolvedValueOnce(true);
     jwt.sign.mockReturnValueOnce('mock_token_2');
-    
+
     await authController.login(reqLogin, resLogin);
     expect(resLogin.json).toHaveBeenCalledWith(expect.objectContaining({ token: 'mock_token_2' }));
 
     // 3. Simulate Order Creation
-    const reqOrder = { 
-      user: { id: 'user-1' }, 
-      body: { 
-        concertId: 'concert-1', 
-        items: [{ ticketTypeId: 'tt-1', quantity: 1 }] 
-      } 
+    const reqOrder = {
+      user: { id: 'user-1' },
+      body: {
+        concertId: 'concert-1',
+        items: [{ ticketTypeId: 'tt-1', quantity: 1 }],
+        idempotencyKey: 'test-idem-key'
+      }
     };
     const resOrder = { status: jest.fn().mockReturnThis(), json: jest.fn() };
-    
+
     Order.findOne.mockResolvedValueOnce(null);
     Concert.findByPk.mockResolvedValueOnce({ id: 'concert-1', status: 'PUBLISHED', saleStartDate: new Date(Date.now() - 10000) });
     TicketType.findOne.mockResolvedValue({ id: 'tt-1', maxPerUser: 4, price: 100, name: 'VIP' });

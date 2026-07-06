@@ -18,7 +18,7 @@ async function seedArtists(prisma) {
     created.push(await prisma.artists.create({
       data: {
         name: ARTISTS[i],
-        bio: `Nghệ sĩ ${ARTISTS[i]} là một trong những tên tuổi nổi bật.`,
+        bio: `Là một nghệ sĩ tài năng và đầy tâm huyết, ${ARTISTS[i]} đã chinh phục hàng triệu khán giả bằng chất giọng đặc trưng và phong cách trình diễn vô cùng cuốn hút. Những sản phẩm âm nhạc được đầu tư kỹ lưỡng cùng sự cống hiến không mệt mỏi đã giúp tên tuổi của ${ARTISTS[i]} khẳng định vị thế vững chắc, để lại nhiều dấu ấn sâu sắc trong bản đồ âm nhạc Việt Nam hiện đại.`,
         avatar: IMAGES[Math.floor(Math.random() * IMAGES.length)]
       }
     }));

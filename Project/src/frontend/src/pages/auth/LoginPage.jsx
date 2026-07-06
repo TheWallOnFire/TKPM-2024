@@ -43,7 +43,7 @@ export default function LoginPage() {
       {loading && <LoadingOverlay text={t('auth.login.processing')} />}
 
       <div className="text-center mb-8">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-white mb-4 shadow-[0_0_20px_rgba(157,0,255,0.3)]">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-on-primary-container mb-4 shadow-[0_0_20px_rgba(157,0,255,0.3)]">
           <Ticket size={28} />
         </div>
         <h2 className="font-sora text-2xl font-bold text-on-surface mb-2">{t('auth.login.title')}</h2>

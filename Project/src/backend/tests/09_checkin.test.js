@@ -12,10 +12,7 @@ jest.mock('../src/models', () => {
       findAll: jest.fn(),
       update: jest.fn().mockResolvedValue([1])
     },
-    GuestList: {
-      findByPk: jest.fn(),
-      count: jest.fn()
-    },
+
     CheckInSync: {
       create: jest.fn()
     },
@@ -47,7 +44,7 @@ describe('Checkin Controller', () => {
   });
 
   describe('verifyCheckin', () => {
-    it('should return 400 if qrCode and guestId missing', async () => {
+    it('should return 400 if qrCode is missing', async () => {
       await checkinController.verifyCheckin(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
     });
@@ -103,35 +100,6 @@ describe('Checkin Controller', () => {
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     });
 
-    it('should return 404 if guest not found', async () => {
-      req.body = { guestId: 'g0000000-0000-0000-0000-000000000001' };
-      const { GuestList } = require('../src/models');
-      GuestList.findByPk.mockResolvedValueOnce(null);
-
-      await checkinController.verifyCheckin(req, res);
-      expect(res.status).toHaveBeenCalledWith(404);
-    });
-
-    it('should return 409 if guest already checked in', async () => {
-      req.body = { guestId: 'g0000000-0000-0000-0000-000000000001' };
-      const { GuestList } = require('../src/models');
-      GuestList.findByPk.mockResolvedValueOnce({ status: 'CHECKED_IN' });
-
-      await checkinController.verifyCheckin(req, res);
-      expect(res.status).toHaveBeenCalledWith(409);
-    });
-
-    it('should successfully checkin guest', async () => {
-      req.body = { guestId: 'g0000000-0000-0000-0000-000000000001' };
-      const mockGuest = { id: 'g0000000-0000-0000-0000-000000000001', guestName: 'VIP Guest', status: 'PENDING', save: jest.fn() };
-      const { GuestList } = require('../src/models');
-      GuestList.findByPk.mockResolvedValueOnce(mockGuest);
-
-      await checkinController.verifyCheckin(req, res);
-      expect(mockGuest.status).toBe('CHECKED_IN');
-      expect(mockGuest.save).toHaveBeenCalled();
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
-    });
 
     it('should return 500 on database error', async () => {
       req.body = { qrCode: 'VALID' };
@@ -147,33 +115,23 @@ describe('Checkin Controller', () => {
       req.body = {
         records: [
           { qrCode: 'VALID_TICKET', checkedAt: new Date(), deviceId: 'b1000000-0000-0000-0000-000000000001' },
-          { guestId: 'b0000000-0000-0000-0000-000000000001', checkedAt: new Date(), deviceId: 'b1000000-0000-0000-0000-000000000001' },
           { qrCode: 'INVALID_TICKET', checkedAt: new Date(), deviceId: 'b1000000-0000-0000-0000-000000000001' }
         ]
       };
 
       const mockTicket = { id: 'f0000000-0000-0000-0000-000000000001', status: 'VALID', save: jest.fn() };
-      const { Ticket, GuestList } = require('../src/models');
+      const { Ticket } = require('../src/models');
 
       // Mocks for ticket
-      Ticket.findOne.mockImplementation(async ({ where }) => {
-        if (where.qrCode === 'VALID_TICKET') return { ...mockTicket, Order: { status: 'PAID', concertId: 'c0000000-0000-0000-0000-000000000001' } };
-        return null;
-      });
-
-      // Mocks for guest
-      const mockGuest = { id: 'b0000000-0000-0000-0000-000000000001', status: 'PENDING', concertId: 'c0000000-0000-0000-0000-000000000001', save: jest.fn() };
-      GuestList.findByPk.mockImplementation(async (id) => {
-        if (id === 'b0000000-0000-0000-0000-000000000001') return mockGuest;
-        return null;
-      });
+      Ticket.findOne
+        .mockResolvedValueOnce({ ...mockTicket, Order: { status: 'PAID', concertId: 'c0000000-0000-0000-0000-000000000001' } })
+        .mockResolvedValueOnce(null);
 
       await checkinController.syncOfflineCheckins(req, res);
 
-      expect(mockGuest.status).toBe('CHECKED_IN');
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
-          summary: expect.objectContaining({ total: 3, success: 2, errors: 1 })
+          summary: expect.objectContaining({ total: 2, success: 1, errors: 1 })
         })
       );
     });
@@ -189,24 +147,17 @@ describe('Checkin Controller', () => {
       }));
     });
 
-    it('should handle guest missing, guest already checked in, and missing fields in records', async () => {
+    it('should handle missing fields in records', async () => {
       req.body = {
         records: [
-          { guestId: 'missing-guest', checkedAt: '2026-10-10T10:00:00Z' },
-          { guestId: 'checked-in-guest', checkedAt: '2026-10-10T10:00:00Z' },
-          { checkedAt: '2026-10-10T10:00:00Z' } // no guestId, no qrCode
+          { checkedAt: '2026-10-10T10:00:00Z' } // no qrCode
         ]
       };
-      const { GuestList } = require('../src/models');
-      GuestList.findByPk.mockImplementation(async (id) => {
-        if (id === 'missing-guest') return null;
-        if (id === 'checked-in-guest') return { status: 'CHECKED_IN', concertId: 'c0000000-0000-0000-0000-000000000001' };
-      });
 
       await checkinController.syncOfflineCheckins(req, res);
 
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        summary: expect.objectContaining({ errors: 2, alreadyCheckedIn: 1 })
+        summary: expect.objectContaining({ errors: 1, alreadyCheckedIn: 0 })
       }));
     });
 
@@ -235,61 +186,47 @@ describe('Checkin Controller', () => {
   });
 
   describe('getCheckinStats', () => {
-    it('should return empty stats if no tickets or guests', async () => {
+    it('should return empty stats if no tickets', async () => {
       req.params = { concertId: 'c0000000-0000-0000-0000-000000000001' };
-      const { Concert, Ticket, GuestList } = require('../src/models');
+      const { Concert, Ticket } = require('../src/models');
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001' });
 
       Ticket.count
         .mockResolvedValueOnce(0) // total
-        .mockResolvedValueOnce(0) // checkedIn
-        .mockResolvedValueOnce(0) // totalGuests
-        .mockResolvedValueOnce(0); // checkedInGuests
+        .mockResolvedValueOnce(0); // checkedIn
 
       Ticket.findAll.mockResolvedValueOnce([]);
-
-      GuestList.count
-        .mockResolvedValueOnce(0) // total
-        .mockResolvedValueOnce(0); // checkedIn
 
       await checkinController.getCheckinStats(req, res);
 
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
-          tickets: expect.objectContaining({ total: 0, checkedIn: 0, percentage: 0 }),
-          guests: expect.objectContaining({ total: 0, checkedIn: 0 })
+          tickets: expect.objectContaining({ total: 0, checkedIn: 0, percentage: 0 })
         })
       );
     });
 
     it('should return checkin stats for a concert', async () => {
       req.params = { concertId: 'c0000000-0000-0000-0000-000000000001' };
-      const { Concert, Ticket, GuestList } = require('../src/models');
+      const { Concert, Ticket } = require('../src/models');
 
       Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', title: 'Test Concert' });
 
       // Mock ticket counts
       Ticket.count
         .mockResolvedValueOnce(100) // totalTickets
-        .mockResolvedValueOnce(50)  // checkedInTickets
-        .mockResolvedValueOnce(0)   // totalGuests
-        .mockResolvedValueOnce(0);  // checkedInGuests
+        .mockResolvedValueOnce(50);  // checkedInTickets
 
       Ticket.findAll.mockResolvedValueOnce([
         { zoneId: 'VIP', total: 20, checkedIn: 10 },
         { zoneId: 'GA', total: 80, checkedIn: 40 }
       ]);
 
-      GuestList.count
-        .mockResolvedValueOnce(10) // totalGuests
-        .mockResolvedValueOnce(5); // checkedInGuests
-
       await checkinController.getCheckinStats(req, res);
 
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
-          tickets: expect.objectContaining({ total: 100, checkedIn: 50, percentage: 50 }),
-          guests: expect.objectContaining({ total: 10, checkedIn: 5 })
+          tickets: expect.objectContaining({ total: 100, checkedIn: 50, percentage: 50 })
         })
       );
     });

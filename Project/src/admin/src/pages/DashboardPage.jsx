@@ -118,7 +118,7 @@ export default function DashboardPage() {
           <p className="mt-2 text-on-surface-variant">{t('admin.welcomeSubtitle')}</p>
         </div>
 
-        <button onClick={() => navigate('/admin/concerts/new')} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-container to-secondary-container px-5 text-sm font-bold text-white shadow-[0_0_24px_rgba(157,0,255,0.25)]">
+        <button onClick={() => navigate('/admin/concerts/new')} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-container to-secondary-container px-5 text-sm font-bold text-on-primary-container shadow-[0_0_24px_rgba(157,0,255,0.25)]">
           <CalendarPlus size={18} />
           {t('admin.createEvent')}
         </button>

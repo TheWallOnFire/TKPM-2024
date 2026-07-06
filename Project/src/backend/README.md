@@ -15,7 +15,7 @@ Thành phần Backend của hệ thống TicketBox xử lý toàn bộ logic ngh
    - Chống trùng lặp thanh toán bằng Idempotency Key.
 4. **Offline Check-in Synchronization**: Tiếp nhận dữ liệu soát vé offline và thực hiện giải quyết xung đột (conflict resolution).
 5. **AI Artist Bio**: Trích xuất text từ PDF nghệ sĩ và dùng Google Gemini để tóm tắt thông tin.
-6. **CSV Guest List Import**: Import danh sách khách mời VIP ngầm qua hàng đợi BullMQ.
+
 
 ---
 

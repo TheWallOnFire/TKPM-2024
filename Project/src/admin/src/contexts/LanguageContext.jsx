@@ -20,11 +20,14 @@ export function LanguageProvider({ children }) {
     const dict = dictionaries[locale] || dictionaries.en;
     let text = dict[key] || dictionaries.en[key] || key;
     
-    if (params && typeof text === 'string') {
+    if (params && typeof params === 'object' && !Array.isArray(params)) {
       Object.keys(params).forEach(p => {
-        text = text.replace(new RegExp(`{{${p}}}`, 'g'), params[p]);
-        text = text.replace(new RegExp(`{${p}}`, 'g'), params[p]);
+        text = text.replace(new RegExp(`\\{\\{${p}\\}\\}`, 'g'), params[p]);
+        text = text.replace(new RegExp(`\\{${p}\\}`, 'g'), params[p]);
       });
+    } else if (typeof params === 'string' && !dict[key] && !dictionaries.en[key]) {
+      // If params is a string, treat it as a fallback string
+      text = params;
     }
     
     return text;

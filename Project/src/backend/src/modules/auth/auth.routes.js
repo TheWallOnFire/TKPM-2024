@@ -39,31 +39,7 @@ const { authenticateToken } = require('../../middleware/auth.middleware');
  */
 router.post('/register', authController.register);
 
-/**
- * @openapi
- * /api/auth/guest:
- *   post:
- *     summary: Tạo tài khoản Guest để mua vé không cần đăng nhập
- *     tags: [General - Auth]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [email, fullName, phone]
- *             properties:
- *               email:
- *                 type: string
- *               fullName:
- *                 type: string
- *               phone:
- *                 type: string
- *     responses:
- *       201:
- *         description: Trả về JWT token cho Guest
- */
-router.post('/guest', authController.guest);
+
 
 
 const rateLimit = require('express-rate-limit');

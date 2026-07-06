@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { initDB, getOutboxAll, clearTickets, addTickets, getAuthToken } from './db/indexedDB';
 import ScanPage from './pages/ScanPage';
 import HistoryPage from './pages/HistoryPage';
-import GuestListPage from './pages/GuestListPage';
+
 import ConcertListPage from './pages/ConcertListPage';
 import LoginPage from './pages/LoginPage';
 import NetworkStatusBanner from './components/NetworkStatusBanner';
@@ -86,10 +86,7 @@ function App() {
             qr_code: t.qrCode,
             status: t.status,
             checked_in_at: t.checkedInAt,
-            name: t.ticketType?.name || t.guestName || '',
-            guest_name: t.guestName || '',
-            guest_email: t.guestEmail || '',
-            guest_phone: t.guestPhone || ''
+            name: t.ticketType?.name || ''
           }));
           await addTickets(ticketsToSave);
           setSyncState({ status: 'success', count: ticketsToSave.length });
@@ -173,13 +170,13 @@ function App() {
       <main style={appStyles.content}>
         {activeTab === 'scan' && <ScanPage onScanComplete={refreshBadge} selectedConcert={selectedConcert} />}
         {activeTab === 'history' && <HistoryPage onlineStatus={onlineStatus} onRefreshBadge={refreshBadge} selectedConcert={selectedConcert} />}
-        {activeTab === 'guests' && <GuestListPage onlineStatus={onlineStatus} onRefreshBadge={refreshBadge} selectedConcert={selectedConcert} />}
+
       </main>
 
       {/* ── Bottom navigation ── */}
       <nav style={appStyles.bottomNav}>
         <NavTab icon="📷" label="Quét QR" active={activeTab === 'scan'} onClick={() => setActiveTab('scan')} />
-        <NavTab icon="👥" label="Khách mời" active={activeTab === 'guests'} onClick={() => setActiveTab('guests')} />
+
         <NavTab icon="📋" label="Lịch sử" active={activeTab === 'history'} badge={outboxCount} onClick={() => setActiveTab('history')} />
       </nav>
     </div>

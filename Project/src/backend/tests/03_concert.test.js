@@ -24,7 +24,6 @@ jest.mock('../src/models', () => {
     },
     User: {},
     UserProfile: {},
-    GuestList: {},
     Venue: {
       findOne: jest.fn().mockResolvedValue({ id: 'v1', name: 'Venue 1' }),
       create: jest.fn().mockResolvedValue({ id: 'v1', name: 'Venue 1' })
@@ -364,54 +363,6 @@ describe('Concert Controller', () => {
   });
 
 
-  describe('importGuests', () => {
-    it('should enqueue CSV job on success', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      req.body = { ticketTypeId: 't1' };
-      req.file = { path: '/tmp/guests.csv' };
-      Concert.findByPk.mockResolvedValueOnce({ id: 'c0000000-0000-0000-0000-000000000001', toJSON: function () { return this; } });
-
-      const { csvQueue } = require('../src/config/queue');
-      csvQueue.add.mockResolvedValueOnce({ id: '', toJSON: function () { return this; } });
-
-      await concertController.importGuests(req, res);
-
-      expect(csvQueue.add).toHaveBeenCalledWith('process-csv-guests', expect.objectContaining({
-        filePath: '/tmp/guests.csv',
-        concertId: 'c0000000-0000-0000-0000-000000000001',
-        batchId: expect.any(String)
-      }));
-      expect(res.status).toHaveBeenCalledWith(202);
-    });
-
-    it('should return 400 if missing file', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      req.file = null;
-      await concertController.importGuests(req, res);
-      expect(res.status).toHaveBeenCalledWith(400);
-    });
-
-    it('should return 404 if concert not found', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      req.body = { ticketTypeId: 't1' };
-      req.file = { path: '/tmp/guests.csv' };
-      Concert.findByPk.mockResolvedValueOnce(null);
-
-      await concertController.importGuests(req, res);
-      expect(res.status).toHaveBeenCalledWith(404);
-    });
-
-    it('should return 500 on error', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      req.body = { ticketTypeId: 't1' };
-      req.file = { path: '/tmp/guests.csv' };
-      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
-
-      await concertController.importGuests(req, res);
-      expect(res.status).toHaveBeenCalledWith(500);
-    });
-  });
-
   describe('deleteConcert', () => {
     it('should successfully call concertService.cancelConcert', async () => {
       req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
@@ -468,43 +419,6 @@ describe('Concert Controller', () => {
       concertService.cancelConcert.mockRejectedValueOnce(new Error('DB Error'));
 
       await concertController.deleteConcert(req, res);
-      expect(res.status).toHaveBeenCalledWith(500);
-    });
-  });
-
-  describe('getGuests', () => {
-    it('should return guest list with pagination', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      Concert.findByPk.mockResolvedValueOnce({ id: '', toJSON: function () { return this; } });
-      const { GuestList, Ticket } = require('../src/models');
-      Ticket.findAndCountAll.mockResolvedValueOnce({ count: 0, rows: [] });
-      GuestList.findAndCountAll = jest.fn().mockResolvedValueOnce({
-        count: 5,
-        rows: [{ id: 'b0000000-0000-0000-0000-000000000001' }]
-      });
-
-      await concertController.getGuests(req, res);
-
-      expect(GuestList.findAndCountAll).toHaveBeenCalledWith(expect.objectContaining({
-        where: { concertId: 'c0000000-0000-0000-0000-000000000001' }
-      }));
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        guests: expect.any(Array),
-        pagination: expect.any(Object)
-      }));
-    });
-
-    it('should return 404 if concert not found', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      Concert.findByPk.mockResolvedValueOnce(null);
-      await concertController.getGuests(req, res);
-      expect(res.status).toHaveBeenCalledWith(404);
-    });
-
-    it('should return 500 on database error', async () => {
-      req.params = { id: 'c0000000-0000-0000-0000-000000000001' };
-      Concert.findByPk.mockRejectedValueOnce(new Error('DB Error'));
-      await concertController.getGuests(req, res);
       expect(res.status).toHaveBeenCalledWith(500);
     });
   });

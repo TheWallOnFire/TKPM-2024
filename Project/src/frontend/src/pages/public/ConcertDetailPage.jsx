@@ -231,7 +231,7 @@ export default function ConcertDetailPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     {concert.artists?.map((artist, i) => (
                       <Link to={`/artists/${artist.id}`} key={i} className="group bg-surface border border-outline-variant rounded-2xl p-6 hover:bg-surface-container hover:border-primary/50 transition-all block text-left">
-                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-container to-secondary-container text-white flex items-center justify-center text-2xl font-bold mb-4 shadow-lg overflow-hidden">
+                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-container to-secondary-container text-on-primary-container flex items-center justify-center text-2xl font-bold mb-4 shadow-lg overflow-hidden">
                           {artist.avatar ? <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" /> : artist.name.charAt(0)}
                         </div>
                         <h4 className="font-sora text-lg font-bold mb-2 group-hover:text-primary transition-colors">{artist.name}</h4>

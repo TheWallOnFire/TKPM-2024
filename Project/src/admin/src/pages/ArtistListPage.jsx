@@ -3,8 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Edit3, Loader2 } from 'lucide-react';
 import adminService from '../services/adminService';
 import toast from 'react-hot-toast';
+import { useLanguage } from '../contexts/LanguageContext';
+// from 'react-hot-toast';
 
 export default function ArtistListPage() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [artists, setArtists] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -24,7 +27,7 @@ export default function ArtistListPage() {
         setPagination(prev => ({ ...prev, ...res.pagination }));
       }
     } catch (err) {
-      toast.error(err.message || 'Lỗi khi tải danh sách nghệ sĩ');
+      toast.error(err.message || t('admin.artist.errorLoad', 'Lỗi khi tải danh sách nghệ sĩ'));
     } finally {
       setIsLoading(false);
     }
@@ -40,8 +43,8 @@ export default function ArtistListPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-sora text-on-surface">Quản lý Nghệ sĩ</h1>
-          <p className="text-sm text-on-surface-variant">Thêm mới, chỉnh sửa và quản lý tiểu sử bằng AI.</p>
+          <h1 className="text-2xl font-bold font-sora text-on-surface">{t('admin.artist.title', 'Quản lý Nghệ sĩ')}</h1>
+          <p className="text-sm text-on-surface-variant">{t('admin.artist.subtitle', 'Thêm mới, chỉnh sửa và quản lý tiểu sử bằng AI.')}</p>
         </div>
         <button
           onClick={() => navigate('/admin/artists/new')}
@@ -58,7 +61,7 @@ export default function ArtistListPage() {
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-outline-variant" />
             <input
               type="text"
-              placeholder="Tìm kiếm nghệ sĩ..."
+              placeholder={t('admin.artist.searchPlaceholder', 'Tìm kiếm nghệ sĩ...')}
               className="w-full pl-10 pr-4 py-2 bg-surface-container rounded-xl border border-outline-variant focus:border-primary outline-none text-sm transition-colors"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -70,10 +73,10 @@ export default function ArtistListPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-container/50 text-on-surface-variant text-xs uppercase font-semibold">
               <tr>
-                <th className="px-6 py-4">Nghệ Sĩ</th>
-                <th className="px-6 py-4">Tiểu sử (Bio)</th>
-                <th className="px-6 py-4">Số Concert</th>
-                <th className="px-6 py-4 text-right">Thao tác</th>
+                <th className="px-6 py-4">{t('admin.artist.artist', 'Nghệ Sĩ')}</th>
+                <th className="px-6 py-4">{t('admin.artist.bio', 'Tiểu sử (Bio)')}</th>
+                <th className="px-6 py-4">{t('admin.artist.concertCount', 'Số Concert')}</th>
+                <th className="px-6 py-4 text-right">{t('admin.artist.action', 'Thao tác')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant">
@@ -106,7 +109,7 @@ export default function ArtistListPage() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="text-on-surface-variant max-w-md truncate">
-                        {artist.bio ? artist.bio : <span className="italic text-outline-variant">Chưa có tiểu sử</span>}
+                        {artist.bio ? artist.bio : <span className="italic text-outline-variant">{t('admin.artist.noBio', 'Chưa có tiểu sử')}</span>}
                       </div>
                     </td>
                     <td className="px-6 py-4 text-on-surface-variant">
@@ -116,10 +119,10 @@ export default function ArtistListPage() {
                       <button
                         onClick={() => navigate(`/admin/artists/${artist.id}/edit`)}
                         className="p-2 text-on-surface-variant hover:text-primary hover:bg-primary-container rounded-lg transition-colors inline-flex items-center gap-2"
-                        title="Chỉnh sửa & AI Bio"
+                        title={t('admin.artist.editAIBio', 'Chỉnh sửa & AI Bio')}
                       >
                         <Edit3 size={16} />
-                        <span className="text-xs font-semibold">Chỉnh sửa</span>
+                        <span className="text-xs font-semibold">{t('admin.artist.edit', 'Chỉnh sửa')}</span>
                       </button>
                     </td>
                   </tr>

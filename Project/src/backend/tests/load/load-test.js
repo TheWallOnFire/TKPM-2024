@@ -163,14 +163,14 @@ export function browseJourney() {
   sleep(THINK_TIME + Math.random());
 }
 
-export function bookingJourney() {
+export function bookingJourney(data) {
   browseJourney();
-  createGuestOrder(TICKET_TYPE_ID);
+  createOrder(TICKET_TYPE_ID, data ? data.token : null);
   sleep(THINK_TIME);
 }
 
-export function raceBookingJourney() {
-  createGuestOrder(TICKET_TYPE_ID);
+export function raceBookingJourney(data) {
+  createOrder(TICKET_TYPE_ID, data ? data.token : null);
   sleep(0.05);
 }
 
@@ -185,19 +185,16 @@ export function mixedJourney(data) {
   }
 }
 
-function createGuestOrder(ticketTypeId) {
+function createOrder(ticketTypeId, token) {
   orderAttempts.add(1);
   const suffix = uniqueSuffix();
   const payload = {
     concertId: CONCERT_ID,
     items: [{ ticketTypeId, quantity: 1 }],
-    guestName: `Load Test ${suffix}`,
-    guestEmail: `load-${suffix}@ticketbox.test`,
-    guestPhone: `09${String((__VU * 100000 + __ITER) % 100000000).padStart(8, '0')}`,
     idempotencyKey: `load-${suffix}`,
   };
 
-  const res = track(http.post(`${BASE_URL}/api/orders`, JSON.stringify(payload), jsonHeaders()));
+  const res = track(http.post(`${BASE_URL}/api/orders`, JSON.stringify(payload), jsonHeaders(token)));
   check(res, {
     'order created or expected rejection': r => [201, 200, 400, 409, 429].includes(r.status),
   });

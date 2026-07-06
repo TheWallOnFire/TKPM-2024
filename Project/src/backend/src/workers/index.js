@@ -13,7 +13,7 @@ console.log(`🔧 [DEBUG] REDIS_HOST  = ${process.env.REDIS_HOST || 'localhost'}
 console.log(`🔧 [DEBUG] REDIS_PORT  = ${process.env.REDIS_PORT || 6379}`);
 console.log('==========================================');
 
-const { sequelize, Concert, GuestList, Ticket, Order, User, UserProfile, Venue, OrderItem } = require('../models');
+const { sequelize, Concert, Ticket, Order, User, UserProfile, Venue, OrderItem } = require('../models');
 console.log('✅ [DEBUG] Sequelize models loaded in worker.');
 
 const redisHost = process.env.REDIS_HOST || 'localhost';
@@ -42,22 +42,14 @@ console.log('👷 TicketBox background worker starting...');
 
 // 0. Worker for Order Creation
 const orderCreationWorker = new Worker('order-creation-queue', async (job) => {
-  const { orderId, userId, concertId, totalAmount, idempotencyKey, now, orderItems, redisKeysToRevert, guestData } = job.data;
+  const { orderId, userId, concertId, totalAmount, idempotencyKey, now, orderItems, redisKeysToRevert } = job.data;
   console.log(`[Order Creation Worker] Processing order ${orderId}...`);
 
   const transaction = await sequelize.transaction();
   try {
-    let guestId = null;
-    if (!userId && guestData) {
-      const { Guest } = require('../models');
-      const guest = await Guest.create(guestData, { transaction });
-      guestId = guest.id;
-    }
-
     const order = await Order.create({
       id: orderId,
       userId,
-      guestId,
       concertId,
       totalAmount,
       status: 'PENDING',
@@ -116,7 +108,7 @@ const emailWorker = new Worker('email-queue', async (job) => {
     console.log('[Email Worker] Running repeatable 24h concert reminder scan...');
     const { Op } = require('sequelize');
     const now = new Date();
-    const startRange = new Date(now.getTime() + 23 * 3600 * 1000);
+    const startRange = new Date(now.getTime());
     const endRange = new Date(now.getTime() + 24 * 3600 * 1000);
 
     const upcomingConcerts = await Concert.findAll({
@@ -131,13 +123,9 @@ const emailWorker = new Worker('email-queue', async (job) => {
     console.log(`[Email Worker] Found ${upcomingConcerts.length} concerts starting in 23-24 hours.`);
 
     for (const concert of upcomingConcerts) {
-      const tickets = await Ticket.findAll({
-        where: { status: 'VALID' },
+      const orders = await Order.findAll({
+        where: { concertId: concert.id, status: 'PAID' },
         include: [
-          {
-            model: Order,
-            where: { concertId: concert.id, status: 'PAID' }
-          },
           {
             model: User,
             include: [{ model: UserProfile, as: 'profile' }]
@@ -145,23 +133,34 @@ const emailWorker = new Worker('email-queue', async (job) => {
         ]
       });
 
-      console.log(`[Email Worker] Concert '${concert.title}' has ${tickets.length} tickets to remind.`);
+      console.log(`[Email Worker] Concert '${concert.title}' has ${orders.length} PAID orders to remind.`);
 
-      for (const ticket of tickets) {
-        const user = ticket.User;
-        if (!user) continue;
+      const notifiedEmails = new Set();
+      for (const order of orders) {
+        const email = order.User?.email;
+        const name = order.User?.profile?.fullName || email;
 
-          const { emailQueue } = require('../config/queue');
-          await emailQueue.add('send-ticket-email', {
-            email: user.email,
-            subject: `Nhắc nhở: Concert ${concert.title} sẽ diễn ra trong 24 giờ tới!`,
-            content: `Chào ${user.profile?.fullName || user.email}, concert '${concert.title}' bạn đặt vé sẽ chính thức diễn ra vào ngày ${concert.eventDate.toLocaleString('vi-VN')} tại ${concert.venue?.name || 'N/A'}. Vui lòng mang theo QR Code ${ticket.qrCode} để check-in tại cửa. Chúc bạn có một đêm nhạc tuyệt vời!`
-          });
-          console.log(`[Email Worker] Enqueued reminder email for user ${user.email} (Ticket: ${ticket.id})`);
+        if (!email || notifiedEmails.has(email)) continue;
+        notifiedEmails.add(email);
+
+        const tickets = await Ticket.findAll({ where: { orderId: order.id } });
+        const qrContent = tickets.length === 1 
+          ? ` Vui lòng mang theo QR Code ${tickets[0].qrCode} để check-in tại cửa.` 
+          : ' Vui lòng đăng nhập vào ứng dụng để kiểm tra và lấy mã QR Code vào cửa.';
+
+        const { emailQueue } = require('../config/queue');
+        await emailQueue.add('send-ticket-email', {
+          email,
+          subject: `Nhắc nhở: Concert ${concert.title} sẽ diễn ra trong 24 giờ tới!`,
+          content: `Chào ${name}, concert '${concert.title}' bạn đặt vé sẽ chính thức diễn ra vào ngày ${concert.eventDate.toLocaleString('vi-VN')} tại ${concert.venue?.name || 'N/A'}.${qrContent} Chúc bạn có một đêm nhạc tuyệt vời!`
+        });
+        console.log(`[Email Worker] Enqueued reminder email for ${email}`);
       }
     }
     return { success: true, processedConcertsCount: upcomingConcerts.length };
   }
+
+
 
   const { email, subject, content } = job.data;
   console.log(`[Email Worker] Processing job ${job.id}: Send email to ${email}`);
@@ -188,99 +187,7 @@ const emailWorker = new Worker('email-queue', async (job) => {
   }
 }, { connection });
 
-// 2. Worker for CSV Guest List Import
-const csvWorker = new Worker('csv-import-queue', async (job) => {
-  const { filePath, concertId, sponsorId, ticketTypeId } = job.data;
-  console.log(`[CSV Worker] Processing job ${job.id}: Import file ${filePath} for concert ${concertId}`);
 
-  if (!fs.existsSync(filePath)) {
-    throw new Error(`CSV file not found at path: ${filePath}`);
-  }
-
-  const csv = require('csv-parser');
-  const crypto = require('crypto');
-  const guests = [];
-
-  return new Promise((resolve, reject) => {
-    fs.createReadStream(filePath)
-      .pipe(csv())
-      .on('data', (data) => {
-        // Find column regardless of exact case/spaces
-        const getCol = (keyName) => {
-          const key = Object.keys(data).find(k => k.trim().toLowerCase() === keyName.toLowerCase());
-          return key ? data[key].trim() : '';
-        };
-
-        const name = getCol('tên') || getCol('guest_name') || getCol('name') || getCol('ten');
-        const email = getCol('email') || getCol('guest_email');
-        const phone = getCol('sđt') || getCol('guest_phone') || getCol('phone') || getCol('sdt');
-
-        if (name) {
-          guests.push({ guestName: name, guestEmail: email, guestPhone: phone });
-        }
-      })
-      .on('end', async () => {
-        const transaction = await sequelize.transaction();
-        try {
-          if (guests.length === 0) {
-            await transaction.rollback();
-            return resolve({ success: true, importedCount: 0, message: 'No valid guests found' });
-          }
-
-          // 1. Create GuestList record
-          const guestList = await GuestList.create({
-            concertId,
-            sponsorId: sponsorId || null,
-            totalQuota: guests.length,
-            importedCount: guests.length,
-            status: 'COMPLETED'
-          }, { transaction });
-
-          // 2. Bulk Create Tickets
-          const ticketsToInsert = guests.map((guest) => ({
-            ticketTypeId: ticketTypeId,
-            guestListId: guestList.id,
-            guestName: guest.guestName,
-            guestEmail: guest.guestEmail,
-            guestPhone: guest.guestPhone,
-            qrCode: crypto.randomUUID(),
-            status: 'UNUSED'
-          }));
-
-          await Ticket.bulkCreate(ticketsToInsert, { transaction });
-
-          await transaction.commit();
-          console.log(`[CSV Worker] Successfully imported ${guests.length} guests for concert ${concertId}`);
-
-          // Optional: Enqueue email job for guests with email
-          const { emailQueue } = require('../config/queue');
-          for (const t of ticketsToInsert) {
-            if (t.guestEmail) {
-              await emailQueue.add('send-ticket-email', {
-                email: t.guestEmail,
-                subject: `Your VIP Ticket - ${t.guestName}`,
-                content: `Kính chào ${t.guestName},\n\nĐây là mã QR vé tham dự sự kiện của bạn: ${t.qrCode}.\nVui lòng xuất trình mã này tại quầy soát vé VIP.\n\nTrân trọng,`
-              });
-            }
-          }
-
-          // Clean up temporary file
-          try {
-            fs.unlinkSync(filePath);
-          } catch (e) {
-            console.warn('[CSV Worker] Failed to delete temp CSV file:', e.message);
-          }
-
-          resolve({ success: true, importedCount: guests.length });
-        } catch (err) {
-          await transaction.rollback();
-          console.error('[CSV Worker] Error importing CSV:', err);
-          reject(err);
-        }
-      })
-      .on('error', (error) => reject(error));
-  });
-}, { connection });
 
 // 3. Worker for AI Artist Bio Processing
 const aiBioService = require('../services/aiBio.service');
@@ -371,66 +278,12 @@ const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {
 
 // Error handling
 emailWorker.on('failed', (job, err) => console.error(`Job ${job.id} on email-queue failed:`, err));
-csvWorker.on('failed', (job, err) => console.error(`Job ${job.id} on csv-import-queue failed:`, err));
+
 aiWorker.on('failed', (job, err) => console.error(`Job ${job.id} on ai-bio-queue failed:`, err));
 orderExpiryWorker.on('failed', (job, err) => console.error(`Job ${job.id} on order-expiry-queue failed:`, err));
 orderCreationWorker.on('failed', (job, err) => console.error(`Job ${job.id} on order-creation-queue failed:`, err));
 
-// 5. Worker for Ticket Generation (Async)
-const ticketWorker = new Worker('ticket-generation-queue', async (job) => {
-  const { orderId } = job.data;
-  console.log(`[Ticket Worker] Processing ticket generation for order ${orderId}...`);
 
-  const transaction = await sequelize.transaction();
-  try {
-    const order = await Order.findByPk(orderId, {
-      include: [{ model: OrderItem, as: 'items' }],
-      transaction
-    });
-
-    if (!order || (order.status !== 'PAID' && order.status !== 'SUCCESS')) {
-      await transaction.rollback();
-      return { success: false, message: 'Order is not PAID/SUCCESS or does not exist.' };
-    }
-
-    const crypto = require('crypto');
-    const ticketsCreated = [];
-    const user = order.userId ? await User.findByPk(order.userId, { transaction }) : null;
-
-    for (const item of order.items) {
-      for (let i = 0; i < item.quantity; i++) {
-        const qrCode = crypto.randomUUID();
-        const ticket = await Ticket.create({
-          orderId: order.id,
-          ticketTypeId: item.ticketTypeId,
-          userId: order.userId,
-          qrCode,
-          status: 'UNUSED'
-        }, { transaction });
-        ticketsCreated.push(ticket);
-
-        if (user) {
-          const { emailQueue } = require('../config/queue');
-          await emailQueue.add('send-ticket-email', {
-            email: user.email,
-            subject: 'Your TicketBox ticket is ready',
-            content: `Your TicketBox order is paid. Ticket QR code: ${qrCode}.`
-          });
-        }
-      }
-    }
-
-    await transaction.commit();
-    console.log(`[Ticket Worker] Successfully generated ${ticketsCreated.length} tickets for order ${orderId}.`);
-    return { success: true, count: ticketsCreated.length };
-  } catch (err) {
-    await transaction.rollback();
-    console.error(`[Ticket Worker] Error generating tickets for order ${orderId}:`, err);
-    throw err;
-  }
-}, { connection });
-
-ticketWorker.on('failed', (job, err) => console.error(`Job ${job.id} on ticket-generation-queue failed:`, err));
 
 // Schedule repeatable reminder job every hour on startup
 (async () => {
@@ -442,11 +295,11 @@ ticketWorker.on('failed', (job, err) => console.error(`Job ${job.id} on ticket-g
         await emailQueue.removeRepeatableByKey(job.key);
       }
     }
-    // Repeat every 1 hour
+    // Repeat daily at 00:00 AM
     await emailQueue.add('send-reminders', {}, {
-      repeat: { every: 3600000 }
+      repeat: { pattern: '0 0 * * *' }
     });
-    console.log('⏰ Repeatable 24h concert reminder job registered.');
+    console.log('⏰ Repeatable daily concert reminder job registered (00:00 AM).');
   } catch (err) {
     console.error('Failed to register repeatable reminder job:', err.message);
   }

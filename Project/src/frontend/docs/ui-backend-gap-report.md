@@ -150,7 +150,7 @@ Seed data added:
 
 - Valid tickets with QR codes.
 - Used tickets for duplicate scan testing.
-- Guest list entries for VIP/manual check-in.
+
 - Check-in sync rows for recent scan history.
 
 Still recommended:

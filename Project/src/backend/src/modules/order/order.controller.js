@@ -1,7 +1,7 @@
 const { Order, OrderItem, TicketType, Concert, Ticket, Venue, sequelize } = require('../../models');
 const { redis } = require('../../config/redis');
 const { deleteCache, deleteCachePattern } = require('../../config/redis');
-const { orderExpiryQueue, orderCreationQueue } = require('../../config/queue');
+const { orderCreationQueue } = require('../../config/queue');
 const { createPaymentLink } = require('../../services/paymentService');
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,11 +53,11 @@ const LUA_SCRIPT_RESERVE_TICKET = `
  * BullMQ delay để tự hủy đơn hết hạn.
  */
 exports.createOrder = async (req, res) => {
-  const { concertId, items, idempotencyKey, guestName, guestEmail, guestPhone, guestFacebook } = req.body;
+  const { concertId, items, idempotencyKey } = req.body;
   const userId = req.user ? req.user.id : null;
 
-  if (!userId && !guestName) {
-    return res.status(400).json({ error: 'Bắt buộc phải đăng nhập hoặc cung cấp tên khách hàng để tạo đơn hàng.' });
+  if (!userId) {
+    return res.status(401).json({ error: 'Bắt buộc phải đăng nhập để tạo đơn hàng.' });
   }
 
   if (!concertId || !items || !Array.isArray(items) || items.length === 0) {
@@ -183,7 +183,7 @@ exports.createOrder = async (req, res) => {
             where: {
               userId,
               concertId,
-              status: ['PAID', 'PENDING']
+              status: ['PAID', 'PENDING', 'VALIDATING', 'SUCCESS']
             },
             attributes: []
           }],
@@ -251,13 +251,7 @@ exports.createOrder = async (req, res) => {
       idempotencyKey,
       now: now.toISOString(),
       orderItems,
-      redisKeysToRevert,
-      guestData: (!userId && guestName) ? {
-        name: guestName,
-        email: guestEmail || null,
-        phone: guestPhone || null,
-        facebookLink: guestFacebook || null
-      } : null
+      redisKeysToRevert
     };
 
     // Push to creation queue

@@ -97,10 +97,7 @@ export default function ConcertFormPage() {
   const [artistEdits, setArtistEdits] = useState({});
   const [artistBusy, setArtistBusy] = useState({});
   const [activeTab, setActiveTab] = useState('info');
-  const [concertGuests, setConcertGuests] = useState([]);
-  const [guestFile, setGuestFile] = useState(null);
-  const [guestUploading, setGuestUploading] = useState(false);
-  const [guestTicketTypeId, setGuestTicketTypeId] = useState('');
+
 
   const loadArtists = async () => {
     const data = await artistService.getAll({ limit: 1000 });
@@ -119,12 +116,7 @@ export default function ConcertFormPage() {
     loadArtists().catch(console.error);
   }, [id]);
 
-  useEffect(() => {
-    if (!id || activeTab !== 'guests') return;
-    adminService.getGuestList(id)
-      .then(res => setConcertGuests(res.guests || []))
-      .catch(console.error);
-  }, [id, activeTab]);
+
 
   const set = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }));
 
@@ -213,29 +205,7 @@ export default function ConcertFormPage() {
   const addTicket = () => setForm(p => ({ ...p, ticketTypes: [...p.ticketTypes, { ...emptyTicket }] }));
   const removeTicket = (i) => setForm(p => ({ ...p, ticketTypes: p.ticketTypes.filter((_, j) => j !== i) }));
 
-  const handleGuestUpload = async () => {
-    if (!id || !guestFile) return;
-    if (guestFile.name.toLowerCase().endsWith('.csv') && !guestTicketTypeId) {
-      return toast.error('Please select a ticket type for CSV import');
-    }
-    setGuestUploading(true);
-    try {
-      if (guestFile.name.toLowerCase().endsWith('.json')) {
-        const json = JSON.parse(await guestFile.text());
-        await adminService.uploadGuestListJson(id, json);
-      } else {
-        await adminService.uploadGuestListCsv(id, guestFile, guestTicketTypeId);
-      }
-      toast.success('Guest file accepted');
-      setGuestFile(null);
-      const res = await adminService.getGuestList(id);
-      setConcertGuests(res.guests || []);
-    } catch (err) {
-      toast.error(err.message || 'Cannot import guest list');
-    } finally {
-      setGuestUploading(false);
-    }
-  };
+
 
   const handleSubmit = async (e, forcedStatus = null) => {
     e.preventDefault();
@@ -320,62 +290,7 @@ export default function ConcertFormPage() {
         <p className="text-on-surface-variant mt-1">{t('admin.concert.createDesc')}</p>
       </div>
 
-      {id && (
-        <div className="flex gap-2 border-b border-outline-variant">
-          <button type="button" onClick={() => setActiveTab('info')} className={`px-4 py-3 text-sm font-bold ${activeTab === 'info' ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant'}`}>Thông tin concert</button>
-          <button type="button" onClick={() => setActiveTab('guests')} className={`px-4 py-3 text-sm font-bold ${activeTab === 'guests' ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant'}`}>Khách mời</button>
-        </div>
-      )}
 
-      {id && activeTab === 'guests' ? (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-outline-variant bg-surface p-6">
-            <h3 className="font-sora text-xl font-bold text-on-surface">Nhập danh sách khách mời</h3>
-            <p className="mt-1 text-sm text-on-surface-variant">CSV mẫu: guestName, guestEmail, guestPhone, sponsorName, zone. JSON mẫu: mảng object có các field tương tự.</p>
-            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-[1fr_220px_auto]">
-              <input type="file" accept=".csv,.json" onChange={(event) => setGuestFile(event.target.files?.[0] || null)} className="rounded-lg border border-outline-variant bg-surface-container px-3 py-2 text-sm" />
-              <select value={guestTicketTypeId} onChange={(event) => setGuestTicketTypeId(event.target.value)} className="rounded-lg border border-outline-variant bg-surface-container px-3 py-2 text-sm">
-                <option value="">Ticket type cho CSV</option>
-                {(form.ticketTypes || []).filter(ticket => ticket.id).map(ticket => <option key={ticket.id} value={ticket.id}>{ticket.name || ticket.zoneId}</option>)}
-              </select>
-              <Button type="button" loading={guestUploading} disabled={!guestFile} onClick={handleGuestUpload}>Upload</Button>
-            </div>
-            <div className="mt-4 overflow-x-auto rounded-lg border border-outline-variant">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="bg-surface-container text-on-surface-variant">
-                  <tr><th className="p-2">guestName</th><th className="p-2">guestEmail</th><th className="p-2">guestPhone</th><th className="p-2">sponsorName</th><th className="p-2">zone</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td className="p-2">Nguyen Van A</td><td className="p-2">guest@example.com</td><td className="p-2">0901234567</td><td className="p-2">Sponsor A</td><td className="p-2">VIP</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="overflow-hidden rounded-2xl border border-outline-variant bg-surface">
-            <div className="border-b border-outline-variant px-6 py-4 font-sora font-bold">Danh sách khách mời ({concertGuests.length})</div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="bg-surface-container text-on-surface-variant">
-                  <tr><th className="p-3">Tên</th><th className="p-3">Email</th><th className="p-3">SĐT</th><th className="p-3">Sponsor/Zone</th><th className="p-3">Trạng thái</th></tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant/50">
-                  {concertGuests.map(guest => (
-                    <tr key={guest.id}>
-                      <td className="p-3 font-semibold">{guest.guestName}</td>
-                      <td className="p-3">{guest.guestEmail || '-'}</td>
-                      <td className="p-3">{guest.guestPhone || '-'}</td>
-                      <td className="p-3">{[guest.sponsorName, guest.zone].filter(Boolean).join(' / ') || '-'}</td>
-                      <td className="p-3">{guest.status === 'CHECKED_IN' ? 'Đã tham gia' : 'Chưa tham gia'}</td>
-                    </tr>
-                  ))}
-                  {concertGuests.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-on-surface-variant">Chưa có khách mời.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      ) : (
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Basic Info */}
         <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
@@ -607,7 +522,7 @@ export default function ConcertFormPage() {
           </Button>
         </div>
       </form>
-      )}
+
     </div>
   );
 }

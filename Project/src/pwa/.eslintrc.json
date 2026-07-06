@@ -3,6 +3,7 @@
     "browser": true,
     "es2020": true
   },
+  "ignorePatterns": ["dist", ".eslintrc.json"],
   "extends": [
     "eslint:recommended",
     "plugin:react/recommended",

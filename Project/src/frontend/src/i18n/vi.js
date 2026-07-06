@@ -126,7 +126,6 @@ const vi = {
   'admin.topConcerts': 'Top Concert (Doanh thu)',
   'admin.recentOrders': 'Đơn hàng gần đây',
   'admin.concerts': 'Concert',
-  'admin.guests': 'Khách mời',
   'admin.artistBio': 'Tiểu sử nghệ sĩ',
   'admin.users': 'Người dùng',
   'admin.orders': 'Đơn hàng',
@@ -141,26 +140,7 @@ const vi = {
   'admin.status.failed': 'Thất bại',
   'admin.vsLastMonth': 'so với tháng trước',
 
-  // Guest List
-  'guest.title': 'Quản lý Guest List VIP',
-  'guest.subtitle': 'Import danh sách khách mời từ file CSV hoặc JSON nhãn hàng tài trợ',
-  'guest.selectConcert': 'Chọn Concert',
-  'guest.selectPlaceholder': '-- Chọn concert --',
-  'guest.file': 'Tệp',
-  'guest.clickToSelect': 'Nhấn để chọn file (.csv hoặc .json)',
-  'guest.import': 'Import danh sách',
-  'guest.result': 'Kết quả Import',
-  'guest.imported': 'Đã nhập thành công:',
-  'guest.duplicates': 'Bỏ qua trùng lặp:',
-  'guest.errorDetails': 'Chi tiết lỗi:',
-  'guest.list': 'Danh sách khách mời',
-  'guest.name': 'Họ tên',
-  'guest.email': 'Email',
-  'guest.phone': 'SĐT',
-  'guest.sponsor': 'Nhãn hàng',
-  'guest.status': 'Trạng thái',
-  'guest.export': 'Xuất Excel',
-  'guest.uploadJson': 'Upload JSON',
+
 
   // Concert 
   'concert.page.title': 'Danh sách concert',
@@ -177,7 +157,7 @@ const vi = {
   'concert.venue': 'Địa điểm',
   'concert.date': 'Ngày tổ chức',
   'concert.doorsOpen': 'Mở cửa',
-  'concert.guestList': 'Danh sách khách mời',
+
   
   'concert.detail.overview': 'Tổng quan',
   'concert.detail.artist': 'Nghệ sĩ',

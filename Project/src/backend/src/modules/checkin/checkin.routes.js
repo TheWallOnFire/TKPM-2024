@@ -6,7 +6,7 @@ const { authenticateToken, authorize } = require('../../middleware/auth.middlewa
 router.get('/events', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.listCheckinEvents);
 router.get('/recent', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.getRecentScans);
 router.get('/offline-bundle/:concertId', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.getOfflineBundle);
-router.get('/search', authenticateToken, authorize('CHECKER', 'ADMIN', 'ORGANIZER'), checkinController.searchTickets);
+
 
 /**
  * @openapi
@@ -26,9 +26,7 @@ router.get('/search', authenticateToken, authorize('CHECKER', 'ADMIN', 'ORGANIZE
  *               qrCode:
  *                 type: string
  *                 description: Mã QR trên vé
- *               guestId:
- *                 type: string
- *                 description: ID khách mời (nếu check-in guest)
+
  *               deviceId:
  *                 type: string
  *                 description: ID thiết bị quét
@@ -41,7 +39,6 @@ router.get('/search', authenticateToken, authorize('CHECKER', 'ADMIN', 'ORGANIZE
  *         description: Đã check-in rồi
  */
 router.post('/verify', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.verifyCheckin);
-router.patch('/guests/:guestId/status', authenticateToken, authorize('CHECKER', 'ADMIN'), checkinController.updateGuestAttendance);
 
 /**
  * @openapi
@@ -66,8 +63,7 @@ router.patch('/guests/:guestId/status', authenticateToken, authorize('CHECKER', 
  *                   properties:
  *                     qrCode:
  *                       type: string
- *                     guestId:
- *                       type: string
+
  *                     checkedAt:
  *                       type: string
  *                       format: date-time

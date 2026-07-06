@@ -69,11 +69,6 @@ jest.mock('../src/models', () => {
       update: jest.fn(),
       findAll: jest.fn()
     },
-    GuestList: {
-      findAll: jest.fn().mockResolvedValue([]),
-      bulkCreate: jest.fn(),
-      create: jest.fn().mockResolvedValue({ id: 'gl123' })
-    },
     Notification: {
       create: jest.fn(),
       update: jest.fn(),
@@ -105,75 +100,6 @@ require('../src/workers/index');
 describe('Background Workers Logic', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-  });
-
-  // 1. CSV Guest List Worker
-  describe('CSV Import Worker', () => {
-    test('should return 0 imported count if CSV has header only', async () => {
-      const handler = workerHandlers['csv-import-queue'];
-      const { Readable } = require('stream');
-      fs.createReadStream.mockReturnValue(Readable.from(['guest_name,guest_email,guest_phone,sponsor_name,zone\n']));
-
-      const result = await handler({
-        id: 'job-1',
-        data: { filePath: 'test.csv', concertId: 'c123', batchId: 'b1' }
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.importedCount).toBe(0);
-    });
-
-    test('should return 0 imported count if guest_name column is missing or empty', async () => {
-      const handler = workerHandlers['csv-import-queue'];
-      const { Readable } = require('stream');
-      fs.createReadStream.mockReturnValue(Readable.from(['guest_email,guest_phone,sponsor_name,zone\nuser@test.com,123,Sponsor,VIP']));
-
-      const result = await handler({
-        id: 'job-2',
-        data: { filePath: 'test.csv', concertId: 'c123', batchId: 'b1' }
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.importedCount).toBe(0);
-    });
-
-    test('should import all valid guests', async () => {
-      const handler = workerHandlers['csv-import-queue'];
-      const { GuestList: mockGuestList, Ticket: mockTicket } = require('../src/models');
-
-      // Return duplicate in DB for comparison
-      mockGuestList.findAll.mockResolvedValue([
-        { guestEmail: 'exist@test.com', guestPhone: '111111' }
-      ]);
-
-      // CSV contains 1 DB duplicate, 1 CSV-internal duplicate, and 1 unique
-      const { Readable } = require('stream');
-      fs.createReadStream.mockReturnValue(Readable.from([
-        'guest_name,guest_email,guest_phone,sponsor_name,zone\n' +
-        'Exist,exist@test.com,111111,Sponsor,VIP\n' + // Duplicate DB
-        'Internal,internal@test.com,222222,Sponsor,VIP\n' +
-        'Internal2,internal@test.com,222222,Sponsor,VIP\n' + // Duplicate CSV
-        'Unique,unique@test.com,333333,Sponsor,VIP\n'
-      ]));
-
-      const jobMock = {
-        id: 'job-3',
-        data: { filePath: 'test.csv', concertId: 'c123', batchId: 'b1' },
-        updateProgress: jest.fn()
-      };
-
-      const result = await handler(jobMock);
-
-      expect(result.success).toBe(true);
-      expect(result.importedCount).toBe(4);
-      expect(mockTicket.bulkCreate).toHaveBeenCalledWith(
-        expect.arrayContaining([
-          expect.objectContaining({ guestName: 'Internal' }),
-          expect.objectContaining({ guestName: 'Unique' })
-        ]),
-        expect.any(Object)
-      );
-    });
   });
 
   // 2. AI Artist Bio Worker
@@ -278,74 +204,4 @@ describe('Background Workers Logic', () => {
     });
   });
 
-  // 4. Email Reminder Worker
-  describe('Email Worker', () => {
-    test('should process send-reminders job and enqueue individual emails', async () => {
-      const handler = workerHandlers['email-queue'];
-      const { Concert: mockConcert, Ticket: mockTicket, Notification: mockNotification } = require('../src/models');
-      const { emailQueue } = require('../src/config/queue');
-
-      mockConcert.findAll.mockResolvedValueOnce([
-        { id: 'c0000000-0000-0000-0000-000000000001', title: 'Concert A', eventDate: new Date(), venue: { name: 'Venue A' } }
-      ]);
-
-      mockTicket.findAll.mockResolvedValueOnce([
-        { id: 't-1', qrCode: 'QR123', User: { id: 'a0000000-0000-0000-0000-000000000001', email: 'test@example.com', profile: { fullName: 'John Doe' } } }
-      ]);
-
-      mockNotification.findOne.mockResolvedValueOnce(null); // No existing notification
-      mockNotification.create.mockResolvedValueOnce({ id: 'a0000000-0000-0000-0000-000000000001', content: 'Reminder content' });
-
-      const result = await handler({ name: 'send-reminders', data: {} });
-
-      expect(result.success).toBe(true);
-      expect(result.processedConcertsCount).toBe(1);
-      expect(mockNotification.create).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: 'a0000000-0000-0000-0000-000000000001', type: 'CONCERT_REMINDER', status: 'PENDING' })
-      );
-      expect(emailQueue.add).toHaveBeenCalledWith(
-        'send-ticket-email',
-        expect.objectContaining({ email: 'test@example.com', notificationId: 'a0000000-0000-0000-0000-000000000001' })
-      );
-    });
-
-    test('should process send-ticket-email job and mark SENT', async () => {
-      const handler = workerHandlers['email-queue'];
-      const { Notification: mockNotification } = require('../src/models');
-
-      process.env.EMAIL_WEBHOOK_URL = 'http://mock-webhook';
-      global.fetch = jest.fn().mockResolvedValue({ ok: true });
-
-      const result = await handler({
-        id: 'job-mail-1',
-        name: 'send-ticket-email',
-        data: { email: 'test@example.com', subject: 'Subject', content: 'Body', notificationId: 'a0000000-0000-0000-0000-000000000001' }
-      });
-
-      expect(result.success).toBe(true);
-      expect(mockNotification.update).toHaveBeenCalledWith(
-        { status: 'SENT', sentAt: expect.any(Date) },
-        { where: { id: 'a0000000-0000-0000-0000-000000000001' } }
-      );
-    });
-
-    test('should handle email sending error and mark FAILED', async () => {
-      const handler = workerHandlers['email-queue'];
-      const { Notification: mockNotification } = require('../src/models');
-
-      process.env.EMAIL_WEBHOOK_URL = 'http://mock-webhook';
-      global.fetch = jest.fn().mockResolvedValue({ ok: true });
-
-      // Mock update to throw error
-      mockNotification.update.mockRejectedValueOnce(new Error('SMTP Error'));
-
-      await expect(
-        handler({
-          id: 'job-mail-err',
-          name: 'send-ticket-email',
-          data: { email: 'test@example.com', subject: 'Subject', content: 'Body', notificationId: 'a0000000-0000-0000-0000-000000000001' }
-        })
-      ).rejects.toThrow('SMTP Error');
-    });
-  });
 });

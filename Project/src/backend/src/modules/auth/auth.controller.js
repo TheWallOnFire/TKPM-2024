@@ -6,7 +6,7 @@ const { emailQueue } = require('../../config/queue');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_ticketbox_2024';
 const JWT_EXPIRES_IN = '7d';
-const PUBLIC_WEB_ROLES = ['AUDIENCE', 'GUEST'];
+const PUBLIC_WEB_ROLES = ['AUDIENCE'];
 const ADMIN_WEB_ROLES = ['ADMIN', 'ORGANIZER'];
 const CHECKER_WEB_ROLES = ['CHECKER'];
 
@@ -167,75 +167,7 @@ exports.register = async (req, res) => {
   }
 };
 
-/**
- * POST /api/auth/guest
- * Public — Đăng ký tài khoản Guest tạm thời để mua vé
- */
-exports.guest = async (req, res) => {
-  const { email, fullName, phone } = req.body;
 
-  if (!email || !fullName || !phone) {
-    return res.status(400).json({ error: 'Thiếu thông tin bắt buộc: email, fullName, phone.' });
-  }
-
-  try {
-    // Check for existing user, if exists and is GUEST, return token
-    let user = await User.findOne({
-      where: { email: email.toLowerCase().trim() },
-      include: ['profile']
-    });
-
-    if (user && user.role !== 'GUEST') {
-      return res.status(409).json({ error: 'Email này đã đăng ký tài khoản chính thức. Vui lòng đăng nhập.' });
-    }
-
-    const userFullName = user?.profile?.fullName || fullName.trim();
-    const userPhone = user?.profile?.phone || phone.trim();
-
-    if (!user) {
-      // Create random password for guest
-      const randomPassword = Math.random().toString(36).slice(-10) + 'A1!';
-      const passwordHash = await bcrypt.hash(randomPassword, 10);
-
-      user = await sequelize.transaction(async (t) => {
-        const newUser = await User.create({
-          email: email.toLowerCase().trim(),
-          passwordHash,
-          role: 'GUEST'
-        }, { transaction: t });
-
-        await UserProfile.create({
-          userId: newUser.id,
-          fullName: fullName.trim(),
-          phone: phone.trim()
-        }, { transaction: t });
-
-        return newUser;
-      });
-    }
-
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, fullName: userFullName },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRES_IN }
-    );
-
-    return res.status(201).json({
-      message: 'Phiên Guest được tạo thành công!',
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: userFullName,
-        phone: userPhone,
-        role: user.role
-      }
-    });
-  } catch (err) {
-    console.error('[Auth] Guest error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi tạo session Guest.' });
-  }
-};
 
 /**
  * POST /api/auth/login

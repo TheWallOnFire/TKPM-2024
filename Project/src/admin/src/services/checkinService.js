@@ -14,8 +14,8 @@ const checkinService = {
     return api.get(`/checkin/recent${params}`).then(res => res.scans || []);
   },
 
-  async verify({ qrCode, guestId, deviceId }) {
-    return api.post('/checkin/verify', { qrCode, guestId, deviceId });
+  async verify({ qrCode, deviceId }) {
+    return api.post('/checkin/verify', { qrCode, deviceId });
   },
 
   async getOfflineBundle(concertId) {

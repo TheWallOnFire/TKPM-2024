@@ -117,7 +117,7 @@ console.log('✅ [DEBUG] Swagger UI available at /api-docs');
 app.use('/api/auth', require('./modules/auth/auth.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/auth');
 
-// Concerts (CRUD + import-guests + guests)
+// Concerts (CRUD)
 app.use('/api/concerts', require('./modules/concert/concert.routes'));
 console.log('✅ [DEBUG] Route mounted: /api/concerts');
 

@@ -51,17 +51,7 @@
                     - pdf_url: link to the uploaded CV/portfolio PDF
                 - Relationships:
                     - concerts: mapping to concerts they perform in (Many-to-Many via `concert_artists`)
-            - **Guest List (VIP/Invited Guests)**:
-                - Attributes:
-                    - id: PK (UUID)
-                    - concert_id: FK (references `concerts`)
-                    - guest_name, guest_email, guest_phone: guest contact info
-                    - sponsor_name: which sponsor invited them
-                    - sponsor_id: FK (references `sponsors`)
-                    - zone: default zone for the guest
-                    - total_quota, imported_count: batch import tracking
-                    - csv_batch_id: tracking the bulk import action
-                    - status: import status
+
             - **Concerts**:
                 - Attributes: 
                     - id: PK (UUID)
@@ -118,17 +108,14 @@
                     - order_id: FK (if purchased)
                     - ticket_type_id: FK
                     - user_id: FK (if tied to registered user)
-                    - guest_list_id: FK (if tied to a VIP guest list)
-                    - guest_name, guest_email, guest_phone: guest contact info
                     - qr_code: unique string for scanning
                     - status: ticket status (VALID, UNUSED, CANCELLED)
                     - checked_in_at: timestamp of physical check-in
                     - checked_in_by: FK (checker who scanned it)
-            - **Orders**: (A single order belongs to a user/guest and can have multiple ticket types)
+            - **Orders**: (A single order belongs to a user and can have multiple ticket types)
                 - Attributes:
                     - id: PK (UUID)
                     - user_id: FK
-                    - guest_id: FK (for off-platform purchasers)
                     - concert_id: FK (the event this order is for)
                     - total_amount: total calculated price
                     - status: payment status (PENDING, PAID, SUCCESS, CANCELLED, REFUNDED)
@@ -170,7 +157,7 @@
             - **Check-ins (Offline Sync)**:
                 - Attributes:
                     - id: PK (UUID)
-                    - ticket_id, guest_id: FKs identifying the entry pass
+                    - ticket_id: FKs identifying the entry pass
                     - checker_id: FK (staff who scanned)
                     - checked_at: exact timestamp when the QR was scanned on device
                     - synced_at: timestamp when it successfully reached the server
@@ -192,7 +179,7 @@
         - Concert Management: Concerts, Venues, Artists, Genres
         - Inventory & Seating: Zones, Seats, TicketTypes
         - Sales & Fulfillment: Orders, OrderItems, Tickets, Transactions
-        - Off-platform Guests: Guests, GuestLists, Sponsors
+
         - Event Operations: Reviews, EventMetrics, CheckerAssignments, CheckInSync
     - Identify key attributes
         - User: email, password_hash, role (ADMIN, CHECKER, AUDIENCE, ORGANIZER), status

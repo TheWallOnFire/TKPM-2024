@@ -59,11 +59,6 @@ describe('Database Models (Schema Assertions)', () => {
     expect(def.qrCode.unique).toBe(true);
   });
 
-  it('should validate GuestList model schema correctly', () => {
-    const def = definitions.find(c => c[0] === 'GuestList')[1];
-    expect(def.id).toBeDefined();
-    expect(def.status.defaultValue).toBe('COMPLETED');
-  });
 
   it('should validate CheckInSync model schema correctly', () => {
     const def = definitions.find(c => c[0] === 'CheckInSync')[1];
@@ -71,9 +66,4 @@ describe('Database Models (Schema Assertions)', () => {
     expect(def.isSynced.defaultValue).toBe(true);
   });
 
-  it('should validate Notification model schema correctly', () => {
-    const def = definitions.find(c => c[0] === 'Notification')[1];
-    expect(def.id).toBeDefined();
-    expect(def.status.defaultValue).toBe('PENDING');
-  });
 });

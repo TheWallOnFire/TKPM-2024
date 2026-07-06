@@ -1,5 +1,5 @@
 /* eslint-env jest */
-const { Ticket, TicketType, Order, Concert, GuestList } = require('../src/models');
+const { Ticket, TicketType, Order, Concert } = require('../src/models');
 
 jest.mock('../src/models', () => ({
   Ticket: {
@@ -7,8 +7,7 @@ jest.mock('../src/models', () => ({
   },
   TicketType: {},
   Order: {},
-  Concert: {},
-  GuestList: {}
+  Concert: {}
 }));
 
 describe('Ticket Query Structure', () => {
@@ -31,12 +30,7 @@ describe('Ticket Query Structure', () => {
           attributes: ['concertId', 'status'],
           include: [{ model: Concert, attributes: ['title'] }]
         },
-        {
-          model: GuestList,
-          as: 'guestList',
-          attributes: ['id', 'concertId'],
-          include: [{ model: Concert, attributes: ['title'] }]
-        }
+
       ]
     });
 
@@ -44,8 +38,7 @@ describe('Ticket Query Structure', () => {
       where: { qrCode },
       include: expect.arrayContaining([
         expect.objectContaining({ model: TicketType }),
-        expect.objectContaining({ model: Order, required: false }),
-        expect.objectContaining({ model: GuestList, as: 'guestList' })
+        expect.objectContaining({ model: Order, required: false })
       ])
     });
     

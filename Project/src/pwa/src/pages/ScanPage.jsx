@@ -9,7 +9,7 @@ function ScanPage({ onScanComplete, selectedConcert }) {
   const [scanMode, setScanMode] = useState('camera');
   const [isProcessing, setIsProcessing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
-  const [searchResults, setSearchResults] = useState([]);
+
 
   // Use a ref so processQrCode doesn't need to re-create on every isProcessing change
   const isProcessingRef = useRef(false);
@@ -33,7 +33,7 @@ function ScanPage({ onScanComplete, selectedConcert }) {
       setIsProcessing(true);
       setErrorMessage('');
       setScanResult(null);
-      setSearchResults([]); // Clear search results on check-in
+      setScanResult(null);
 
       try {
         const ticket = await checkInTicketOffline(code, 'checker_1');
@@ -96,44 +96,7 @@ function ScanPage({ onScanComplete, selectedConcert }) {
     const code = scanInput.trim();
     if (!code) return;
 
-    if (code.startsWith('QR_') || code.length > 20) {
-      // Looks like a QR code or UUID
-      processQrCode(code);
-    } else {
-      // Treat as name/phone search online
-      setIsProcessing(true);
-      setErrorMessage('');
-      setScanResult(null);
-      setSearchResults([]);
-      
-      try {
-        const token = await getAuthToken();
-        const concertParam = selectedConcert ? `&concertId=${selectedConcert.id}` : '';
-        const url = `${import.meta.env.VITE_API_URL}/api/checkin/search?query=${encodeURIComponent(code)}${concertParam}`;
-        const res = await fetch(url, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-        
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Lỗi tra cứu từ máy chủ.');
-        
-        if (data.results && data.results.length > 0) {
-          setSearchResults(data.results);
-        } else {
-          setErrorMessage('Không tìm thấy khách mời nào phù hợp.');
-        }
-      } catch (err) {
-        if (err.name === 'TypeError') {
-          setErrorMessage('Lỗi mạng: Không thể kết nối tới máy chủ để tra cứu.');
-        } else {
-          setErrorMessage('Lỗi tra cứu: ' + err.message);
-        }
-      } finally {
-        setIsProcessing(false);
-      }
-    }
+    processQrCode(code);
   };
 
   const handleCameraError = (msg) => {
@@ -157,7 +120,7 @@ function ScanPage({ onScanComplete, selectedConcert }) {
 
       {/* Mode toggle */}
       <div style={styles.modeToggle}>
-        <button style={{ ...styles.modeBtn, ...(scanMode === 'camera' ? styles.modeBtnActive : {}) }} onClick={() => { setScanMode('camera'); setSearchResults([]); }}>
+        <button style={{ ...styles.modeBtn, ...(scanMode === 'camera' ? styles.modeBtnActive : {}) }} onClick={() => { setScanMode('camera'); }}>
 					📷&nbsp; Camera
         </button>
         <button style={{ ...styles.modeBtn, ...(scanMode === 'manual' ? styles.modeBtnActive : {}) }} onClick={() => setScanMode('manual')}>
@@ -178,7 +141,7 @@ function ScanPage({ onScanComplete, selectedConcert }) {
         <form onSubmit={handleManualSubmit} style={styles.manualForm}>
           <input
             type="text"
-            placeholder="Nhập mã QR, tên hoặc SĐT khách mời..."
+            placeholder="Nhập mã QR vé..."
             value={scanInput}
             onChange={(e) => setScanInput(e.target.value)}
             style={styles.input}
@@ -191,31 +154,6 @@ function ScanPage({ onScanComplete, selectedConcert }) {
         </form>
       )}
 
-      {/* ── Search Results ── */}
-      {searchResults.length > 0 && (
-        <div style={styles.searchResults}>
-          <h4 style={styles.resultsTitle}>Kết quả tra cứu ({searchResults.length}):</h4>
-          {searchResults.map(result => (
-            <div key={result.id} style={styles.resultItem}>
-              <div style={styles.resultInfo}>
-                <p style={styles.resultName}>{result.guestName}</p>
-                <p style={styles.resultSub}>SĐT: {result.guestPhone || 'N/A'}</p>
-                <p style={styles.resultSub}>Nhãn hàng: {result.sponsorName || 'N/A'} - {result.ticketType}</p>
-                {result.status === 'USED' && <span style={styles.usedBadge}>Đã check-in</span>}
-              </div>
-              {result.status !== 'USED' && (
-                <button 
-                  onClick={() => processQrCode(result.qrCode)}
-                  disabled={isProcessing}
-                  style={styles.checkinBtn}
-                >
-                  Check-in
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* ── Result: success ── */}
       {scanResult && (

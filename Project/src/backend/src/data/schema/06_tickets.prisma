@@ -3,10 +3,7 @@ model tickets {
   order_id                           String?         @db.Uuid
   ticket_type_id                     String          @db.Uuid
   user_id                            String?         @db.Uuid
-  guest_list_id                      String?         @db.Uuid
-  guest_name                         String?         @db.VarChar(255)
-  guest_email                        String?         @db.VarChar(255)
-  guest_phone                        String?         @db.VarChar(50)
+
   qr_code                            String          @unique @db.VarChar(255)
   status                             String?         @default("VALID") @db.VarChar(50)
   checked_in_at                      DateTime?       @db.Timestamp(6)

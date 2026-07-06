@@ -22,7 +22,7 @@ export default function AdminLayout() {
     { path: '/admin', icon: LayoutDashboard, label: t('admin.dashboard'), exact: true },
     { path: '/admin/concerts', icon: Music, label: t('admin.concerts') },
     { path: '/admin/artists', icon: Users, label: 'Nghệ sĩ' },
-    { path: '/admin/guests', icon: Users, label: t('admin.guests') },
+
     ...(user?.role === 'ADMIN' ? [
       { path: '/admin/users', icon: Users, label: t('admin.users') },
       { path: '/admin/checkers', icon: ShieldCheck, label: 'Checker Staff' }
@@ -100,7 +100,7 @@ export default function AdminLayout() {
         </nav>
 
         <div className="space-y-4 p-4 border-t border-outline-variant">
-          <Link to="/admin/concerts/new" className="flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-container to-secondary-container text-sm font-bold text-white shadow-[0_0_24px_rgba(157,0,255,0.25)]">
+          <Link to="/admin/concerts/new" className="flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-container to-secondary-container text-sm font-bold text-on-primary-container shadow-[0_0_24px_rgba(157,0,255,0.25)]">
             <Plus size={18} />
             {t('admin.createEvent')}
           </Link>

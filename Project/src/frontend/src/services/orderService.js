@@ -5,15 +5,11 @@ function generateIdempotencyKey() {
 }
 
 const orderService = {
-  async createOrder({ concertId, ticketTypeId, quantity, items, paymentMethod, guestName, guestEmail, guestPhone, guestFacebook, idempotencyKey }) {
+  async createOrder({ concertId, ticketTypeId, quantity, items, paymentMethod, idempotencyKey }) {
     return api.post('/orders', {
       concertId,
       items: items || [{ ticketTypeId, quantity }],
       paymentMethod,
-      guestName,
-      guestEmail,
-      guestPhone,
-      guestFacebook,
       idempotencyKey: idempotencyKey || generateIdempotencyKey(),
     });
   },

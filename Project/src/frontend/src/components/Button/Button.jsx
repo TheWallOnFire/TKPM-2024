@@ -20,7 +20,7 @@ export default function Button({
   };
 
   const variantClasses = {
-    primary: "bg-gradient-to-r from-primary-container to-secondary-container text-white hover:shadow-[0_8px_24px_rgba(157,0,255,0.3)] hover:brightness-110",
+    primary: "bg-gradient-to-r from-primary-container to-secondary-container text-on-primary-container hover:shadow-[0_8px_24px_rgba(157,0,255,0.3)] hover:brightness-110",
     secondary: "bg-transparent border-2 border-tertiary text-tertiary hover:shadow-[0_4px_16px_rgba(0,219,233,0.2)] hover:bg-tertiary/10",
     outline: "bg-transparent border border-outline-variant text-on-surface hover:border-primary-fixed-dim hover:text-primary-fixed-dim",
     ghost: "bg-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container",

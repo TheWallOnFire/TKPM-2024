@@ -39,8 +39,7 @@ jest.mock('../src/models', () => ({
   Venue: {},
   EventMetric: { findOne: jest.fn() },
   Notification: { create: jest.fn() },
-  UserProfile: {},
-  Guest: {}
+  UserProfile: {}
 }));
 
 jest.mock('../src/config/redis', () => ({

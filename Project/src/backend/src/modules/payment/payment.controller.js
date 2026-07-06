@@ -66,9 +66,9 @@ exports.handleWebhook = async (req, res) => {
       // Redis stock was already decremented during order creation
 
       await transaction.commit();
-      console.log(`[Payment Webhook] Order ${orderId} marked as PAID. Enqueued ticket generation.`);
+      console.log(`[Payment Webhook] Order ${orderId} marked as PAID.`);
 
-      // Ticket generation is now done on-demand via the Ticket API, not automatically.
+
 
       const io = req.app.get('io');
       if (io) {
@@ -155,7 +155,7 @@ exports.markValidating = async (req, res) => {
 
 exports.validateReturn = async (req, res) => {
   const { orderId, amount, signature, paymentMethod } = req.body;
-  
+
   if (!orderId || !signature) {
     return res.status(400).json({ success: false, error: 'Missing required parameters on Return URL' });
   }
@@ -186,8 +186,11 @@ exports.validateReturn = async (req, res) => {
     // ---------------------------------------------------------
     const transaction = await sequelize.transaction();
     try {
-      const order = await Order.findByPk(orderId, { transaction });
-      
+      const order = await Order.findByPk(orderId, {
+        include: [{ model: OrderItem, as: 'items' }],
+        transaction
+      });
+
       if (!order) {
         await transaction.rollback();
         return res.status(404).json({ success: false, error: 'Layer 3: Order not found in database.' });
@@ -222,7 +225,9 @@ exports.validateReturn = async (req, res) => {
       }, { transaction });
 
       await transaction.commit();
-      
+
+
+
       return res.json({ success: true, message: '3-Layer Validation Passed. Order is PAID.', order });
 
     } catch (err) {

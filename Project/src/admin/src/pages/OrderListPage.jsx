@@ -109,8 +109,8 @@ export default function OrderListPage() {
                       </div>
                     </td>
                     <td className="py-4 px-6">
-                      <div className="text-sm font-bold text-on-surface">{o.User?.fullName || o.guestName || 'Guest customer'}</div>
-                      <div className="text-xs text-on-surface-variant">{o.User?.email || o.guestEmail || o.guestPhone || '-'}</div>
+                      <div className="text-sm font-bold text-on-surface">{o.User?.fullName || 'Unknown customer'}</div>
+                      <div className="text-xs text-on-surface-variant">{o.User?.email || '-'}</div>
                     </td>
                     <td className="py-4 px-6 text-sm text-on-surface-variant max-w-[200px] truncate" title={o.Concert?.title}>
                       {o.Concert?.title}

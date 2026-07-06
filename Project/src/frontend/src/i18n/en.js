@@ -126,7 +126,6 @@ const en = {
   'admin.topConcerts': 'Top Concerts (Revenue)',
   'admin.recentOrders': 'Recent Orders',
   'admin.concerts': 'Concerts',
-  'admin.guests': 'Guest List',
   'admin.artistBio': 'Artist Bio',
   'admin.users': 'Users',
   'admin.orders': 'Orders',
@@ -162,26 +161,6 @@ const en = {
   'admin.systemHealth': 'System Health',
   'admin.operational': 'Operational',
 
-  // Guest List
-  'guest.title': 'VIP Guest List Management',
-  'guest.subtitle': 'Import guest lists from sponsor CSV or JSON files',
-  'guest.selectConcert': 'Select Concert',
-  'guest.selectPlaceholder': '-- Select a concert --',
-  'guest.file': 'File',
-  'guest.clickToSelect': 'Click to select file (.csv or .json)',
-  'guest.import': 'Import List',
-  'guest.result': 'Import Result',
-  'guest.imported': 'Successfully imported:',
-  'guest.duplicates': 'Skipped duplicates:',
-  'guest.errorDetails': 'Error Details:',
-  'guest.list': 'Guest List',
-  'guest.name': 'Name',
-  'guest.email': 'Email',
-  'guest.phone': 'Phone',
-  'guest.sponsor': 'Sponsor',
-  'guest.status': 'Status',
-  'guest.export': 'Export Excel',
-  'guest.uploadJson': 'Upload JSON',
 
   // Concert
   'concert.page.title': 'Concerts list',
@@ -198,7 +177,6 @@ const en = {
   'concert.venue': 'Venue',
   'concert.date': 'Date',
   'concert.doorsOpen': 'Doors Open',
-  'concert.guestList': 'Guest List',
   // Concert Detail (new keys)
   'concert.detail.overview': 'Overview',
   'concert.detail.artist': 'Artists',

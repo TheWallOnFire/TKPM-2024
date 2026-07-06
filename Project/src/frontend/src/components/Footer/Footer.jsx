@@ -40,7 +40,7 @@ export default function Footer() {
           {/* Brand Info */}
           <div className="lg:col-span-2">
             <Link to="/" className="inline-flex items-center gap-2 mb-6 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-white shadow-[0_0_15px_rgba(157,0,255,0.2)]">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-on-primary-container shadow-[0_0_15px_rgba(157,0,255,0.2)]">
                 <Ticket size={22} />
               </div>
               <span className="font-sora text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">TicketBox</span>

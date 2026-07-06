@@ -1,7 +1,7 @@
-const { Concert, TicketType, GuestList, User, UserProfile, Order, OrderItem, Ticket, CheckerAssignment } = require('../../models');
-const { csvQueue } = require('../../config/queue');
+const { Concert, TicketType, User, Order, OrderItem } = require('../../models');
+
 const { getCache, setCache, deleteCache, deleteCachePattern, redis } = require('../../config/redis');
-const { Op } = require('sequelize');
+
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const adminManagedStatuses = ['DRAFT', 'PENDING_REVIEW', 'APPROVED', 'PUBLISHED', 'REJECTED', 'CANCELLED', 'COMPLETED'];
@@ -23,15 +23,7 @@ async function canManageConcert(req, concertId) {
   return false;
 }
 
-async function canCheckConcert(req, concertId) {
-  if (isAdmin(req)) return true;
-  if (isOrganizer(req)) return canManageConcert(req, concertId);
-  if (req.user?.role === 'CHECKER') {
-    const count = await CheckerAssignment.count({ where: { concertId, checkerId: req.user.id } });
-    return count > 0;
-  }
-  return false;
-}
+
 
 function normalizeTicketTypePayload(tt) {
   return {
@@ -70,168 +62,7 @@ function validateConcertPayload(payload) {
 
 // PDF Upload moved to artist.controller.js
 
-// POST /api/concerts/:id/import-guests
-exports.importGuests = async (req, res) => {
-  const concertId = req.params.id;
-  const { sponsorId, ticketTypeId } = req.body;
-  const file = req.file;
 
-  if (!file) {
-    return res.status(400).json({ error: 'Missing CSV file. Please upload using the field name "csv".' });
-  }
-
-  if (!ticketTypeId) {
-    return res.status(400).json({ error: 'Missing ticketTypeId. Vui lòng chọn loại vé (ví dụ VIP) cho danh sách này.' });
-  }
-
-  try {
-    const concert = await Concert.findByPk(concertId);
-    if (!concert) {
-      return res.status(404).json({ error: `Concert with ID ${concertId} not found` });
-    }
-    if (!(await canManageConcert(req, concert.id))) {
-      return res.status(403).json({ error: 'You do not have permission to manage this concert.' });
-    }
-
-    const batchId = `BATCH-${Date.now()}-${Math.random().toString(36).substr(2, 5).toUpperCase()}`;
-
-    // Add job to BullMQ queue for CSV processing
-    const job = await csvQueue.add('process-csv-guests', {
-      filePath: file.path,
-      concertId: concert.id,
-      sponsorId: sponsorId || null,
-      ticketTypeId: ticketTypeId,
-      batchId
-    });
-
-    console.log(`[Concert Controller] Added CSV import job ${job.id} for concert ${concert.id}, batchId: ${batchId}`);
-
-    return res.status(202).json({
-      message: 'Danh sách khách mời (CSV) đã tải lên thành công. Đang tiến hành nhập dữ liệu vào database...',
-      batchId,
-      jobId: job.id
-    });
-  } catch (err) {
-    console.error('[Concert Controller] Error importing guests:', err);
-    return res.status(500).json({ error: 'Internal Server Error' });
-  }
-};
-
-// POST /api/concerts/:id/import-guests-json
-exports.importGuestsJson = async (req, res) => {
-  const concertId = req.params.id;
-  const guests = req.body;
-
-  if (!Array.isArray(guests)) {
-    return res.status(400).json({ error: 'Payload must be an array of guests.' });
-  }
-
-  try {
-    const concert = await Concert.findByPk(concertId);
-    if (!concert) {
-      return res.status(404).json({ error: `Concert with ID ${concertId} not found` });
-    }
-    if (!(await canManageConcert(req, concert.id))) {
-      return res.status(403).json({ error: 'You do not have permission to manage this concert.' });
-    }
-
-    const batchId = `BATCH-JSON-${Date.now()}`;
-    let successCount = 0;
-    let duplicateCount = 0;
-    const errors = [];
-    const crypto = require('crypto');
-    const defaultTicketType = await TicketType.findOne({ where: { concertId }, order: [['price', 'DESC']] });
-
-    if (!defaultTicketType) {
-      return res.status(400).json({ error: 'Concert must have at least one ticket type before importing guests.' });
-    }
-
-    for (const [index, guest] of guests.entries()) {
-      if (!guest.guestName || !guest.guestEmail) {
-        errors.push(`Row ${index + 1}: Thiếu tên hoặc email`);
-        continue;
-      }
-
-      try {
-        const normEmail = guest.guestEmail.toLowerCase().trim();
-
-        // Find or create User + UserProfile
-        let user = await User.findOne({ where: { email: normEmail } });
-        if (!user) {
-          user = await User.create({
-            email: normEmail,
-            passwordHash: 'none',
-            role: 'AUDIENCE',
-            status: 'ACTIVE'
-          });
-          await UserProfile.create({
-            userId: user.id,
-            fullName: guest.guestName
-          });
-        }
-
-        const ticketTypeId = guest.ticketTypeId || defaultTicketType.id;
-
-        // Check duplicate by guest email & concert through imported guest tickets
-        const existing = await Ticket.findOne({
-          where: {
-            guestEmail: normEmail,
-            guestListId: { [Op.not]: null }
-          },
-          include: [{
-            model: GuestList,
-            as: 'guestList',
-            where: { concertId },
-            attributes: ['id']
-          }]
-        });
-
-        if (existing) {
-          duplicateCount++;
-          continue;
-        }
-
-        const guestList = await GuestList.create({
-          concertId,
-          guestName: guest.guestName,
-          guestEmail: normEmail,
-          guestPhone: guest.guestPhone || null,
-          sponsorName: guest.sponsorName || null,
-          zone: guest.zone || null,
-          totalQuota: 1,
-          importedCount: 1,
-          csvBatchId: batchId,
-          status: 'PENDING',
-        });
-
-        await Ticket.create({
-          ticketTypeId,
-          guestListId: guestList.id,
-          guestName: guest.guestName,
-          guestEmail: normEmail,
-          guestPhone: guest.guestPhone || null,
-          qrCode: crypto.randomUUID(),
-          status: 'UNUSED'
-        });
-        successCount++;
-      } catch (err) {
-        errors.push(`Row ${index + 1}: ${err.message}`);
-      }
-    }
-
-    return res.json({
-      message: 'Import JSON hoàn tất.',
-      batchId,
-      successCount,
-      duplicateCount,
-      errorCount: errors.length,
-      errors
-    });
-  } catch (err) {
-    console.error('[Concert Controller] Error importing guests from JSON:', err);
-    return res.status(500).json({ error: 'Internal Server Error' });
-  }
-};
 
 /**
  * GET /api/concerts
@@ -772,108 +603,6 @@ exports.deleteConcert = async (req, res) => {
       return res.status(err.message === 'Concert không tồn tại.' ? 404 : 400).json({ error: err.message });
     }
     return res.status(500).json({ error: 'Lỗi server khi hủy concert.' });
-  }
-};
-
-/**
- * GET /api/concerts/:id/guests
- * ADMIN, CHECKER — Xem danh sách khách mời
- */
-exports.getGuests = async (req, res) => {
-  const { id } = req.params;
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 50;
-  const offset = (page - 1) * limit;
-
-  try {
-    const concert = await Concert.findByPk(id);
-    if (!concert) {
-      return res.status(404).json({ error: 'Concert không tồn tại.' });
-    }
-
-    if (!(await canCheckConcert(req, id))) {
-      return res.status(403).json({ error: 'You do not have permission to view this guest list.' });
-    }
-
-    const { count, rows } = await Ticket.findAndCountAll({
-      where: { guestListId: { [Op.not]: null } },
-      include: [
-        {
-          model: GuestList,
-          as: 'guestList',
-          where: { concertId: id },
-          attributes: ['id', 'concertId', 'status'],
-          include: [{ model: require('../../models').Sponsor, as: 'sponsor', attributes: ['name'] }]
-        },
-        { model: TicketType, attributes: ['id', 'name', 'zoneId'] }
-      ],
-      order: [['createdAt', 'DESC']],
-      limit,
-      offset
-    });
-
-    if (rows.length === 0) {
-      const legacyGuests = await GuestList.findAndCountAll({
-        where: { concertId: id },
-        include: [{ model: require('../../models').Sponsor, as: 'sponsor', attributes: ['name'] }],
-        order: [['createdAt', 'DESC']],
-        limit,
-        offset
-      });
-
-      return res.json({
-        guests: legacyGuests.rows.map(guest => ({
-          id: guest.id,
-          guestListId: guest.id,
-          qrCode: null,
-          guestName: guest.guestName || 'N/A',
-          guestEmail: guest.guestEmail || null,
-          guestPhone: guest.guestPhone || null,
-          sponsorName: guest.sponsor?.name || guest.sponsorName || null,
-          zone: guest.zone || null,
-          status: guest.status === 'CHECKED_IN' ? 'CHECKED_IN' : 'PENDING',
-          ticketStatus: null,
-          checkedInAt: null,
-          createdAt: guest.createdAt
-        })),
-        pagination: {
-          total: legacyGuests.count,
-          page,
-          limit,
-          totalPages: Math.ceil(legacyGuests.count / limit)
-        }
-      });
-    }
-
-    // Flatten for frontend compatibility
-    const formattedGuests = rows.map(ticket => ({
-      id: ticket.id,
-      ticketId: ticket.id,
-      guestListId: ticket.guestListId,
-      qrCode: ticket.qrCode,
-      guestName: ticket.guestName || 'N/A',
-      guestEmail: ticket.guestEmail || null,
-      guestPhone: ticket.guestPhone || null,
-      sponsorName: ticket.guestList?.sponsor?.name || null,
-      zone: ticket.TicketType?.name || ticket.TicketType?.zoneId || null,
-      status: ticket.status === 'USED' ? 'CHECKED_IN' : 'PENDING',
-      ticketStatus: ticket.status,
-      checkedInAt: ticket.checkedInAt || null,
-      createdAt: ticket.createdAt
-    }));
-
-    return res.json({
-      guests: formattedGuests,
-      pagination: {
-        total: count,
-        page,
-        limit,
-        totalPages: Math.ceil(count / limit)
-      }
-    });
-  } catch (err) {
-    console.error('[Concert] Get guests error:', err);
-    return res.status(500).json({ error: 'Lỗi server khi lấy danh sách khách mời.' });
   }
 };
 

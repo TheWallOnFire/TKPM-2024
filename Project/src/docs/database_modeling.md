@@ -41,6 +41,5 @@ erDiagram
     concerts ||--o{ checker_assignments : "assigns"
     users ||--o{ checker_assignments : "works_as"
     
-    concerts ||--o{ guest_list : "has"
-    guests ||--o{ guest_list : "included_in"
+
 ```

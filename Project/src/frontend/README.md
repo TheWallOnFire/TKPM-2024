@@ -112,7 +112,7 @@ src/
 ├── pages/
 │   ├── auth/            # Đăng nhập, Đăng ký
 │   ├── public/          # Trang chủ, Chi tiết concert, Thanh toán, Vé của tôi
-│   └── admin/           # Dashboard, Quản lý concert, Guest List, AI Bio
+│   └── admin/           # Dashboard, Quản lý concert, AI Bio
 │
 ├── services/            # API service layer (mock + real)
 │   ├── api.js           # Base HTTP client với JWT
@@ -151,7 +151,7 @@ src/
 ### ⚙️ Giao diện Admin (Ban tổ chức)
 - **Dashboard**: KPI cards, biểu đồ doanh thu (Chart.js), top concerts, đơn hàng gần đây
 - **Quản lý Concert**: Bảng danh sách, tạo concert mới (form đa bước với cấu hình loại vé động)
-- **Guest List VIP**: Upload CSV, hiển thị kết quả import (thành công/trùng lặp/lỗi), bảng khách mời
+
 - **AI Artist Bio**: Upload PDF press kit, nhận bio tự động từ AI
 
 ### 🔐 Phân quyền (RBAC)

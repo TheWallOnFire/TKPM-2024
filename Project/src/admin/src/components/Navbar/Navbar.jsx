@@ -67,7 +67,7 @@ export default function Navbar() {
         
         {/* Logo */}
         <Link to={isAuthenticated ? "/home" : "/"} className="flex items-center gap-2 group">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-white shadow-[0_0_15px_rgba(157,0,255,0.3)] group-hover:shadow-[0_0_20px_rgba(157,0,255,0.5)] transition-shadow">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-container to-secondary-container flex items-center justify-center text-on-primary-container shadow-[0_0_15px_rgba(157,0,255,0.3)] group-hover:shadow-[0_0_20px_rgba(157,0,255,0.5)] transition-shadow">
             <Ticket size={18} />
           </div>
           <span className="font-sora text-xl font-extrabold tracking-tight text-on-surface">TicketBox</span>
@@ -200,7 +200,7 @@ export default function Navbar() {
               <Link to="/login" className="px-4 py-2 text-sm font-semibold text-on-surface hover:text-primary transition-colors">
                 {t('nav.login')}
               </Link>
-              <Link to="/register" className="px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-primary-container to-secondary-container rounded-lg hover:shadow-[0_4px_15px_rgba(157,0,255,0.3)] transition-all">
+              <Link to="/register" className="px-5 py-2 text-sm font-semibold text-on-primary-container bg-gradient-to-r from-primary-container to-secondary-container rounded-lg hover:shadow-[0_4px_15px_rgba(157,0,255,0.3)] transition-all">
                 {t('nav.register')}
               </Link>
             </div>
@@ -231,7 +231,7 @@ export default function Navbar() {
           {!isAuthenticated && (
             <div className="flex flex-col gap-2 mt-2 pt-2 border-t border-outline-variant">
               <Link to="/login" className="px-4 py-3 text-sm font-semibold text-center text-on-surface rounded-lg border border-outline-variant">{t('nav.login')}</Link>
-              <Link to="/register" className="px-4 py-3 text-sm font-semibold text-center text-white bg-primary-container rounded-lg">{t('nav.register')}</Link>
+              <Link to="/register" className="px-4 py-3 text-sm font-semibold text-center text-on-primary-container bg-primary-container rounded-lg">{t('nav.register')}</Link>
             </div>
           )}
         </div>

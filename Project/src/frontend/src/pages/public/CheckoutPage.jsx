@@ -21,10 +21,7 @@ export default function CheckoutPage() {
   const { isAuthenticated, user } = useAuth();
   const [paymentMethod, setPaymentMethod] = useState('VNPAY');
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-  const [guestName, setGuestName] = useState(user?.fullName || '');
-  const [guestEmail, setGuestEmail] = useState(user?.email || '');
-  const [guestPhone, setGuestPhone] = useState(user?.phone || '');
-  const [guestFacebook, setGuestFacebook] = useState(user?.facebookLink || '');
+
   const [loading, setLoading] = useState(false);
   const paymentLockRef = useRef(false);
   const [timeLeft, setTimeLeft] = useState(10 * 60); // 10 min local countdown
@@ -59,11 +56,7 @@ export default function CheckoutPage() {
         const result = await orderService.createOrder({
           concertId: order.concertId,
           items: itemsPayload,
-          idempotencyKey: `order-${Date.now()}-${Math.random()}`,
-          guestName: user?.fullName || '',
-          guestEmail: user?.email || '',
-          guestPhone: user?.phone || '',
-          guestFacebook: user?.facebookLink || ''
+          idempotencyKey: `order-${Date.now()}-${Math.random()}`
         });
 
         setCreatedOrderId(result.order.id);
@@ -216,38 +209,7 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            {!isAuthenticated && (
-              <div className="bg-surface border border-outline-variant rounded-2xl p-6 shadow-lg">
-                <h4 className="font-sora font-bold text-lg mb-4 border-b border-outline-variant pb-2">{t('checkout.customerInfo')}</h4>
-                <div className="space-y-4">
-                  <Input 
-                    icon={User} 
-                    placeholder={t('checkout.fullName')} 
-                    value={guestName} 
-                    onChange={e => setGuestName(e.target.value)} 
-                  />
-                  <Input 
-                    icon={Mail} 
-                    type="email" 
-                    placeholder={t('checkout.emailPlaceholder')} 
-                    value={guestEmail} 
-                    onChange={e => setGuestEmail(e.target.value)} 
-                  />
-                  <Input 
-                    icon={Phone} 
-                    placeholder={t('checkout.phone')} 
-                    value={guestPhone} 
-                    onChange={e => setGuestPhone(e.target.value)} 
-                  />
-                  <Input 
-                    icon={User} 
-                    placeholder={t('checkout.facebookOptional')} 
-                    value={guestFacebook} 
-                    onChange={e => setGuestFacebook(e.target.value)} 
-                  />
-                </div>
-              </div>
-            )}
+
           </div>
 
           {/* Payment method */}

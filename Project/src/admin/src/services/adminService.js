@@ -16,7 +16,7 @@ const adminService = {
 
     const recentOrders = (dashboard.recentOrders || []).map(order => ({
       id: order.id,
-      user: order.User?.fullName || order.User?.email || order.guestName || order.guestEmail || 'Unknown',
+      user: order.User?.fullName || order.User?.email || 'Unknown',
       concert: order.Concert?.title || 'Unknown event',
       amount: Number(order.totalAmount || 0),
       time: order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '',
@@ -53,20 +53,7 @@ const adminService = {
     return api.get('/admin/users/summary');
   },
 
-  async uploadGuestListCsv(concertId, file, ticketTypeId = '') {
-    const formData = new FormData();
-    formData.append('csv', file);
-    if (ticketTypeId) formData.append('ticketTypeId', ticketTypeId);
-    return api.upload(`/concerts/${concertId}/import-guests`, formData);
-  },
 
-  async uploadGuestListJson(concertId, jsonData) {
-    return api.post(`/concerts/${concertId}/import-guests-json`, jsonData);
-  },
-
-  async getGuestList(concertId) {
-    return api.get(`/concerts/${concertId}/guests`);
-  },
 
   async getConcertStats(concertId) {
     return api.get(`/admin/concerts/${concertId}/revenue`);
@@ -116,11 +103,13 @@ const adminService = {
   },
 
   async getNotifications(limit = 10) {
-    return api.get(`/notifications?limit=${limit}`);
+    // return api.get(`/notifications?limit=${limit}`);
+    return { notifications: [] };
   },
 
   async markNotificationRead(id) {
-    return api.put(`/notifications/${id}/read`, {});
+    // return api.put(`/notifications/${id}/read`, {});
+    return { success: true };
   },
 
   // Artist Management

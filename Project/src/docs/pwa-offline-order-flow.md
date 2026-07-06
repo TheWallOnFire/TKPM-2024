@@ -57,7 +57,7 @@ Vì Safari không tự đồng bộ ngầm được, cần thiết kế 3 lớp 
 - **Khi Online**: Quét vé phát là Server ghi nhận ngay lập tức, `is_synced` = true.
 - **Khi Offline**: Ứng dụng PWA (dùng IndexedDB) sẽ lưu lại chính xác thời điểm quét `checked_at`. Khi có mạng lại, lô dữ liệu này được đẩy lên Server. 
 - Nhờ lưu lại `checked_at` (thời điểm quét thực tế) và `synced_at` (thời điểm đồng bộ lên mạng), Server có thể áp dụng chiến thuật **"First Scan Wins"**: Nếu có 2 nhân viên soát vé offline cùng quét 1 mã vé ở 2 cửa khác nhau, ai có `checked_at` sớm hơn sẽ được tính là hợp lệ, người kia bị báo lỗi vé trùng.
-- Bảng này liên kết với: `ticket_id` (nếu quét vé mua) hoặc `guest_id` (nếu quét khách VIP).
+- Bảng này liên kết với: `ticket_id` (nếu quét vé mua).
 
 - Attribute:
     - sync_id: PK
@@ -66,7 +66,7 @@ Vì Safari không tự đồng bộ ngầm được, cần thiết kế 3 lớp 
     - device_id: identifying which offline device scanned it
     - is_synced: boolean indicating sync status
     - ticket_id: FK (if scanning a purchased ticket)
-    - guest_id: FK (if scanning a VIP guest list QR)
+
     - checker_id: FK (which staff member performed the scan)
 
 ### 2. Bảng trạng thái vé mua: `tickets`
@@ -86,21 +86,7 @@ Vì Safari không tự đồng bộ ngầm được, cần thiết kế 3 lớp 
     - checked_in_at: timestamp
     - checked_in_by: FK (checker_id)
 
-### 3. Bảng khách mời: `guest_list`
-- Hoạt động tương tự bảng `tickets`. Nếu người tham gia là Khách VIP (sử dụng vé mời), mã QR của họ sẽ khớp với `id` trong bảng này. 
-- Record trong bảng `check_in_sync` sẽ điền vào cột `guest_id` thay vì `ticket_id`.
-- Trạng thái khách mời (`status`) sẽ chuyển từ `PENDING` sang `CHECKED_IN`.
 
-- Attribute:
-    - guest_list_id: PK
-    - concert_id: FK
-    - guest_name: name
-    - guest_email: email
-    - guest_phone: phone
-    - sponsor_name: sponsor
-    - zone: default VIP
-    - status: status (PENDING, SENT, CONFIRMED, CHECKED_IN)
-    - csv_batch_id: bulk import tracking
 
 ### 4. Bảng phân quyền nhân viên: `checker_assignments`
 - Trước khi cho phép PWA quét vé và đồng bộ, hệ thống phải kiểm tra xem nhân viên (`checker_id`) có thực sự được phân công gác cổng cho sự kiện đó (`concert_id`) hay không.
@@ -119,8 +105,7 @@ Vì Safari không tự đồng bộ ngầm được, cần thiết kế 3 lớp 
 - Dùng để ứng dụng biết được QR code này có hợp lệ không ngay cả khi rớt mạng.
 - Attribute:
     - qr_code: PK (Indexed)
-    - ticket_id / guest_id: ID thực tế của vé/khách trên Server
-    - type: TICKET hoặc GUEST
+    - ticket_id: ID thực tế của vé trên Server
     - status: VALID, USED, CANCELLED
 
 ### Bảng `sync_queue` (Hàng đợi đồng bộ)
@@ -138,4 +123,4 @@ Vì Safari không tự đồng bộ ngầm được, cần thiết kế 3 lớp 
 3. **Gửi dữ liệu:** Khi kết nối internet khôi phục, PWA tự động (hoặc do nhân viên bấm Sync) gửi gói dữ liệu lên Server.
 4. **Kiểm tra quyền hạn:** Server kiểm tra bảng `checker_assignments` để xác thực quyền soát vé của nhân viên.
 5. **Ghi nhận & Giải quyết xung đột:** Server ghi log vào `check_in_sync` và áp dụng First Scan Wins nếu có trùng lặp.
-6. **Cập nhật trạng thái:** Server cập nhật `status = USED` bên bảng `tickets` hoặc `guest_list`.
+6. **Cập nhật trạng thái:** Server cập nhật `status = USED` bên bảng `tickets`.

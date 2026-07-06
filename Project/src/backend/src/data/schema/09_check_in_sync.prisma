@@ -1,7 +1,7 @@
 model check_in_sync {
   id         String      @id @default(uuid()) @db.Uuid
   ticket_id  String?     @db.Uuid
-  guest_id   String?     @db.Uuid
+
   checker_id String?     @db.Uuid
   checked_at DateTime    @db.Timestamp(6)
   synced_at  DateTime?   @default(now()) @db.Timestamp(6)
@@ -10,6 +10,6 @@ model check_in_sync {
   createdAt  DateTime?   @default(now()) @db.Timestamp(6)
   updatedAt  DateTime?   @default(now()) @db.Timestamp(6)
   users      users?      @relation(fields: [checker_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  guest_list guest_list? @relation(fields: [guest_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
   tickets    tickets?    @relation(fields: [ticket_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }

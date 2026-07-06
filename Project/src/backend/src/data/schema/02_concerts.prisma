@@ -18,7 +18,7 @@ model concerts {
   checker_assignments checker_assignments[]
   users               users?                @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   event_metrics       event_metrics[]
-  guest_list          guest_list[]
+
   orders              orders[]
   reviews             reviews[]
   ticket_types        ticket_types[]
