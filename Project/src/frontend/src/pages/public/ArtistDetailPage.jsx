@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import artistService from '../../services/artistService';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { ArrowLeft, Calendar, MapPin, Music, FileText, Download } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Music, FileText, Download, User } from 'lucide-react';
 import { LoadingSpinner } from '../../components/LoadingSpinner/LoadingSpinner';
 import { formatDate } from '../../utils/formatDate';
 import Button from '../../components/Button/Button';
@@ -62,7 +62,7 @@ export default function ArtistDetailPage() {
               {artist.avatar ? (
                 <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" />
               ) : (
-                artist.name.charAt(0)
+                <User className="w-1/2 h-1/2 text-white" />
               )}
             </div>
 

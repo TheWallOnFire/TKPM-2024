@@ -79,7 +79,8 @@ async function runOutboxSync() {
     return;
   }
 
-  const apiBase = new URL(self.location.href).origin;
+  const origin = new URL(self.location.href).origin;
+  const apiBase = origin.replace(/:\d+$/, ':5000');
   const records = outbox.map((item) => ({
     qrCode: item.qr_code,
     checkedAt: item.checked_at,

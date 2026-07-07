@@ -22,8 +22,8 @@ export function LanguageProvider({ children }) {
     
     if (params && typeof text === 'string') {
       Object.keys(params).forEach(p => {
-        text = text.replace(new RegExp(`{{${p}}}`, 'g'), params[p]);
-        text = text.replace(new RegExp(`{${p}}`, 'g'), params[p]);
+        text = text.replace(new RegExp(`\\{\\{${p}\\}\\}`, 'g'), params[p]);
+        text = text.replace(new RegExp(`\\{${p}\\}`, 'g'), params[p]);
       });
     }
     

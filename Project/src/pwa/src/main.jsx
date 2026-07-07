@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 import { syncOutbox, getAuthToken } from './db/indexedDB.js';
+import { getApiUrl } from './config.js';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -71,7 +72,7 @@ async function triggerAppSync(retryCount = 0) {
       return;
     }
 
-    const count = await syncOutbox(token, import.meta.env.VITE_API_URL);
+    const count = await syncOutbox(token, getApiUrl());
     window.dispatchEvent(new CustomEvent('pwa:sync-complete', { detail: { count } }));
   } catch (err) {
     // TypeError = network unreachable; retry with backoff

@@ -10,7 +10,7 @@ import { formatCurrency } from '../../utils/formatCurrency';
 import { formatDate, formatTime, getCountdown } from '../../utils/formatDate';
 import { useCart } from '../../contexts/CartContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { ShoppingCart, Calendar, MapPin, Clock, Users, Minus, Plus, Ticket, AlertCircle, Wifi } from 'lucide-react';
+import { ShoppingCart, Calendar, MapPin, Clock, Users, Minus, Plus, Ticket, AlertCircle, Wifi, User } from 'lucide-react';
 import ConcertVisual from '../../components/ConcertVisual/ConcertVisual';
 
 const TICKET_COLORS = {
@@ -232,7 +232,7 @@ export default function ConcertDetailPage() {
                     {concert.artists?.map((artist, i) => (
                       <Link to={`/artists/${artist.id}`} key={i} className="group bg-surface border border-outline-variant rounded-2xl p-6 hover:bg-surface-container hover:border-primary/50 transition-all block text-left">
                         <div className="w-16 h-16 rounded-full bg-gradient-to-br from-primary-container to-secondary-container text-on-primary-container flex items-center justify-center text-2xl font-bold mb-4 shadow-lg overflow-hidden">
-                          {artist.avatar ? <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" /> : artist.name.charAt(0)}
+                          {artist.avatar ? <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" /> : <User className="w-1/2 h-1/2 text-white" />}
                         </div>
                         <h4 className="font-sora text-lg font-bold mb-2 group-hover:text-primary transition-colors">{artist.name}</h4>
                         <p className="text-on-surface-variant text-sm line-clamp-3 leading-relaxed">{artist.bio}</p>

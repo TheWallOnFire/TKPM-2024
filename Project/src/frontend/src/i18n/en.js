@@ -101,6 +101,7 @@ const en = {
   'auth.login.password': 'Password',
   'auth.login.submit': 'Login',
   'auth.login.processing': 'Logging in...',
+  'auth.login.forgotPassword': 'Forgot password?',
   'auth.login.noAccount': "Don't have an account?",
   'auth.login.register': 'Sign Up',
   'auth.register.title': 'Create Account',

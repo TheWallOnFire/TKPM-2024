@@ -37,7 +37,7 @@ erDiagram
     tickets }|--|| ticket_types : "is_of_type"
     tickets ||--o{ check_in_sync : "tracked_by"
 
-    %% Check-in & Guest List
+    %% Check-in
     concerts ||--o{ checker_assignments : "assigns"
     users ||--o{ checker_assignments : "works_as"
     

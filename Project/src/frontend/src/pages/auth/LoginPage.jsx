@@ -65,12 +65,17 @@ export default function LoginPage() {
           placeholder="••••••••" value={form.password}
           disabled={loading}
           onChange={e => setForm(p => ({ ...p, password: e.target.value }))} />
-        <div className="pt-2">
-          <Button type="submit" fullWidth loading={loading} id="login-submit-btn">
-            {loading ? t('auth.login.processing') : t('auth.login.submit')}
-          </Button>
-        </div>
-      </form>
+          <div className="pt-2">
+            <Button type="submit" fullWidth loading={loading} id="login-submit-btn">
+              {loading ? t('auth.login.processing') : t('auth.login.submit')}
+            </Button>
+          </div>
+          <div className="text-right">
+            <Link to="/forgot-password" className="text-sm font-medium text-primary hover:text-primary-fixed-dim transition-colors">
+              {t('auth.login.forgotPassword')}
+            </Link>
+          </div>
+        </form>
 
 
 

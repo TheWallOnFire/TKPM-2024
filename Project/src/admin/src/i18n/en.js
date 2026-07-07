@@ -127,7 +127,7 @@ const en = {
   'admin.topConcerts': 'Top Concerts (Revenue)',
   'admin.recentOrders': 'Recent Orders',
   'admin.concerts': 'Concerts',
-  'admin.guests': 'Guest List',
+
   'admin.artistBio': 'Artist Bio',
   'admin.users': 'Users',
   'admin.orders': 'Orders',
@@ -178,7 +178,7 @@ const en = {
   'concert.venue': 'Venue',
   'concert.date': 'Date',
   'concert.doorsOpen': 'Doors Open',
-  'concert.guestList': 'Guest List',
+
   // Concert Detail (new keys)
   'concert.detail.overview': 'Overview',
   'concert.detail.artist': 'Artists',

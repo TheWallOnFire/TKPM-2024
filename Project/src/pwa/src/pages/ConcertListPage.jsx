@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getAuthToken } from '../db/indexedDB';
+import { getApiUrl } from '../config';
 
 function ConcertListPage({ onSelectConcert }) {
   const [events, setEvents] = useState([]);
@@ -10,7 +11,7 @@ function ConcertListPage({ onSelectConcert }) {
     const fetchEvents = async () => {
       try {
         const token = await getAuthToken();
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/checkin/events`, {
+        const res = await fetch(`${getApiUrl()}/api/checkin/events`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const data = await res.json();

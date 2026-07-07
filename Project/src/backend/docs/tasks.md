@@ -70,18 +70,7 @@ Tài liệu này liệt kê chi tiết các module, chức năng, API endpoint c
 
 ---
 
-## 6. Module CSV Import (Import danh sách khách mời VIP)
-- **Công việc cần làm**:
-  - Viết API upload file CSV Guest List (`POST /api/concerts/:id/import-guests`).
-  - Đẩy Job vào hàng đợi `csv-import-queue` của BullMQ.
-  - Viết Worker xử lý CSV:
-    - Đọc file từng dòng.
-    - Kiểm tra trùng lặp email/phone của khách mời trong DB.
-    - Thực hiện bulk insert (nhập hàng loạt) theo lô 500 dòng một lần để tối ưu hóa truy vấn Database.
-
----
-
-## 7. Tài liệu hóa API (Swagger API Documentation)
+## 6. Tài liệu hóa API (Swagger API Documentation)
 - **Công việc cần làm**:
   - Tích hợp `swagger-jsdoc` và `swagger-ui-express` vào Express app.
   - Viết chú thích `@openapi` / JSDoc tại mỗi file module route (ví dụ: auth, concerts, orders, checkin) để tự động generate JSON OpenAPI specs.

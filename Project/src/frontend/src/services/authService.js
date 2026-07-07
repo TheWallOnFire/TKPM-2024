@@ -31,6 +31,14 @@ const authService = {
   async changePassword(data) {
     return api.put('/auth/change-password', data);
   },
+
+  async forgotPassword(email) {
+    return api.post('/auth/forgot-password', { email });
+  },
+
+  async resetPassword(token, newPassword) {
+    return api.post('/auth/reset-password', { token, newPassword });
+  },
 };
 
 export default authService;

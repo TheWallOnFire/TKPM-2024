@@ -7,6 +7,8 @@ import ConcertListPage from './pages/ConcertListPage';
 import LoginPage from './pages/LoginPage';
 import NetworkStatusBanner from './components/NetworkStatusBanner';
 
+import { getApiUrl } from './config';
+
 function App() {
   const [activeTab, setActiveTab] = useState('scan');
   const [onlineStatus, setOnlineStatus] = useState(navigator.onLine);
@@ -75,7 +77,7 @@ function App() {
       try {
         await clearTickets();
         const token = await getAuthToken();
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/checkin/offline-bundle/${concert.id}`, {
+        const res = await fetch(`${getApiUrl()}/api/checkin/offline-bundle/${concert.id}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const data = await res.json();

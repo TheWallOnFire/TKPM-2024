@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { getOutboxAll, getCheckedInTickets, syncOutbox, getAuthToken } from '../db/indexedDB';
+import { getApiUrl } from '../config';
 
 function HistoryPage({ onlineStatus, onRefreshBadge }) {
   const [outbox, setOutbox] = useState([]);
@@ -32,7 +33,7 @@ function HistoryPage({ onlineStatus, onRefreshBadge }) {
         setSyncMsg({ type: 'error', text: 'Chưa có token xác thực. Vui lòng đăng nhập trước khi đồng bộ.' });
         return;
       }
-      const count = await syncOutbox(token, import.meta.env.VITE_API_URL);
+      const count = await syncOutbox(token, getApiUrl());
       setSyncMsg({ type: 'success', text: `Đồng bộ thành công: ${count} vé đã gửi lên máy chủ.` });
       await refresh();
       onRefreshBadge?.();

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import artistService from '../../services/artistService';
 import Pagination from '../../components/Pagination/Pagination';
-import { Users, Music, Search } from 'lucide-react';
+import { Users, Music, Search, User } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 const PAGE_SIZE = 8;
@@ -120,7 +120,7 @@ export default function ArtistsPage() {
             paginatedArtists.map((artist, idx) => (
               <Link to={`/artists/${artist.id}`} key={idx} className="group flex flex-col bg-surface border border-outline-variant rounded-[16px] overflow-hidden hover:shadow-[0_8px_24px_rgba(157,0,255,0.15)] hover:border-tertiary-container transition-all duration-300 transform hover:-translate-y-1 p-6 text-center">
                 <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-tertiary-container to-primary-container text-on-surface flex items-center justify-center text-4xl font-bold mb-4 shadow-lg overflow-hidden">
-                  {artist.avatar ? <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" /> : artist.name.charAt(0)}
+                  {artist.avatar ? <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" /> : <User className="w-1/2 h-1/2 text-white" />}
                 </div>
                 <h3 className="font-sora text-[20px] font-bold mb-2 group-hover:text-tertiary transition-colors">
                   {artist.name}

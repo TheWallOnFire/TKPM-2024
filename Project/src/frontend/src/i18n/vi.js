@@ -101,6 +101,7 @@ const vi = {
   'auth.login.password': 'Mật khẩu',
   'auth.login.submit': 'Đăng nhập',
   'auth.login.processing': 'Đang đăng nhập...',
+  'auth.login.forgotPassword': 'Quên mật khẩu?',
   'auth.login.noAccount': 'Chưa có tài khoản?',
   'auth.login.register': 'Đăng ký',
   'auth.register.title': 'Tạo tài khoản',

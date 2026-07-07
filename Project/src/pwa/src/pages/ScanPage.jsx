@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { addTickets, checkInTicketOffline, getOutboxAll, getAuthToken } from '../db/indexedDB';
 import QRScanner from '../QRScanner';
+import { getApiUrl } from '../config';
 
 function ScanPage({ onScanComplete, selectedConcert }) {
   const [scanInput, setScanInput] = useState('');
@@ -48,7 +49,7 @@ function ScanPage({ onScanComplete, selectedConcert }) {
             // Fallback to online API check-in
             try {
               const token = await getAuthToken();
-              const res = await fetch(`${import.meta.env.VITE_API_URL}/api/checkin/verify`, {
+              const res = await fetch(`${getApiUrl()}/api/checkin/verify`, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
