@@ -175,11 +175,15 @@ export default function MyTicketsPage() {
                   >
                     <div className="flex gap-4 items-center">
                       <div className="hidden sm:block w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-outline-variant">
-                        {group.coverImage ? (
-                          <img src={group.coverImage} alt={group.concertTitle} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full bg-surface-container flex items-center justify-center text-outline-variant"><Ticket size={24} /></div>
-                        )}
+                        <img 
+                          src={group.coverImage || '/fallback-concert.png'} 
+                          alt={group.concertTitle} 
+                          className="w-full h-full object-cover" 
+                          onError={(e) => {
+                            e.target.onerror = null;
+                            e.target.src = '/fallback-concert.png';
+                          }}
+                        />
                       </div>
                       <div>
                         <h3 className="font-sora text-lg font-bold text-on-surface line-clamp-1">{group.concertTitle}</h3>

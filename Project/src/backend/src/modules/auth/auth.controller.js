@@ -383,8 +383,7 @@ exports.forgotPassword = async (req, res) => {
   try {
     const user = await User.findOne({ where: { email: email.toLowerCase().trim() } });
     if (!user) {
-      // Return success even if user not found to prevent email enumeration
-      return res.json({ message: 'Nếu email tồn tại trong hệ thống, hướng dẫn khôi phục mật khẩu sẽ được gửi đến hộp thư của bạn.' });
+      return res.status(404).json({ error: 'Email không tồn tại trong hệ thống.' });
     }
 
     // Generate a reset token valid for 15 minutes
@@ -404,7 +403,7 @@ exports.forgotPassword = async (req, res) => {
     });
 
     return res.json({
-      message: 'If the email exists in the system, password reset instructions will be sent.'
+      message: 'Hướng dẫn khôi phục mật khẩu đã được gửi đến hộp thư của bạn.'
     });
 
   } catch (err) {

@@ -166,19 +166,30 @@ const emailWorker = new Worker('email-queue', async (job) => {
   console.log(`[Email Worker] Processing job ${job.id}: Send email to ${email}`);
 
   try {
-    if (!process.env.EMAIL_WEBHOOK_URL) {
-      throw new Error('EMAIL_WEBHOOK_URL is not configured.');
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+      throw new Error('SMTP_USER or SMTP_PASS is not configured.');
     }
 
-    const response = await fetch(process.env.EMAIL_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, subject, content })
+    const nodemailer = require('nodemailer');
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: parseInt(process.env.SMTP_PORT || '587', 10),
+      secure: process.env.SMTP_PORT === '465', // true for 465, false for other ports
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
+      }
     });
 
-    if (!response.ok) {
-      throw new Error(`Email provider returned HTTP ${response.status}`);
-    }
+    const mailOptions = {
+      from: `"TicketBox" <${process.env.SMTP_USER}>`,
+      to: email,
+      subject: subject,
+      text: content
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    console.log(`[Email Worker] Email sent to ${email}: ${info.messageId}`);
 
     return { success: true };
   } catch (err) {

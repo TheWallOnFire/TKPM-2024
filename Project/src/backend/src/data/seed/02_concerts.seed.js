@@ -37,13 +37,18 @@ const VENUES = [
 
 const GENRES = ['Pop', 'Rap', 'Hip Hop', 'Ballad', 'Indie', 'R&B', 'EDM', 'Rock'];
 
-const IMAGES = [
-  'https://images.unsplash.com/photo-1540520857313-2d2c1840cb0d?q=80&w=2070',
-  'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?q=80&w=2070',
-  'https://images.unsplash.com/photo-1493225457124-a1a2a5f5f4a7?q=80&w=2070',
-  'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?q=80&w=2070',
-  'https://images.unsplash.com/photo-1470229722913-7c092bb5ace1?q=80&w=2070'
-];
+const fs = require('fs');
+const path = require('path');
+
+let IMAGES = [];
+try {
+  const imagesPath = path.join(__dirname, 'concert_images.json');
+  IMAGES = JSON.parse(fs.readFileSync(imagesPath, 'utf8'));
+} catch (err) {
+  console.error('Lỗi khi đọc file concert_images.json:', err.message);
+  IMAGES = ['https://placehold.co/600x400/121214/FFFFFF/png?text=TicketBox+Concert'];
+}
+
 
 const STATUSES = ['PUBLISHED', 'PUBLISHED', 'COMPLETED', 'DRAFT', 'CANCELLED', 'PUBLISHED', 'PUBLISHED'];
 

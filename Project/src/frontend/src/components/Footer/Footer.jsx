@@ -66,12 +66,12 @@ export default function Footer() {
 
           {/* Explore */}
           <div>
-            <h4 className="font-sora text-base font-bold text-on-surface mb-6">{t('footer.explore') || 'Explore'}</h4>
+            <h4 className="font-sora text-base font-bold text-on-surface mb-6">{t('footer.explore')}</h4>
             <div className="flex flex-col gap-4">
-              <Link to="/concerts" className="text-sm text-on-surface-variant hover:text-primary transition-colors flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-primary opacity-0 group-hover:opacity-100 transition-opacity"></span>{t('footer.activeConcerts')}</Link>
+              <Link to="/concerts" className="text-sm text-on-surface-variant hover:text-primary transition-colors flex items-center gap-2">{t('footer.activeConcerts')}</Link>
               <Link to="/artists" className="text-sm text-on-surface-variant hover:text-primary transition-colors flex items-center gap-2">{t('nav.artists')}</Link>
               <Link to="/my-tickets" className="text-sm text-on-surface-variant hover:text-primary transition-colors flex items-center gap-2">{t('footer.myTickets')}</Link>
-              <a href="#" className="text-sm text-on-surface-variant hover:text-primary transition-colors flex items-center gap-2">{t('footer.venues') || 'Venues'}</a>
+              <a href="#" className="text-sm text-on-surface-variant hover:text-primary transition-colors flex items-center gap-2">{t('footer.venues')}</a>
             </div>
           </div>
 

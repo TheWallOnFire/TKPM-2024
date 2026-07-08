@@ -3,6 +3,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import authService from '../../services/authService';
 import Button from '../../components/Button/Button';
+import Input from '../../components/Input/Input';
 import { User, Mail, Phone, Ticket, MapPin, Pencil, Save, X, Lock, CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -20,7 +21,13 @@ export default function ProfilePage() {
   // Password change state
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [pwErrors, setPwErrors] = useState({});
   const [pwSaving, setPwSaving] = useState(false);
+
+  const isValidPassword = (pwd) => {
+    const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+    return regex.test(pwd);
+  };
 
   const getRoleBadgeClass = () => {
     if (role === 'CHECKER') return 'bg-secondary-container text-on-secondary-container text-secondary border-secondary';
@@ -78,10 +85,14 @@ export default function ProfilePage() {
 
   const handleChangePassword = async () => {
     if (pwSaving) return;
-    if (pwForm.newPassword !== pwForm.confirmPassword) {
-      toast.error(t('profile.passwordMismatch'));
-      return;
-    }
+    
+    const e = {};
+    if (!isValidPassword(pwForm.newPassword)) e.newPassword = t('auth.error.passwordComplexity');
+    if (pwForm.newPassword !== pwForm.confirmPassword) e.confirmPassword = t('auth.error.passwordMismatch');
+    
+    setPwErrors(e);
+    if (Object.keys(e).length > 0) return;
+
     setPwSaving(true);
     try {
       await authService.changePassword({
@@ -91,6 +102,7 @@ export default function ProfilePage() {
       toast.success(t('profile.passwordSuccess'));
       setShowPasswordForm(false);
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setPwErrors({});
     } catch (err) {
       toast.error(t(err.message) || t('profile.passwordError'));
     } finally {
@@ -350,33 +362,32 @@ export default function ProfilePage() {
 
               {showPasswordForm && (
                 <div className="px-8 pb-8 space-y-4 border-t border-outline-variant pt-6">
-                  <div>
-                    <label className="text-xs font-bold text-outline-variant uppercase tracking-widest mb-2 block">{t('profile.currentPassword')}</label>
-                    <input
-                      type="password"
-                      value={pwForm.currentPassword}
-                      onChange={e => setPwForm({ ...pwForm, currentPassword: e.target.value })}
-                      className="w-full bg-background border border-outline-variant rounded-xl px-4 py-3 text-on-surface font-medium focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-outline-variant uppercase tracking-widest mb-2 block">{t('profile.newPassword')}</label>
-                    <input
-                      type="password"
-                      value={pwForm.newPassword}
-                      onChange={e => setPwForm({ ...pwForm, newPassword: e.target.value })}
-                      className="w-full bg-background border border-outline-variant rounded-xl px-4 py-3 text-on-surface font-medium focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-outline-variant uppercase tracking-widest mb-2 block">{t('profile.confirmPassword')}</label>
-                    <input
-                      type="password"
-                      value={pwForm.confirmPassword}
-                      onChange={e => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
-                      className="w-full bg-background border border-outline-variant rounded-xl px-4 py-3 text-on-surface font-medium focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all"
-                    />
-                  </div>
+                  <Input 
+                    label={t('profile.currentPassword')} 
+                    type="password" 
+                    icon={Lock} 
+                    id="currentPassword"
+                    value={pwForm.currentPassword} 
+                    onChange={e => setPwForm({ ...pwForm, currentPassword: e.target.value })} 
+                  />
+                  <Input 
+                    label={t('profile.newPassword')} 
+                    type="password" 
+                    icon={Lock} 
+                    id="newPassword"
+                    value={pwForm.newPassword} 
+                    error={pwErrors.newPassword}
+                    onChange={e => setPwForm({ ...pwForm, newPassword: e.target.value })} 
+                  />
+                  <Input 
+                    label={t('profile.confirmPassword')} 
+                    type="password" 
+                    icon={Lock} 
+                    id="confirmPassword"
+                    value={pwForm.confirmPassword} 
+                    error={pwErrors.confirmPassword}
+                    onChange={e => setPwForm({ ...pwForm, confirmPassword: e.target.value })} 
+                  />
                   <Button
                     onClick={handleChangePassword}
                     disabled={!pwForm.currentPassword || !pwForm.newPassword}

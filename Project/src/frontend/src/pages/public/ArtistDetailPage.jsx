@@ -116,11 +116,15 @@ export default function ArtistDetailPage() {
                     <div className="relative aspect-[4/3] bg-surface-container-high flex items-center justify-center overflow-hidden">
                       <div className="absolute inset-0 bg-gradient-to-t from-[#121214] to-transparent opacity-80 z-10" />
                       
-                      {concert.cover_image ? (
-                        <img src={concert.cover_image} alt={concert.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0" />
-                      ) : (
-                        <div className="text-6xl group-hover:scale-110 transition-transform duration-500 z-0">🎵</div>
-                      )}
+                      <img 
+                        src={concert.cover_image || '/fallback-concert.png'} 
+                        alt={concert.title} 
+                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0" 
+                        onError={(e) => {
+                          e.target.onerror = null;
+                          e.target.src = '/fallback-concert.png';
+                        }}
+                      />
                       
                       {!isPublished && (
                         <div className="absolute inset-0 bg-black/60 z-20 flex items-center justify-center">

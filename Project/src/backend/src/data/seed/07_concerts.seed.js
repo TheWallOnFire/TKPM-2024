@@ -1,13 +1,19 @@
-function getRandomDate(start, end) {
-  return new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
-}
 
 async function seedConcerts(prisma, users, venues) {
+  const fs = require('fs');
+  const path = require('path');
+  
   console.log('⏳ Đang nạp 40 Concerts đa dạng trạng thái...');
-  const IMAGES = [
-    'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?q=80&w=2070',
-    'https://images.unsplash.com/photo-1470229722913-7c092bb5ace1?q=80&w=2070'
-  ];
+  
+  // Load images from JSON file
+  let IMAGES = [];
+  try {
+    const imagesPath = path.join(__dirname, 'concert_images.json');
+    IMAGES = JSON.parse(fs.readFileSync(imagesPath, 'utf8'));
+  } catch (err) {
+    console.error('Lỗi khi đọc file concert_images.json:', err.message);
+    IMAGES = ['https://placehold.co/600x400/121214/FFFFFF/png?text=TicketBox+Concert'];
+  }
 
   const created = [];
   for (let i = 1; i <= 40; i++) {

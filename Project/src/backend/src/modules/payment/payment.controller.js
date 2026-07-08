@@ -1,5 +1,45 @@
-const { Order, OrderItem, TicketType, sequelize } = require('../../models');
+const { Order, OrderItem, TicketType, sequelize, User, UserProfile, Ticket } = require('../../models');
+const { emailQueue } = require('../../config/queue');
+const crypto = require('crypto');
 const Redis = require('ioredis');
+
+async function sendPostPurchaseEmail(order) {
+  try {
+    const user = await User.findByPk(order.userId, {
+      include: [{ model: UserProfile, as: 'profile' }]
+    });
+
+    if (user && user.email) {
+      const userName = user.profile?.fullName || 'Khách hàng';
+      const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
+      let qrContent = '\n\nVui lòng đăng nhập vào ứng dụng TicketBox để kiểm tra và lấy mã QR Code vào cửa.';
+
+      if (totalQuantity === 1) {
+        const ticketItem = order.items[0];
+        const qrCode = crypto.randomUUID();
+        
+        await Ticket.create({
+          orderId: order.id,
+          ticketTypeId: ticketItem.ticketTypeId,
+          userId: order.userId,
+          qrCode: qrCode,
+          status: 'VALID'
+        });
+        
+        qrContent = `\n\nVui lòng mang theo mã QR sau đây để check-in tại cửa:\nQR CODE: ${qrCode}`;
+      }
+
+      await emailQueue.add('send-ticket-email', {
+        email: user.email,
+        subject: `[TicketBox] Xác nhận thanh toán thành công - Đơn hàng #${order.id.substring(0, 8)}`,
+        content: `Xin chào ${userName},\n\nCảm ơn bạn đã mua vé. Đơn hàng #${order.id.substring(0, 8)} trị giá ${parseFloat(order.totalAmount).toLocaleString('vi-VN')}đ đã được thanh toán thành công.${qrContent}\n\nChúc bạn một sự kiện vui vẻ!`
+      });
+      console.log(`[Payment] Queued purchase email for order ${order.id}`);
+    }
+  } catch (err) {
+    console.error(`[Payment] Failed to send email for order ${order.id}:`, err);
+  }
+}
 
 const redisHost = process.env.REDIS_HOST || 'localhost';
 const redisPort = parseInt(process.env.REDIS_PORT || '6379', 10);
@@ -68,8 +108,9 @@ exports.handleWebhook = async (req, res) => {
       await transaction.commit();
       console.log(`[Payment Webhook] Order ${orderId} marked as PAID.`);
 
-
-
+      // Send the post-purchase email asynchronously
+      sendPostPurchaseEmail(order).catch(console.error);
+      
       const io = req.app.get('io');
       if (io) {
         for (const item of order.items) {
@@ -226,7 +267,8 @@ exports.validateReturn = async (req, res) => {
 
       await transaction.commit();
 
-
+      // Send the post-purchase email asynchronously
+      sendPostPurchaseEmail(order).catch(console.error);
 
       return res.json({ success: true, message: '3-Layer Validation Passed. Order is PAID.', order });
 

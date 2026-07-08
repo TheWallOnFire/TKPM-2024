@@ -284,11 +284,15 @@ export default function ConcertsPage() {
                       <div className="relative aspect-[4/3] bg-surface-container-high flex items-center justify-center overflow-hidden">
                         <div className="absolute inset-0 bg-gradient-to-t from-[#121214] to-transparent opacity-80 z-10" />
                         
-                        {concert.coverImage || concert.bannerUrl ? (
-                            <img src={concert.coverImage || concert.bannerUrl} alt={concert.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0" />
-                        ) : (
-                            <div className="text-6xl group-hover:scale-110 transition-transform duration-500 z-0">🎵</div>
-                        )}
+                        <img 
+                          src={concert.coverImage || concert.bannerUrl || '/fallback-concert.png'} 
+                          alt={concert.title} 
+                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 z-0" 
+                          onError={(e) => {
+                            e.target.onerror = null;
+                            e.target.src = '/fallback-concert.png';
+                          }}
+                        />
                         <div className="absolute inset-0 bg-gradient-to-tr from-primary-container to-transparent z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
                         <div className="absolute top-4 left-4 z-20 flex gap-2 flex-wrap max-w-[80%]">
