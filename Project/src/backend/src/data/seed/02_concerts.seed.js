@@ -133,8 +133,9 @@ async function seedConcerts(prisma, adminUser, organizer) {
         available_tickets: availableTickets,
         ticket_types: {
           create: [
-            { name: 'GA', price: minPrice, total_quantity: Math.floor(totalTickets * 0.7), remaining_quantity: status === 'COMPLETED' ? 0 : Math.floor(totalTickets * 0.7), max_per_user: 4, zone_id: 'ZONE_GA', benefits: 'Khu vực đứng chung' },
-            { name: 'VIP', price: minPrice + (maxPrice - minPrice) / 2, total_quantity: Math.floor(totalTickets * 0.2), remaining_quantity: status === 'COMPLETED' ? 0 : Math.floor(totalTickets * 0.2), max_per_user: 2, zone_id: 'ZONE_VIP_LEFT', benefits: 'Khu vực sát sân khấu, ưu tiên check-in' },
+            { name: 'GA', price: minPrice, total_quantity: Math.floor(totalTickets * 0.6), remaining_quantity: status === 'COMPLETED' ? 0 : Math.floor(totalTickets * 0.6), max_per_user: 4, zone_id: 'ZONE_GA', benefits: 'Khu vực đứng chung' },
+            { name: 'VIP Left', price: minPrice + (maxPrice - minPrice) / 2, total_quantity: Math.floor(totalTickets * 0.15), remaining_quantity: status === 'COMPLETED' ? 0 : Math.floor(totalTickets * 0.15), max_per_user: 2, zone_id: 'ZONE_VIP_LEFT', benefits: 'Khu vực VIP bên trái' },
+            { name: 'VIP Right', price: minPrice + (maxPrice - minPrice) / 2, total_quantity: Math.floor(totalTickets * 0.15), remaining_quantity: status === 'COMPLETED' ? 0 : Math.floor(totalTickets * 0.15), max_per_user: 2, zone_id: 'ZONE_VIP_RIGHT', benefits: 'Khu vực VIP bên phải' },
             { name: 'SVIP', price: maxPrice, total_quantity: Math.floor(totalTickets * 0.1), remaining_quantity: status === 'COMPLETED' ? 0 : Math.floor(totalTickets * 0.1), max_per_user: 2, zone_id: 'ZONE_SVIP', benefits: 'Khu vực ngay giữa sân khấu, vé VIP LOUNGE, quà tặng độc quyền' }
           ]
         },

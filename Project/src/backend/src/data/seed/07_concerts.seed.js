@@ -1,3 +1,28 @@
+const LAYOUT = {
+  name: 'Standard',
+  svg: `<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg">
+  <rect width="800" height="600" fill="#f0f0f0"/>
+  <path d="M 200 50 Q 400 100 600 50 L 600 10 L 200 10 Z" fill="#333" />
+  <text x="400" y="40" font-family="Arial" font-size="20" font-weight="bold" fill="#fff" text-anchor="middle">SÂN KHẤU</text>
+  <rect id="ZONE_SVIP" x="300" y="140" width="200" height="60" rx="10" fill="#ec4899" stroke="#be185d" stroke-width="2" cursor="pointer"/>
+  <text x="400" y="175" font-family="Arial" font-size="20" font-weight="bold" fill="#fff" text-anchor="middle" pointer-events="none">SVIP</text>
+  <rect id="ZONE_VIP" x="300" y="220" width="200" height="80" rx="10" fill="#f59e0b" stroke="#b45309" stroke-width="2" cursor="pointer"/>
+  <text x="400" y="265" font-family="Arial" font-size="20" font-weight="bold" fill="#fff" text-anchor="middle" pointer-events="none">VIP</text>
+  <rect id="ZONE_CAT1" x="100" y="140" width="180" height="160" rx="10" fill="#06b6d4" stroke="#0e7490" stroke-width="2" cursor="pointer"/>
+  <text x="190" y="225" font-family="Arial" font-size="20" font-weight="bold" fill="#fff" text-anchor="middle" pointer-events="none">CAT 1</text>
+  <rect id="ZONE_CAT2" x="520" y="140" width="180" height="160" rx="10" fill="#10b981" stroke="#047857" stroke-width="2" cursor="pointer"/>
+  <text x="610" y="225" font-family="Arial" font-size="20" font-weight="bold" fill="#fff" text-anchor="middle" pointer-events="none">CAT 2</text>
+  <rect id="ZONE_GA" x="100" y="320" width="600" height="130" rx="10" fill="#8b5cf6" stroke="#5b21b6" stroke-width="2" cursor="pointer"/>
+  <text x="400" y="390" font-family="Arial" font-size="24" font-weight="bold" fill="#fff" text-anchor="middle" pointer-events="none">Khu Vực GA</text>
+</svg>`,
+  zones: [
+    { id: 'SVIP', label: 'SVIP', d: 'M 300 140 L 500 140 L 500 200 L 300 200 Z', color: '#ec4899', textY: 170 },
+    { id: 'VIP', label: 'VIP', d: 'M 300 220 L 500 220 L 500 300 L 300 300 Z', color: '#f59e0b', textY: 260 },
+    { id: 'CAT1', label: 'CAT 1', d: 'M 100 140 L 280 140 L 280 300 L 100 300 Z', color: '#06b6d4', textY: 220 },
+    { id: 'CAT2', label: 'CAT 2', d: 'M 520 140 L 700 140 L 700 300 L 520 300 Z', color: '#10b981', textY: 220 },
+    { id: 'GA', label: 'GA', d: 'M 100 320 L 700 320 L 700 450 L 100 450 Z', color: '#8b5cf6', textY: 385 }
+  ]
+};
 
 async function seedConcerts(prisma, users, venues) {
   const fs = require('fs');
@@ -99,20 +124,22 @@ async function seedConcerts(prisma, users, venues) {
       endTime = new Date(eventDate.getTime() + 3600000 * 3);
     }
 
+
     created.push(await prisma.concerts.create({
       data: {
         title: `Live Concert Đỉnh Cao Số ${i}`,
-        description: `Đây là một sự kiện âm nhạc không thể bỏ lỡ số ${i}.${descriptionExt}`,
-        venue_id: venue.id,
+        description: `Đây là một sự kiện âm nhạc không thể bỏ lỡ số ${i}.${descriptionExt} (Setup: ${LAYOUT.name})`,
+        venues: { connect: { id: venue.id } },
         event_date: eventDate,
         doors_open: new Date(eventDate.getTime() - 7200000),
         cover_image: image,
-        seat_map_svg: '<svg viewBox="0 0 800 600"><rect width="800" height="600" fill="#f0f0f0"/></svg>',
+        seat_map_svg: LAYOUT.svg,
+        seat_map_config: { zones: LAYOUT.zones },
         status: status,
         sale_start_date: saleStartDate,
         sale_end_date: saleEndDate,
         end_time: endTime,
-        created_by: creator
+        users: { connect: { id: creator } }
       }
     }));
   }

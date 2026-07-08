@@ -12,13 +12,7 @@ const ZONES = [
 const STAGE_PATH = 'M 300 60 Q 400 30 500 60 L 520 100 Q 400 80 280 100 Z';
 
 function normalizeZone(value = '') {
-  const upper = String(value).toUpperCase();
-  if (upper.includes('SVIP') || upper.includes('VVIP')) return 'SVIP';
-  if (upper.includes('VIP')) return 'VIP';
-  if (upper.includes('CAT1') || upper.includes('CAT 1')) return 'CAT1';
-  if (upper.includes('CAT2') || upper.includes('CAT 2')) return 'CAT2';
-  if (upper.includes('GA')) return 'GA';
-  return upper.replace(/^ZONE_/, '').replace(/[^A-Z0-9]/g, '');
+  return String(value).replace(/^ZONE_/, '').toUpperCase();
 }
 
 function formatCurrency(value) {
@@ -44,7 +38,7 @@ function buildConfiguredZones(config) {
       id: normalizeZone(zone.id || zone.label || fallback.id),
       label: zone.label || zone.id || fallback.label,
       color: zone.color || fallback.color,
-      d: zone.d || `M ${left + inset} ${y} L ${right - inset} ${y} L ${right} ${y + 52} L ${left} ${y + 52} Z`,
+      d: zone.d || fallback.d || `M ${left + inset} ${y} L ${right - inset} ${y} L ${right} ${y + 52} L ${left} ${y + 52} Z`,
       textY: zone.textY || y + 32
     };
   });
@@ -57,7 +51,7 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, 
   const zones = buildConfiguredZones(seatMapConfig);
 
   const getZoneInfo = (zoneId) => {
-    const matching = ticketTypes.filter(tt => normalizeZone(tt.name || tt.type || tt.zoneId) === zoneId);
+    const matching = ticketTypes.filter(tt => normalizeZone(tt.zoneId || tt.zone_id || tt.name || tt.type) === zoneId);
     console.log('getZoneInfo for', zoneId, 'found:', matching, 'from ticketTypes:', ticketTypes);
     if (!matching.length) return undefined;
     return {
@@ -124,10 +118,10 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, 
               >
                 <path
                   d={zone.d}
-                  fill={isUnavailable ? '#2a2a3a' : `url(#grad-${zone.id})`}
+                  fill={isUnavailable ? '#2a2a3a' : (isHovered || isSelected) ? zone.color : `url(#grad-${zone.id})`}
                   stroke={isSelected ? 'white' : zone.color}
                   strokeWidth={isSelected ? 3 : isHovered ? 2 : 1}
-                  opacity={isUnavailable ? 0.4 : isHovered ? 1 : 0.8}
+                  opacity={isUnavailable ? 0.4 : isSelected ? 1 : isHovered ? 0.9 : 0.8}
                   className="transition-all duration-300"
                 />
                 <text
@@ -156,7 +150,7 @@ export default function SeatMap({ ticketTypes = [], selectedType, onSelectZone, 
 
         {hoveredZone && (
           <div
-            className="absolute pointer-events-none bg-surface-container/95 backdrop-blur-md text-on-surface p-3 rounded-xl border border-outline-variant shadow-xl z-10 w-52 transition-all"
+            className="absolute pointer-events-none bg-surface p-3 rounded-xl border border-outline-variant shadow-2xl z-10 w-52 transition-all"
             style={{ left: tooltipPos.x, top: tooltipPos.y, transform: 'translate(-50%, -100%)' }}
           >
             {(() => {

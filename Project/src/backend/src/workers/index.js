@@ -185,7 +185,8 @@ const emailWorker = new Worker('email-queue', async (job) => {
       from: `"TicketBox" <${process.env.SMTP_USER}>`,
       to: email,
       subject: subject,
-      text: content
+      text: content,
+      html: job.data.html || content.replace(/\n/g, '<br>')
     };
 
     const info = await transporter.sendMail(mailOptions);

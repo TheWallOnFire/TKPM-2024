@@ -226,6 +226,20 @@ export default function PendingOrderPage() {
                <span className="text-outline-variant font-medium">{t('pending.orderTime')}</span>
                <span className="font-mono text-sm text-right">{formatDateRaw(order.createdAt)}</span>
              </div>
+             
+             {order.items && order.items.length > 0 && (
+               <div className="mt-4 pt-4 border-t border-outline-variant">
+                 <span className="text-outline-variant font-medium block mb-2">Chi tiết vé</span>
+                 <div className="space-y-2">
+                   {order.items.map((item, idx) => (
+                     <div key={idx} className="flex justify-between items-center text-sm">
+                       <span className="text-on-surface">Vé {item.TicketType?.name || 'Thường'}</span>
+                       <span className="font-bold">x{item.quantity}</span>
+                     </div>
+                   ))}
+                 </div>
+               </div>
+             )}
           </div>
 
           {order.status === 'PENDING' && !isExpired && (

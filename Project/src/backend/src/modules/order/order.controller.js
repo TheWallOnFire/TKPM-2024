@@ -425,7 +425,11 @@ exports.getOrder = async (req, res) => {
     const order = await Order.findOne({
       where: userId ? { id, userId } : { id, userId: null },
       include: [
-        { model: OrderItem, as: 'items' },
+        { 
+          model: OrderItem, 
+          as: 'items',
+          include: [{ model: TicketType, attributes: ['name'] }]
+        },
         {
           model: Concert,
           attributes: ['id', 'title', 'eventDate', 'coverImage'],

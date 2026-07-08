@@ -41,7 +41,7 @@ export default function ConcertDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  const { addToCart } = useCart();
+  const { cart, addToCart } = useCart();
   const { ticketUpdates } = useSocket(id);
   const { t, locale } = useLanguage();
   const ticketRef = useRef(null);
@@ -122,7 +122,10 @@ export default function ConcertDetailPage() {
   };
 
   const selectedTicket = concert?.ticketTypes?.find(tt => tt.id === selectedType);
-  const maxQty = selectedTicket ? Math.min(selectedTicket.maxPerUser || 4, selectedTicket.remainingQuantity) : 0;
+  const cartItem = cart?.items?.find(item => item.id === selectedTicket?.id);
+  const alreadyInCart = cartItem ? cartItem.quantity : 0;
+  const maxAllowed = selectedTicket ? (selectedTicket.maxPerUser || 4) : 0;
+  const maxQty = selectedTicket ? Math.max(0, Math.min(maxAllowed - alreadyInCart, selectedTicket.remainingQuantity)) : 0;
 
   const handleSelectZone = (zoneId) => {
     setSelectedType(zoneId);
@@ -358,13 +361,18 @@ export default function ConcertDetailPage() {
                   </div>
 
                   <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                    <Button fullWidth size="lg" variant="outline" loading={addingToCart} onClick={handleAddToCart} className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
+                    <Button fullWidth size="lg" variant="outline" loading={addingToCart} onClick={handleAddToCart} disabled={maxQty === 0} className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.1)] whitespace-nowrap">
                       <ShoppingCart size={20} className="mr-2" /> {t('concert.addCart')}
                     </Button>
-                    <Button fullWidth size="lg" loading={buyingNow} onClick={handleBuy} id="buy-ticket-btn" className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
+                    <Button fullWidth size="lg" loading={buyingNow} onClick={handleBuy} id="buy-ticket-btn" disabled={maxQty === 0} className="min-h-[56px] justify-center shadow-[0_0_20px_rgba(157,0,255,0.3)] whitespace-nowrap">
                       <Ticket size={20} className="mr-2" /> {t('concert.buyTicket')}
                     </Button>
                   </div>
+                  {maxQty === 0 && alreadyInCart > 0 && (
+                    <p className="text-center text-xs text-error mt-4 font-medium tracking-wider">
+                      Bạn đã đạt giới hạn mua vé cho loại này.
+                    </p>
+                  )}
                   <p className="text-center text-xs text-outline-variant mt-4 font-medium uppercase tracking-wider">{t('concert.detail.noRefundWarning')}</p>
                 </>
               ) : (

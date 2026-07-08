@@ -1,4 +1,4 @@
-const { Order, OrderItem, TicketType, sequelize, User, UserProfile, Ticket } = require('../../models');
+const { Order, OrderItem, TicketType, Concert, sequelize, User, UserProfile, Ticket } = require('../../models');
 const { emailQueue } = require('../../config/queue');
 const crypto = require('crypto');
 const Redis = require('ioredis');
@@ -14,6 +14,16 @@ async function sendPostPurchaseEmail(order) {
       const totalQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
       let qrContent = '\n\nVui lòng đăng nhập vào ứng dụng TicketBox để kiểm tra và lấy mã QR Code vào cửa.';
 
+      const orderIdShort = order.id.substring(0, 8);
+      const amountStr = parseFloat(order.totalAmount).toLocaleString('vi-VN');
+      
+      let htmlContent = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
+          <h2 style="color: #6441A5;">Xin chào ${userName},</h2>
+          <p>Cảm ơn bạn đã mua vé trên hệ thống TicketBox.</p>
+          <p>Đơn hàng <strong>#${orderIdShort}</strong> trị giá <strong>${amountStr}đ</strong> đã được thanh toán thành công.</p>
+      `;
+
       if (totalQuantity === 1) {
         const ticketItem = order.items[0];
         const qrCode = crypto.randomUUID();
@@ -27,12 +37,33 @@ async function sendPostPurchaseEmail(order) {
         });
         
         qrContent = `\n\nVui lòng mang theo mã QR sau đây để check-in tại cửa:\nQR CODE: ${qrCode}`;
+        htmlContent += `
+          <div style="background-color: #f8f9fa; padding: 20px; text-align: center; border-radius: 8px; margin: 20px 0; border: 1px solid #ddd;">
+            <p style="margin-top: 0; font-weight: bold; color: #444;">Vui lòng xuất trình mã QR này để check-in tại cửa:</p>
+            <img src="https://quickchart.io/qr?text=${qrCode}&size=300&margin=1" alt="QR Code" style="width: 250px; height: 250px; border-radius: 10px; border: 2px solid #ccc;" />
+            <p style="font-family: monospace; color: #666; font-size: 12px; margin-bottom: 0; margin-top: 10px;">${qrCode}</p>
+          </div>
+        `;
+      } else {
+        htmlContent += `
+          <div style="background-color: #f8f9fa; padding: 20px; text-align: center; border-radius: 8px; margin: 20px 0; border: 1px solid #ddd;">
+            <p style="margin: 0; font-weight: bold; color: #444;">Vui lòng đăng nhập vào ứng dụng TicketBox để kiểm tra và lấy mã QR Code vào cửa.</p>
+          </div>
+        `;
       }
+
+      htmlContent += `
+          <p>Chúc bạn có một trải nghiệm sự kiện tuyệt vời!</p>
+          <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+          <p style="font-size: 12px; color: #999; text-align: center;">TicketBox Team</p>
+        </div>
+      `;
 
       await emailQueue.add('send-ticket-email', {
         email: user.email,
-        subject: `[TicketBox] Xác nhận thanh toán thành công - Đơn hàng #${order.id.substring(0, 8)}`,
-        content: `Xin chào ${userName},\n\nCảm ơn bạn đã mua vé. Đơn hàng #${order.id.substring(0, 8)} trị giá ${parseFloat(order.totalAmount).toLocaleString('vi-VN')}đ đã được thanh toán thành công.${qrContent}\n\nChúc bạn một sự kiện vui vẻ!`
+        subject: `[TicketBox] Xác nhận thanh toán thành công - Đơn hàng #${orderIdShort}`,
+        content: `Xin chào ${userName},\n\nCảm ơn bạn đã mua vé. Đơn hàng #${orderIdShort} trị giá ${amountStr}đ đã được thanh toán thành công.${qrContent}\n\nChúc bạn một sự kiện vui vẻ!`,
+        html: htmlContent
       });
       console.log(`[Payment] Queued purchase email for order ${order.id}`);
     }
@@ -228,7 +259,17 @@ exports.validateReturn = async (req, res) => {
     const transaction = await sequelize.transaction();
     try {
       const order = await Order.findByPk(orderId, {
-        include: [{ model: OrderItem, as: 'items' }],
+        include: [
+          { 
+            model: OrderItem, 
+            as: 'items',
+            include: [{ model: TicketType, attributes: ['name'] }]
+          },
+          {
+            model: Concert,
+            attributes: ['id', 'title', 'eventDate', 'coverImage']
+          }
+        ],
         transaction
       });
 
@@ -243,7 +284,7 @@ exports.validateReturn = async (req, res) => {
         return res.status(400).json({ success: false, error: 'Layer 3: Payment amount mismatch.' });
       }
 
-      if (order.status === 'PAID') {
+      if (order.status === 'PAID' || order.status === 'SUCCESS') {
         // Already processed by webhook
         await transaction.rollback();
         return res.json({ success: true, message: 'Order was already processed by webhook', order });

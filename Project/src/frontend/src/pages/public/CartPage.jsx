@@ -31,12 +31,22 @@ export default function CartPage() {
         const newStockMap = { ...stockMap };
         const newConcertMap = { ...concertMap };
         for (const cid of concertIds) {
-          const concert = await concertService.getById(cid);
-          if (concert) {
-            newConcertMap[cid] = concert.title;
-            if (concert.ticketTypes) {
-              concert.ticketTypes.forEach(tt => {
-                newStockMap[tt.id] = tt.remainingQuantity;
+          try {
+            const concert = await concertService.getById(cid);
+            if (concert) {
+              newConcertMap[cid] = concert.title;
+              if (concert.ticketTypes) {
+                concert.ticketTypes.forEach(tt => {
+                  newStockMap[tt.id] = tt.remainingQuantity;
+                });
+              }
+            }
+          } catch (err) {
+            console.error(`Failed to fetch concert ${cid}`, err);
+            // If concert not found, remove its items from cart
+            if (err.response?.status === 404 || err.response?.data?.error?.includes('không tồn tại')) {
+              cart.filter(item => item.concertId === cid).forEach(item => {
+                removeFromCart(item.ticketTypeId);
               });
             }
           }

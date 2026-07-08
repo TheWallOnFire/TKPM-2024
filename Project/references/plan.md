@@ -5,10 +5,10 @@
     - reset password 
 - Payment gateway 
     - Integrate with VNPay
-- Artist bio AI summarie:
-    - Use GEMINI API to get artist bio from file
-    - Various format
-    - Auto complte and suggest content based on bio
+- [x] Artist bio AI summarie:
+    - [x] Use GEMINI API to get artist bio from file
+    - [x] Various format (Supported via PDF parsing)
+    - [x] Auto complte and suggest content based on bio (Integrated in Admin UI)
 - C4 Diagram
     - Level 1 – System Context
     - Level 2 – Container
