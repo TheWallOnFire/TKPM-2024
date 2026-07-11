@@ -80,8 +80,22 @@ exports.createOrder = async (req, res) => {
         order: existingOrder
       });
     }
+
+    // Check if user already has an active pending/validating order
+    const { Op } = require('sequelize');
+    const activeOrder = await Order.findOne({
+      where: {
+        userId,
+        status: ['PENDING', 'VALIDATING'],
+        idempotencyKey: { [Op.ne]: idempotencyKey }
+      }
+    });
+
+    if (activeOrder) {
+      return res.status(400).json({ error: 'Bạn đang có một đơn hàng chờ thanh toán. Vui lòng hoàn tất hoặc huỷ đơn hàng cũ trước khi tạo mới.' });
+    }
   } catch (err) {
-    console.error('[Order] Idempotency check error:', err);
+    console.error('[Order] Check existing/active order error:', err);
   }
 
   // Validate concert
@@ -564,6 +578,20 @@ exports.validateCart = async (req, res) => {
 
   const errors = [];
   try {
+    if (userId) {
+      const activeOrder = await Order.findOne({
+        where: {
+          userId,
+          status: ['PENDING', 'VALIDATING']
+        }
+      });
+
+      if (activeOrder) {
+        errors.push('Bạn đang có một đơn hàng chờ thanh toán. Vui lòng hoàn tất hoặc huỷ đơn hàng cũ trước khi tiếp tục.');
+        return res.status(400).json({ valid: false, errors });
+      }
+    }
+
     const requestedMap = {};
     for (const { ticketTypeId, quantity } of items) {
       if (!requestedMap[ticketTypeId]) requestedMap[ticketTypeId] = 0;

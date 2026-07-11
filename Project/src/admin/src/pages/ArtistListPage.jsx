@@ -46,13 +46,22 @@ export default function ArtistListPage() {
           <h1 className="text-2xl font-bold font-sora text-on-surface">{t('admin.artist.title', 'Quản lý Nghệ sĩ')}</h1>
           <p className="text-sm text-on-surface-variant">{t('admin.artist.subtitle', 'Thêm mới, chỉnh sửa và quản lý tiểu sử bằng AI.')}</p>
         </div>
-        <button
-          onClick={() => navigate('/admin/artists/new')}
-          className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-xl font-semibold hover:bg-primary/90 transition-colors shadow-sm"
-        >
-          <Plus size={18} />
-          Thêm Nghệ Sĩ
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => navigate('/admin/artists/presskit')}
+            className="flex items-center gap-2 px-4 py-2 bg-secondary text-on-secondary rounded-xl font-semibold hover:bg-secondary/90 transition-colors shadow-sm"
+          >
+            <Plus size={18} />
+            Load Presskit
+          </button>
+          <button
+            onClick={() => navigate('/admin/artists/new')}
+            className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-xl font-semibold hover:bg-primary/90 transition-colors shadow-sm"
+          >
+            <Plus size={18} />
+            Thêm Nghệ Sĩ
+          </button>
+        </div>
       </div>
 
       <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-sm">

@@ -18,6 +18,7 @@ import CheckerDetailPage from './pages/CheckerDetailPage';
 import OrderListPage from './pages/OrderListPage';
 import ArtistListPage from './pages/ArtistListPage';
 import ArtistFormPage from './pages/ArtistFormPage';
+import ArtistPresskitPage from './pages/ArtistPresskitPage';
 
 function ForbiddenPage() {
   return (
@@ -103,6 +104,7 @@ const router = createBrowserRouter([
       { path: 'orders', element: <OrderListPage /> },
       { path: 'artists', element: <ArtistListPage /> },
       { path: 'artists/new', element: <ArtistFormPage /> },
+      { path: 'artists/presskit', element: <ArtistPresskitPage /> },
       { path: 'artists/:id/edit', element: <ArtistFormPage /> },
     ],
   },

@@ -30,13 +30,11 @@ const options = {
 
 const breaker = new CircuitBreaker(createConfiguredGatewayLink, options);
 
-breaker.fallback(async (orderId, totalAmount, paymentMethod, err) => {
-  // Opossum passes arguments: (...args, err). So if we called breaker.fire(orderId, totalAmount, paymentMethod), 
-  // the args are orderId, totalAmount, paymentMethod, err.
-  // Wait, if err is the last argument, it's safer to just extract it from arguments.
-  const error = arguments[arguments.length - 1];
+breaker.fallback(async function(orderId, totalAmount, paymentMethod, err) {
+  // Opossum appends the error as the last argument after all original args
+  const error = err || arguments[arguments.length - 1];
   const method = paymentMethod || process.env.PAYMENT_PROVIDER || 'NONE';
-  console.warn(`[Payment Circuit Breaker] Payment unavailable. Reason: ${error.message}`);
+  console.warn(`[Payment Circuit Breaker] Payment unavailable. Reason: ${error?.message || error}`);
   return {
     status: 'UNAVAILABLE',
     provider: method,

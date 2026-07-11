@@ -2,6 +2,9 @@ const crypto = require('crypto');
 const PaymentGatewayInterface = require('./payment.interface');
 
 class MockGateway extends PaymentGatewayInterface {
+  constructor() {
+    super('MOCK');
+  }
   async createPaymentUrl(orderId, amount) {
     // Returns a route for the standalone mock gateway service
     const baseUrl = process.env.MOCK_GATEWAY_URL || 'http://localhost:4000';

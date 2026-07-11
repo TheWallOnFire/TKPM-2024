@@ -1,29 +1,30 @@
 const MockGateway = require('./mock.gateway');
-const MomoGateway = require('./momo.gateway');
 const VNPayGateway = require('./vnpay.gateway');
+const MomoGateway = require('./momo.gateway');
+const PaymentContext = require('./payment.context');
 
 const getPaymentGateway = (gatewayName) => {
-  // Determine which gateway to use
-  // Using environment variables or the passed string
+  let strategy;
 
-  // If USE_MOCK_PAYMENT is explicitly true, and the requested gateway is MOCK
-  // This allows testing in local development
+  // Support Mock gateway for local development
   if (process.env.USE_MOCK_PAYMENT === 'true' && gatewayName === 'MOCK') {
-    return new MockGateway();
-  }
-
-  // Support MoMo gateway
-  if (gatewayName === 'MOMO') {
-    return new MomoGateway();
-  }
-
+    strategy = new MockGateway();
+  } 
   // Support VNPay gateway
-  if (gatewayName === 'VNPAY') {
-    return new VNPayGateway();
+  else if (gatewayName === 'VNPAY') {
+    strategy = new VNPayGateway();
+  } 
+  // Support MoMo gateway
+  else if (gatewayName === 'MOMO') {
+    strategy = new MomoGateway();
+  }
+  // Default fallback if no match
+  else {
+    throw new Error(`Unsupported Payment Gateway: ${gatewayName}`);
   }
 
-  // Default fallback if no match
-  throw new Error(`Unsupported Payment Gateway: ${gatewayName}`);
+  // Return the configured Strategy wrapped in the Context to ensure error handling and unified interface
+  return new PaymentContext(strategy);
 };
 
 module.exports = {

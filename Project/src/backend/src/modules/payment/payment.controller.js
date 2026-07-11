@@ -77,7 +77,12 @@ const redisPort = parseInt(process.env.REDIS_PORT || '6379', 10);
 const redis = new Redis({ host: redisHost, port: redisPort });
 
 exports.handleWebhook = async (req, res) => {
-  const { orderId, status, paymentRef, paymentMethod } = req.body;
+  const isMomo = !!req.body.partnerCode;
+  const orderId = req.body.orderId || req.body.vnp_TxnRef;
+  const status = isMomo ? (parseInt(req.body.resultCode) === 0 ? 'SUCCESS' : 'FAILED') : req.body.status;
+  const paymentRef = isMomo ? req.body.transId : req.body.paymentRef;
+  const paymentMethod = req.body.paymentMethod || (isMomo ? 'MOMO' : (req.body.vnp_TxnRef ? 'VNPAY' : 'MOCK'));
+
   console.log(`[Payment Webhook] Received Order: ${orderId}, Status: ${status}`);
 
   if (!orderId || !status) {
@@ -226,7 +231,12 @@ exports.markValidating = async (req, res) => {
 };
 
 exports.validateReturn = async (req, res) => {
-  const { orderId, amount, signature, paymentMethod } = req.body;
+  // Support both MOCK gateway keys, VNPay gateway keys, and MoMo keys
+  const orderId = req.body.orderId || req.body.vnp_TxnRef;
+  const signature = req.body.signature || req.body.vnp_SecureHash;
+  // vnp_Amount is multiplied by 100 on VNPay, so divide by 100
+  const amount = req.body.amount || (req.body.vnp_Amount ? parseInt(req.body.vnp_Amount) / 100 : undefined);
+  const paymentMethod = req.body.paymentMethod || (req.body.vnp_TxnRef ? 'VNPAY' : (req.body.partnerCode ? 'MOMO' : 'MOCK'));
 
   if (!orderId || !signature) {
     return res.status(400).json({ success: false, error: 'Missing required parameters on Return URL' });
@@ -240,21 +250,24 @@ exports.validateReturn = async (req, res) => {
     const provider = paymentMethod || process.env.PAYMENT_PROVIDER || 'MOCK';
     const gateway = getPaymentGateway(provider);
 
-    // Using the same webhook verification logic for the return URL payload
     if (!gateway.verifyWebhookSignature(req.body)) {
       return res.status(400).json({ success: false, error: 'Layer 1: Invalid Signature. Data may be tampered.' });
     }
 
-    // ---------------------------------------------------------
-    // Layer 2: Check Payment Status directly with Gateway
-    // ---------------------------------------------------------
-    const gatewayStatus = await gateway.checkPaymentStatus(orderId);
-    if (!gatewayStatus || gatewayStatus.status !== 'SUCCESS') {
-      return res.status(400).json({ success: false, error: 'Layer 2: Gateway did not confirm this payment as successful.' });
+    // Determine if the payment was actually successful based on authentic payload
+    let isSuccessPayload = false;
+    const paymentRef = req.body.vnp_TransactionNo || req.body.transId || `txn_ret_${Date.now()}`;
+    
+    if (provider === 'VNPAY') {
+      isSuccessPayload = req.body.vnp_ResponseCode === '00';
+    } else if (provider === 'MOMO') {
+      isSuccessPayload = parseInt(req.body.resultCode) === 0;
+    } else {
+      isSuccessPayload = req.body.status === 'SUCCESS' || !req.body.status;
     }
 
     // ---------------------------------------------------------
-    // Layer 3: Database Integrity Check & Transaction Commit
+    // Layer 2: Database Integrity Check & Transaction Commit
     // ---------------------------------------------------------
     const transaction = await sequelize.transaction();
     try {
@@ -275,43 +288,78 @@ exports.validateReturn = async (req, res) => {
 
       if (!order) {
         await transaction.rollback();
-        return res.status(404).json({ success: false, error: 'Layer 3: Order not found in database.' });
+        return res.status(404).json({ success: false, error: 'Layer 2: Order not found in database.' });
       }
 
-      // Check amount matching
-      if (amount && parseInt(amount) !== parseInt(order.totalAmount)) {
-        await transaction.rollback();
-        return res.status(400).json({ success: false, error: 'Layer 3: Payment amount mismatch.' });
-      }
-
-      if (order.status === 'PAID' || order.status === 'SUCCESS') {
+      if (order.status === 'PAID' || order.status === 'SUCCESS' || order.status === 'CANCEL') {
         // Already processed by webhook
         await transaction.rollback();
-        return res.json({ success: true, message: 'Order was already processed by webhook', order });
+        return res.json({ 
+          success: order.status === 'PAID' || order.status === 'SUCCESS', 
+          message: 'Order was already processed by webhook', 
+          order 
+        });
       }
 
-      // Update to PAID
-      order.status = 'PAID';
-      order.paymentMethod = provider;
-      order.paidAt = new Date();
-      await order.save({ transaction });
+      // Check amount matching (only if it's a success payload)
+      if (isSuccessPayload && amount && parseInt(amount) !== parseInt(order.totalAmount)) {
+        await transaction.rollback();
+        return res.status(400).json({ success: false, error: 'Layer 2: Payment amount mismatch.' });
+      }
 
       const { Transaction } = require('../../models');
-      await Transaction.create({
-        orderId: order.id,
-        gateway: provider,
-        gatewayTransactionId: `txn_ret_${Date.now()}`,
-        amount: order.totalAmount,
-        status: 'SUCCESS',
-        payload: req.body
-      }, { transaction });
 
-      await transaction.commit();
+      if (isSuccessPayload) {
+        // Update to PAID
+        order.status = 'PAID';
+        order.paymentMethod = provider;
+        order.paymentRef = paymentRef;
+        order.paidAt = new Date();
+        await order.save({ transaction });
 
-      // Send the post-purchase email asynchronously
-      sendPostPurchaseEmail(order).catch(console.error);
+        await Transaction.create({
+          orderId: order.id,
+          gateway: provider,
+          gatewayTransactionId: paymentRef,
+          amount: order.totalAmount,
+          status: 'SUCCESS',
+          payload: req.body
+        }, { transaction });
 
-      return res.json({ success: true, message: '3-Layer Validation Passed. Order is PAID.', order });
+        await transaction.commit();
+
+        // Send the post-purchase email asynchronously
+        sendPostPurchaseEmail(order).catch(console.error);
+
+        return res.json({ success: true, message: 'Validation Passed. Order is PAID.', order });
+      } else {
+        // Payment failed or was canceled by user
+        order.status = 'CANCEL';
+        await order.save({ transaction });
+
+        await Transaction.create({
+          orderId: order.id,
+          gateway: provider,
+          gatewayTransactionId: paymentRef,
+          amount: order.totalAmount,
+          status: 'CANCEL',
+          payload: req.body
+        }, { transaction });
+
+        // Restore stock since payment failed
+        for (const item of order.items) {
+          const redisKey = `concert:${order.concertId}:ticket:${item.ticketTypeId}:stock`;
+          await redis.incrby(redisKey, item.quantity);
+
+          if (order.userId) {
+            const userLimitKey = `user:${order.userId}:concert:${order.concertId}:ticket:${item.ticketTypeId}:purchased`;
+            await redis.decrby(userLimitKey, item.quantity);
+          }
+        }
+
+        await transaction.commit();
+        return res.status(400).json({ success: false, error: 'Giao dịch bị huỷ hoặc thất bại trên cổng thanh toán.' });
+      }
 
     } catch (err) {
       if (transaction.finished !== 'commit' && transaction.finished !== 'rollback') {

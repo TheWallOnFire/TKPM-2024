@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars */
 /**
  * Interface definition for Payment Gateways
  * 
@@ -5,13 +6,17 @@
  * that documents the required contract for all payment gateway implementations.
  */
 class PaymentGatewayInterface {
+  constructor(providerName = 'UNKNOWN') {
+    this.providerName = providerName;
+  }
   /**
      * Creates a payment URL to redirect the user for checkout.
      * @param {string} orderId - The unique identifier of the order.
      * @param {number} amount - The total amount to be paid.
+     * @param {string} [orderInfo] - Optional information about the order.
      * @returns {Promise<string>} The payment URL.
      */
-  async createPaymentUrl(orderId, amount) {
+  async createPaymentUrl(orderId, amount, orderInfo) {
     throw new Error('Method "createPaymentUrl" must be implemented.');
   }
 

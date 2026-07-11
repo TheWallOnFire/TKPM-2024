@@ -25,37 +25,19 @@ export default function PendingOrderPage() {
   const validationAttempted = useRef(false);
 
   useEffect(() => {
-    const handleReturnUrl = async () => {
-      const searchParams = new URLSearchParams(location.search);
-      if (searchParams.toString().length > 0 && !validationAttempted.current) {
-        validationAttempted.current = true;
-        try {
-          // Put the order into VALIDATING state immediately
-          await orderService.markValidating(id);
-          setOrder(prev => prev ? { ...prev, status: 'VALIDATING' } : null);
-          
-          // Construct payload from search params
-          const payload = {};
-          for (const [key, value] of searchParams.entries()) {
-            payload[key] = value;
-          }
-
-          // Trigger 3-Layer backend validation
-          const result = await orderService.validateReturn(payload);
-          if (result.success) {
-            setOrder(result.order);
-            toast.success('Xác thực giao dịch thành công!');
-          }
-        } catch (err) {
-          toast.error(err.response?.data?.error || 'Xác thực giao dịch thất bại.');
-          setOrder(prev => prev ? { ...prev, status: 'CANCEL' } : null);
-        }
+    fetchOrder();
+    
+    const handlePageShow = (e) => {
+      if (e.persisted) {
+        setPayLoading(false);
+        payLockRef.current = false;
+        // Optionally refetch order to get latest status
+        fetchOrder();
       }
-      fetchOrder();
     };
-
-    handleReturnUrl();
-  }, [id, location.search]);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [id]);
 
   const fetchOrder = async () => {
     try {
@@ -112,9 +94,16 @@ export default function PendingOrderPage() {
     setPayLoading(true);
     let redirecting = false;
     try {
-      const result = await orderService.payOrder(id);
+      const methodToUse = order.paymentMethod || location.state?.paymentMethod || 'VNPAY';
+      const result = await orderService.payOrder(id, methodToUse);
       if (result.payment && result.payment.paymentUrl) {
-        window.open(result.payment.paymentUrl, '_blank');
+        if (methodToUse === 'MOCK') {
+          redirecting = true;
+          navigate('/process', { state: { paymentUrl: result.payment.paymentUrl, orderId: id } });
+        } else {
+          redirecting = true;
+          window.location.href = result.payment.paymentUrl;
+        }
       } else {
         toast.error(result.payment?.message || t('pending.error.paymentFailed'));
       }

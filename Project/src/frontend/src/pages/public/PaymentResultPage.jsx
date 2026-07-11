@@ -30,8 +30,52 @@ function Confetti() {
 export default function PaymentResultPage() {
   const { t } = useLanguage();
   const location = useLocation();
-  const data = location.state || {};
-  const isSuccess = data.status === 'success';
+  const [data, setData] = useState(location.state || {});
+  const [isSuccess, setIsSuccess] = useState(data.status === 'success');
+  const [loading, setLoading] = useState(false);
+  const validationAttempted = useRef(false);
+
+  useEffect(() => {
+    const handleReturn = async () => {
+      const searchParams = new URLSearchParams(location.search);
+      if (searchParams.toString().length > 0 && !validationAttempted.current) {
+        validationAttempted.current = true;
+        setLoading(true);
+        try {
+          const payload = {};
+          for (const [key, value] of searchParams.entries()) {
+            payload[key] = value;
+          }
+
+          // Import orderService dynamically or ensure it's available
+          const { default: orderService } = await import('../../services/orderService');
+          
+          const result = await orderService.validateReturn(payload);
+          if (result.success) {
+            setData({ status: 'success', message: 'Giao dịch thành công', totalAmount: result.order.totalAmount });
+            setIsSuccess(true);
+          } else {
+            setData({ status: 'failed', message: 'Giao dịch thất bại hoặc đã bị huỷ.' });
+            setIsSuccess(false);
+          }
+        } catch (err) {
+          setData({ 
+            status: 'failed', 
+            message: err.response?.data?.error || 'Xác thực giao dịch thất bại. Nếu bạn đã thanh toán, vui lòng chờ hệ thống cập nhật.' 
+          });
+          setIsSuccess(false);
+        } finally {
+          setLoading(false);
+        }
+      }
+    };
+
+    handleReturn();
+  }, [location.search]);
+
+  if (loading) {
+    return <div className="min-h-screen pt-32 flex justify-center"><div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">

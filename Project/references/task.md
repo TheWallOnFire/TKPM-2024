@@ -1,4 +1,0 @@
-- Lỗi
-    - Trang concert detail: mỗi vé cần hiện đúng số vé còn lại.
-    - Trang concert detail: khi thêm vé cần đảm bảo vé trong cart đang dưới số vé tối đa mà một người có thể mua đã được setup trong db (config của mỗi loại vé).
-    - Trang cart: Các vé trong cart không tìm thấy concert tương ứng và trả về {"error":"Concert không tồn tại."}

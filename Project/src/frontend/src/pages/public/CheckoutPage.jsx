@@ -28,6 +28,7 @@ export default function CheckoutPage() {
 
   const PAYMENT_METHODS = [
     { key: 'VNPAY', label: 'VNPAY', desc: t('checkout.paymentDescVnpay') || 'Thanh toán qua ví VNPAY hoặc Thẻ ngân hàng', icon: '💳', color: 'bg-primary-container text-on-primary-container text-primary' },
+    { key: 'MOMO', label: 'MoMo', desc: 'Thanh toán qua ví điện tử MoMo', icon: '📱', color: 'bg-[#A50064] text-white' },
     { key: 'MOCK', label: 'Thanh toán Mẫu (Test)', desc: 'Bỏ qua thanh toán, chuyển thẳng sang trạng thái chờ xác nhận', icon: '🧪', color: 'bg-secondary-container text-on-secondary-container text-secondary' },
   ];
 
@@ -101,31 +102,24 @@ export default function CheckoutPage() {
     if (!createdOrderId || paymentLockRef.current) return;
     paymentLockRef.current = true;
     setLoading(true);
-    let navigating = false;
-    try {
-      const result = await orderService.payOrder(createdOrderId, paymentMethod);
-      if (result.payment && result.payment.paymentUrl) {
-        if (paymentMethod === 'MOCK') {
-          navigating = true;
-          navigate('/process', { state: { paymentUrl: result.payment.paymentUrl, orderId: createdOrderId } });
-        } else {
-          window.open(result.payment.paymentUrl, '_blank');
-          navigating = true;
-          navigate(`/orders/pending/${createdOrderId}`);
-        }
-      } else {
-        navigating = true;
-        navigate(`/orders/pending/${createdOrderId}`);
-      }
-    } catch (err) {
-      toast.error(err.response?.data?.error || err.message || t('checkout.error.createOrderFailed'));
-    } finally {
-      if (!navigating) {
-        paymentLockRef.current = false;
-        setLoading(false);
-      }
-    }
+    
+    // Navigate directly to pending order page, passing the selected payment method
+    navigate(`/orders/pending/${createdOrderId}`, { 
+      replace: true,
+      state: { paymentMethod }
+    });
   };
+
+  useEffect(() => {
+    const handlePageShow = (e) => {
+      if (e.persisted) {
+        setLoading(false);
+        paymentLockRef.current = false;
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
 
   return (
     <div className="min-h-screen bg-background pt-24 pb-20 px-4">

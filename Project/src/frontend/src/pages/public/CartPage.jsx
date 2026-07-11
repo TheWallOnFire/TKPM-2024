@@ -9,6 +9,7 @@ import concertService from '../../services/concertService';
 import orderService from '../../services/orderService';
 import ticketService from '../../services/ticketService';
 import { useAuth } from '../../contexts/AuthContext';
+import toast from 'react-hot-toast';
 
 export default function CartPage() {
   const { cart, removeFromCart, updateQuantity, clearCart } = useCart();
@@ -44,7 +45,7 @@ export default function CartPage() {
           } catch (err) {
             console.error(`Failed to fetch concert ${cid}`, err);
             // If concert not found, remove its items from cart
-            if (err.response?.status === 404 || err.response?.data?.error?.includes('không tồn tại')) {
+            if (err.status === 404 || err.data?.error?.includes('không tồn tại') || err.message?.includes('không tồn tại')) {
               cart.filter(item => item.concertId === cid).forEach(item => {
                 removeFromCart(item.ticketTypeId);
               });
@@ -105,12 +106,12 @@ export default function CartPage() {
         }});
       }
     } catch (err) {
-      if (err.response && err.response.data && err.response.data.errors) {
-        alert(err.response.data.errors.join('\n'));
-      } else if (err.response && err.response.data && err.response.data.error) {
-        alert(err.response.data.error);
+      if (err.data && err.data.errors) {
+        toast.error(err.data.errors.join('\n'));
+      } else if (err.data && err.data.error) {
+        toast.error(err.data.error);
       } else {
-        alert('Có lỗi xảy ra khi kiểm tra giỏ hàng.');
+        toast.error(err.message || 'Có lỗi xảy ra khi kiểm tra giỏ hàng.');
       }
     } finally {
       setIsCheckoutLoading(false);
