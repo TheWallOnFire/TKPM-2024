@@ -1,6 +1,6 @@
 const axios = require('axios');
 
-const API_URL = process.env.API_URL || 'http://localhost:5000/api';
+const API_URL = process.env.API_URL || 'http://localhost:5001/api';
 
 const apiClient = axios.create({
   baseURL: API_URL,
@@ -33,7 +33,13 @@ async function registerAndLogin(email, password = 'password123', fullName = 'Tes
  * Perform a login for an existing user
  */
 async function login(email, password = 'password123') {
-  const loginRes = await apiClient.post('/auth/login', {
+  let endpoint = '/auth/login';
+  if (email.includes('admin')) {
+    endpoint = '/auth/login/admin';
+  } else if (email.includes('checker')) {
+    endpoint = '/auth/login/checker';
+  }
+  const loginRes = await apiClient.post(endpoint, {
     email,
     password
   });

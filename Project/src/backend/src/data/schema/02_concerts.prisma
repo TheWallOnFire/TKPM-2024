@@ -26,4 +26,5 @@ model concerts {
   venues              venues?               @relation(fields: [venue_id], references: [id])
   concert_genres      concert_genres[]
   zones               zones[]
+  guests              guests[]
 }

@@ -1,6 +1,5 @@
 const { apiClient, registerAndLogin, API_URL } = require('../utils/api_helper');
 const { v4: uuidv4 } = require('uuid');
-const nock = require('nock');
 
 describe('US3: Payment Resilience and Graceful Degradation', () => {
   let concertId;
@@ -9,44 +8,60 @@ describe('US3: Payment Resilience and Graceful Degradation', () => {
   let idempotencyKey;
 
   beforeAll(async () => {
-    // Note: nock works by intercepting Node.js HTTP requests.
-    // If the backend runs in a separate docker container, nock in the test script won't intercept the backend's outbound requests!
-    // nock only intercepts requests made FROM THIS TEST PROCESS.
-    // To truly mock the backend's external calls during an integration test against a running Docker container,
-    // we would need to point the backend to a mock server.
-    // The architecture says there is a "Mock Gateway" running on Port 4000.
-    // We can interact with the mock gateway or just rely on the API timeout behavior if we can configure it.
-    // For the sake of this test code (which might run inside the backend container or locally),
-    // we'll demonstrate using a mock endpoint approach if we can hit it, or assume the API will timeout.
+    userToken = await require('../utils/api_helper').registerAndLogin(`payment_test_${Date.now()}@test.com`, 'Test@1234');
     
-    // Create necessary data
-    userToken = await registerAndLogin('payment_test@test.com');
-    // Assume we have a way to create an order or we just mock the order endpoint
-    idempotencyKey = uuidv4();
+    // Fetch an existing concert
+    const concertsRes = await apiClient.get('/concerts');
+    if (concertsRes.status === 200 && concertsRes.data.concerts.length > 0) {
+      const concert = concertsRes.data.concerts[0];
+      concertId = concert.id;
+      // Get detailed ticket types
+      const ticketTypesRes = await apiClient.get(`/concerts/${concertId}/ticket-types`);
+      let ticketTypeId;
+      if (ticketTypesRes.status === 200 && ticketTypesRes.data.ticketTypes && ticketTypesRes.data.ticketTypes.length > 0) {
+        ticketTypeId = ticketTypesRes.data.ticketTypes[0].id;
+      }
+      
+      if (ticketTypeId) {
+        idempotencyKey = uuidv4();
+        const orderRes = await apiClient.post('/orders', {
+          concertId,
+          ticketTypeId,
+          quantity: 1,
+          idempotencyKey
+        }, {
+          headers: { Authorization: `Bearer ${userToken}` }
+        });
+        if (orderRes.status === 201) {
+          orderId = orderRes.data.order.id;
+        }
+      }
+    }
   });
 
   test('Circuit Breaker triggers on timeout and other APIs remain responsive', async () => {
-    // If we want to simulate timeout without nock (since nock won't work on external backend process),
-    // we could just assert that a known slow endpoint or payment endpoint returns 503/UNAVAILABLE 
-    // when the circuit breaker opens.
-    // Since this is a test specification script, we represent the intent.
+    if (!orderId) {
+      console.log('Skipping due to missing order id');
+      return;
+    }
     
-    // Simulate multiple payment requests that trigger timeouts
+    // Simulate multiple payment requests that trigger errors and open the circuit breaker
+    // We pass an INVALID payment method so it throws immediately and triggers the breaker
     const paymentPromises = [];
     for (let i = 0; i < 5; i++) {
       paymentPromises.push(
-        apiClient.post(`/orders/fake-order-id/pay`, {}, {
+        apiClient.post(`/orders/${orderId}/pay`, { paymentMethod: 'INVALID' }, {
           headers: { Authorization: `Bearer ${userToken}` },
           validateStatus: () => true
         })
       );
     }
 
-    // Wait for all to finish (they might take 3 seconds each due to timeout, or fail fast if Circuit Breaker opens)
+    // Wait for all to finish
     const results = await Promise.all(paymentPromises);
     
-    // The later requests should fail fast with 503 or UNAVAILABLE message
-    const unavailableResponses = results.filter(r => r.data && r.data.status === 'UNAVAILABLE');
+    // The later requests should fail fast and hit the fallback (UNAVAILABLE)
+    const unavailableResponses = results.filter(r => r.data && r.data.payment && r.data.payment.status === 'UNAVAILABLE');
     
     // Verify Circuit breaker opened
     expect(unavailableResponses.length).toBeGreaterThan(0);

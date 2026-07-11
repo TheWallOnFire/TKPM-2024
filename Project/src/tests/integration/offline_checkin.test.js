@@ -8,30 +8,20 @@ describe('US4: Offline Check-in & Sync', () => {
   let tickets = []; // Will hold valid tickets to be checked in
 
   beforeAll(async () => {
-    adminToken = await registerAndLogin('admin_offline_sync@test.com', '123456', 'Admin');
-    checkerToken = await registerAndLogin('checker_offline_sync@test.com', '123456', 'Checker');
+    adminToken = await require('../utils/api_helper').login('admin@ticketbox.com', 'Admin@2024');
+    checkerToken = await require('../utils/api_helper').login('checker@ticketbox.com', 'Checker@2024');
     
-    // Create a concert
-    const concertRes = await apiClient.post('/concerts', {
-      name: 'Offline Sync Concert ' + Date.now(),
-      description: 'Test concert for offline sync',
-      date: new Date(Date.now() + 86400000).toISOString(),
-      venueId: 'some-venue-id',
-      ticketTypes: [
-        {
-          name: 'GA',
-          price: 500000,
-          totalQuantity: 100,
-          maxPerUser: 10
-        }
-      ]
-    }, {
-      headers: { Authorization: `Bearer ${adminToken}` }
-    });
-
-    if (concertRes.status === 201) {
-      concertId = concertRes.data.concert.id;
-      const ticketTypeId = concertRes.data.concert.ticketTypes[0].id;
+    // Fetch an existing concert
+    const concertsRes = await require('../utils/api_helper').apiClient.get('/concerts');
+    if (concertsRes.status === 200 && concertsRes.data.concerts.length > 0) {
+      const concert = concertsRes.data.concerts[0];
+      concertId = concert.id;
+      // Get detailed ticket types
+      const ticketTypesRes = await apiClient.get(`/concerts/${concertId}/ticket-types`);
+      let ticketTypeId;
+      if (ticketTypesRes.status === 200 && ticketTypesRes.data.length > 0) {
+        ticketTypeId = ticketTypesRes.data[0].id;
+      }
 
       // Create an order to get some tickets
       const userToken = await registerAndLogin('buyer_offline_sync@test.com');
