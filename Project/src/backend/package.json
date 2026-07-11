@@ -12,7 +12,10 @@
     "test:local": "npm run test:env:up && (jest --runInBand > test_output.log 2>&1) & npm run test:env:down",
     "test:env:up": "docker-compose -f ../docker-compose.yml --profile test up -d",
     "test:env:down": "docker-compose -f ../docker-compose.yml --profile test down -v",
-    "loadtest": "docker run --rm --network ticketbox_test_network -i grafana/k6 run - < tests/load/order.load.js"
+    "test:system:concurrency": "jest ../tests/concurrency/",
+    "test:system:resilience": "jest ../tests/resilience/",
+    "test:system:integration": "jest ../tests/integration/",
+    "test:system:load": "k6 run ../tests/load/burst_load.js && k6 run ../tests/load/cache_update.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
@@ -39,8 +42,11 @@
     "swagger-ui-express": "^5.0.0"
   },
   "devDependencies": {
+    "axios": "^1.18.1",
     "eslint": "^8.57.0",
     "jest": "^30.4.2",
+    "k6": "^0.0.0",
+    "nock": "^14.0.16",
     "nodemon": "^3.1.0",
     "prisma": "^7.8.0"
   },
