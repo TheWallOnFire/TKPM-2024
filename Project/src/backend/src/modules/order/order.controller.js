@@ -439,8 +439,8 @@ exports.getOrder = async (req, res) => {
     const order = await Order.findOne({
       where: userId ? { id, userId } : { id, userId: null },
       include: [
-        { 
-          model: OrderItem, 
+        {
+          model: OrderItem,
           as: 'items',
           include: [{ model: TicketType, attributes: ['name'] }]
         },
@@ -490,6 +490,10 @@ exports.payOrder = async (req, res) => {
     }
 
     const paymentMethod = req.body.paymentMethod || 'MOCK';
+
+    // Lưu lại phương thức thanh toán mà user vừa chọn
+    order.paymentMethod = paymentMethod;
+    await order.save();
 
     // Call payment service (with Circuit Breaker)
     const result = await createPaymentLink(order.id, parseFloat(order.totalAmount), paymentMethod);

@@ -55,7 +55,7 @@ export default function PendingOrderPage() {
       
       // Calculate time left based on createdAt
       const createdAt = new Date(data.order.createdAt).getTime();
-      const expiryTime = createdAt + 10 * 60 * 1000; // 10 mins
+      const expiryTime = createdAt + 15 * 60 * 1000; // 15 mins
       
       const updateTimer = () => {
         const now = Date.now();

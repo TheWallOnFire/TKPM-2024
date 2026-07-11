@@ -2,7 +2,7 @@ import { useLocation, Link } from 'react-router-dom';
 import Button from '../../components/Button/Button';
 import { CheckCircle, XCircle, Ticket, Home } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatCurrency';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 function Confetti() {

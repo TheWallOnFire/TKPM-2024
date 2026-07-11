@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';
-import { syncOutbox, getAuthToken } from './db/indexedDB.js';
+import { syncOutbox, syncOutboxGuests, getAuthToken } from './db/indexedDB.js';
 import { getApiUrl } from './config.js';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -28,15 +28,8 @@ const updateSW = registerSW({
 
     // ── Online recovery: trigger background sync ──────────────────────────
     window.addEventListener('online', () => {
-      // Try native Background Sync API first (works even when app is closed)
-      if ('sync' in swRegistration) {
-        swRegistration.sync.register('sync-checkins').catch(() => {
-          // Background Sync API not available — fall back to app-layer sync
-          triggerAppSync();
-        });
-      } else {
-        triggerAppSync();
-      }
+      // Always use app-layer sync which handles both tickets and guests
+      triggerAppSync();
     });
   },
 });
@@ -73,7 +66,8 @@ async function triggerAppSync(retryCount = 0) {
     }
 
     const count = await syncOutbox(token, getApiUrl());
-    window.dispatchEvent(new CustomEvent('pwa:sync-complete', { detail: { count } }));
+    const countGuests = await syncOutboxGuests(token, getApiUrl());
+    window.dispatchEvent(new CustomEvent('pwa:sync-complete', { detail: { count: count + countGuests } }));
   } catch (err) {
     // TypeError = network unreachable; retry with backoff
     const isNetworkError = err instanceof TypeError || !navigator.onLine;
