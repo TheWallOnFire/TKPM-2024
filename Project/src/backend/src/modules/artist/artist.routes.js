@@ -27,10 +27,78 @@ const upload = multer({
 });
 
 // Artist routes
+/**
+ * @openapi
+ * /api/artists:
+ *   get:
+ *     summary: Lấy danh sách nghệ sĩ
+ *     tags: [General - Concert]
+ *     responses:
+ *       200:
+ *         description: OK
+ *   post:
+ *     summary: Tạo nghệ sĩ mới
+ *     tags: [General - Concert]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       201:
+ *         description: Created
+ */
 router.get('/', artistController.listArtists);
 router.post('/', authenticateToken, authorize('ADMIN', 'ORGANIZER'), artistController.createArtist);
+
+/**
+ * @openapi
+ * /api/artists/{id}:
+ *   put:
+ *     summary: Cập nhật thông tin nghệ sĩ
+ *     tags: [General - Concert]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: OK
+ *   get:
+ *     summary: Xem chi tiết nghệ sĩ
+ *     tags: [General - Concert]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: OK
+ */
 router.put('/:id', authenticateToken, authorize('ADMIN', 'ORGANIZER'), artistController.updateArtist);
 router.get('/:id', artistController.getArtist);
+
+/**
+ * @openapi
+ * /api/artists/{id}/upload-pdf:
+ *   post:
+ *     summary: Upload file Presskit (PDF) cho nghệ sĩ để AI xử lý
+ *     tags: [General - Concert]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       202:
+ *         description: Accepted
+ */
 router.post('/:id/upload-pdf', authenticateToken, authorize('ADMIN', 'ORGANIZER'), upload.single('pdf'), artistController.uploadPdf);
 
 router.use((err, req, res, next) => {

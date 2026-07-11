@@ -22,6 +22,10 @@ function HistoryPage({ onlineStatus, onRefreshBadge }) {
 
   useEffect(() => {
     refresh();
+    const intervalId = setInterval(() => {
+      refresh();
+    }, 60000);
+    return () => clearInterval(intervalId);
   }, [refresh]);
 
   const handleSync = async () => {

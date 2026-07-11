@@ -9,8 +9,12 @@ import NetworkStatusBanner from './components/NetworkStatusBanner';
 
 import { getApiUrl } from './config';
 
+import SyncPage from './pages/SyncPage';
+import GuestPage from './pages/GuestPage';
+import SettingsPage from './pages/SettingsPage';
+
 function App() {
-  const [activeTab, setActiveTab] = useState('scan');
+  const [activeTab, setActiveTab] = useState('sync'); // Default to sync per order
   const [onlineStatus, setOnlineStatus] = useState(navigator.onLine);
   const [outboxCount, setOutboxCount] = useState(0);
   const [selectedConcert, setSelectedConcert] = useState(null);
@@ -170,16 +174,20 @@ function App() {
 
       {/* ── Page content ── */}
       <main style={appStyles.content}>
+        {activeTab === 'sync' && <SyncPage onlineStatus={onlineStatus} selectedConcert={selectedConcert} onRefreshBadge={refreshBadge} />}
         {activeTab === 'scan' && <ScanPage onScanComplete={refreshBadge} selectedConcert={selectedConcert} />}
+        {activeTab === 'guest' && <GuestPage selectedConcert={selectedConcert} onlineStatus={onlineStatus} />}
         {activeTab === 'history' && <HistoryPage onlineStatus={onlineStatus} onRefreshBadge={refreshBadge} selectedConcert={selectedConcert} />}
-
+        {activeTab === 'settings' && <SettingsPage />}
       </main>
 
       {/* ── Bottom navigation ── */}
       <nav style={appStyles.bottomNav}>
+        <NavTab icon="🔄" label="Đồng bộ" active={activeTab === 'sync'} onClick={() => setActiveTab('sync')} />
         <NavTab icon="📷" label="Quét QR" active={activeTab === 'scan'} onClick={() => setActiveTab('scan')} />
-
+        <NavTab icon="👥" label="Khách mời" active={activeTab === 'guest'} onClick={() => setActiveTab('guest')} />
         <NavTab icon="📋" label="Lịch sử" active={activeTab === 'history'} badge={outboxCount} onClick={() => setActiveTab('history')} />
+        <NavTab icon="⚙️" label="Cài đặt" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} />
       </nav>
     </div>
   );

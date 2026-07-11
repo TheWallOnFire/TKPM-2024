@@ -1,5 +1,5 @@
 const DB_NAME = 'ticketbox_pwa_db';
-const DB_VERSION = 2; // bumped to add 'meta' store
+const DB_VERSION = 3; // bumped to add guests and outbox_guests
 
 export function initDB() {
   return new Promise((resolve, reject) => {
@@ -17,19 +17,24 @@ export function initDB() {
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
 
-      // Store list of valid tickets downloaded from server
       if (!db.objectStoreNames.contains('tickets')) {
         db.createObjectStore('tickets', { keyPath: 'id' });
       }
 
-      // Store offline scanned logs to be synchronized later
       if (!db.objectStoreNames.contains('outbox')) {
         db.createObjectStore('outbox', { keyPath: 'sync_id', autoIncrement: true });
       }
 
-      // Key-value store for app metadata (e.g. auth token for SW background sync)
       if (!db.objectStoreNames.contains('meta')) {
         db.createObjectStore('meta', { keyPath: 'key' });
+      }
+
+      if (!db.objectStoreNames.contains('guests')) {
+        db.createObjectStore('guests', { keyPath: 'id' });
+      }
+
+      if (!db.objectStoreNames.contains('outbox_guests')) {
+        db.createObjectStore('outbox_guests', { keyPath: 'sync_id', autoIncrement: true });
       }
     };
   });
@@ -190,7 +195,9 @@ export async function syncOutbox(token, apiBase = window.location.origin) {
 
   const { results = [] } = await response.json();
 
-  const processed = new Set(results.filter((r) => r.status === 'SUCCESS' || r.status === 'ALREADY_CHECKED_IN').map((r) => r.qrCode));
+  // Xóa khỏi outbox tất cả các vé đã được server phản hồi, kể cả lỗi (ERROR) 
+  // vì nếu server trả về ERROR (như Ticket not found, Order not paid), việc gửi lại sẽ bị kẹt vĩnh viễn
+  const processed = new Set(results.map((r) => r.qrCode));
 
   const keysToDelete = outbox.filter((item) => processed.has(item.qr_code)).map((item) => item.sync_id);
 
@@ -205,6 +212,128 @@ export async function syncOutbox(token, apiBase = window.location.origin) {
   }
 
   return keysToDelete.length;
+}
+
+// ================= CLEAR ALL DATA =================
+
+export async function clearAllData() {
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['tickets', 'outbox', 'guests', 'outbox_guests'], 'readwrite');
+    
+    transaction.objectStore('tickets').clear();
+    transaction.objectStore('outbox').clear();
+    transaction.objectStore('guests').clear();
+    transaction.objectStore('outbox_guests').clear();
+    
+    transaction.oncomplete = () => resolve(true);
+    transaction.onerror = (e) => reject(e.target.error);
+  });
+}
+
+// ================= GUESTS =================
+
+export async function addGuests(guests) {
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['guests'], 'readwrite');
+    const store = transaction.objectStore('guests');
+    store.clear(); // Clear existing guests before adding new
+    guests.forEach((guest) => {
+      store.put(guest);
+    });
+    transaction.oncomplete = () => resolve(true);
+    transaction.onerror = (e) => reject(e.target.error);
+  });
+}
+
+export async function getAllGuests() {
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['guests'], 'readonly');
+    const store = transaction.objectStore('guests');
+    const request = store.getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+export async function toggleGuestOffline(guestId, isConfirmed, concertId) {
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['guests', 'outbox_guests'], 'readwrite');
+    const guestStore = transaction.objectStore('guests');
+    const outboxStore = transaction.objectStore('outbox_guests');
+
+    const request = guestStore.get(guestId);
+    request.onsuccess = () => {
+      const guest = request.result;
+      if (guest) {
+        guest.isConfirmed = isConfirmed;
+        guestStore.put(guest);
+      }
+
+      outboxStore.put({
+        guest_id: guestId,
+        isConfirmed: isConfirmed,
+        concert_id: concertId,
+        updated_at: new Date().toISOString()
+      });
+      resolve(true);
+    };
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+export async function getOutboxGuestsAll() {
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['outbox_guests'], 'readonly');
+    const store = transaction.objectStore('outbox_guests');
+    const request = store.getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+export async function clearOutboxGuest(syncId) {
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['outbox_guests'], 'readwrite');
+    const store = transaction.objectStore('outbox_guests');
+    const request = store.delete(syncId);
+    request.onsuccess = () => resolve(true);
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+export async function syncOutboxGuests(token, apiUrl) {
+  const items = await getOutboxGuestsAll();
+  if (!items || items.length === 0) return 0;
+
+  // We should group by concertId, but since it's likely a single concert offline, we iterate
+  let syncedCount = 0;
+  for (const item of items) {
+    try {
+      const res = await fetch(`${apiUrl}/api/concerts/${item.concert_id}/guests/${item.guest_id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ isConfirmed: item.isConfirmed }),
+      });
+      if (res.ok) {
+        await clearOutboxGuest(item.sync_id);
+        syncedCount++;
+      } else {
+        console.warn('Guest sync failed for', item.guest_id);
+      }
+    } catch (err) {
+      console.error('Guest sync network error:', err);
+    }
+  }
+  return syncedCount;
 }
 
 // ── Read helpers for UI ───────────────────────────────────────────────────────

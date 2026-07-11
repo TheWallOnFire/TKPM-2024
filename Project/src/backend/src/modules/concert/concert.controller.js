@@ -660,3 +660,115 @@ exports.getTicketTypes = async (req, res) => {
     return res.status(500).json({ error: 'Lỗi server khi lấy thông tin loại vé.' });
   }
 };
+
+const fs = require('fs');
+
+/**
+ * GET /api/concerts/:id/guests
+ */
+exports.getGuests = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { Guest } = require('../../models');
+    const guests = await Guest.findAll({
+      where: { concertId: id },
+      attributes: ['id', 'name', 'isConfirmed']
+    });
+    return res.json({ guests });
+  } catch (err) {
+    console.error('[Concert] Get guests error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi lấy danh sách khách mời.' });
+  }
+};
+
+/**
+ * POST /api/concerts/:id/guests/import
+ */
+exports.importGuests = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!req.file) {
+      return res.status(400).json({ error: 'File is required' });
+    }
+    const content = fs.readFileSync(req.file.path, 'utf8');
+    const lines = content.split('\n').map(l => l.trim()).filter(Boolean);
+    const { Guest } = require('../../models');
+
+    // Simple CSV parser (assuming comma separated: name, isConfirmed)
+    // First line might be header, so let's skip if it looks like one
+    let startIndex = 0;
+    if (lines[0].toLowerCase().includes('name') || lines[0].toLowerCase().includes('tên')) {
+      startIndex = 1;
+    }
+
+    const guestsData = [];
+    for (let i = startIndex; i < lines.length; i++) {
+      const parts = lines[i].split(',');
+      if (parts.length >= 1) {
+        const name = parts[0].trim();
+        const isConfirmed = parts.length > 1 ? (parts[1].trim().toLowerCase() === 'true' || parts[1].trim() === '1') : false;
+        if (name) {
+          guestsData.push({ concertId: id, name, isConfirmed });
+        }
+      }
+    }
+
+    if (guestsData.length > 0) {
+      await Guest.bulkCreate(guestsData);
+    }
+    
+    // clean up uploaded file
+    fs.unlinkSync(req.file.path);
+
+    return res.json({ message: 'Import thành công', importedCount: guestsData.length });
+  } catch (err) {
+    console.error('[Concert] Import guests error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi import danh sách khách mời.' });
+  }
+};
+
+/**
+ * DELETE /api/concerts/:id/guests/:guestId
+ */
+exports.deleteGuest = async (req, res) => {
+  try {
+    const { id, guestId } = req.params;
+    const { Guest } = require('../../models');
+    
+    const guest = await Guest.findOne({ where: { id: guestId, concertId: id } });
+    if (!guest) {
+      return res.status(404).json({ error: 'Khách mời không tồn tại.' });
+    }
+    
+    await guest.destroy();
+    return res.json({ message: 'Đã xóa khách mời thành công.' });
+  } catch (err) {
+    console.error('[Concert] Delete guest error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi xóa khách mời.' });
+  }
+};
+
+/**
+ * PUT /api/concerts/:id/guests/:guestId
+ */
+exports.toggleGuest = async (req, res) => {
+  try {
+    const { id, guestId } = req.params;
+    const { isConfirmed } = req.body;
+    const { Guest } = require('../../models');
+    
+    const guest = await Guest.findOne({ where: { id: guestId, concertId: id } });
+    if (!guest) {
+      return res.status(404).json({ error: 'Khách mời không tồn tại.' });
+    }
+    
+    guest.isConfirmed = isConfirmed !== undefined ? isConfirmed : !guest.isConfirmed;
+    await guest.save();
+    
+    return res.json({ message: 'Cập nhật trạng thái thành công.', guest });
+  } catch (err) {
+    console.error('[Concert] Toggle guest error:', err);
+    return res.status(500).json({ error: 'Lỗi server khi cập nhật khách mời.' });
+  }
+};
+

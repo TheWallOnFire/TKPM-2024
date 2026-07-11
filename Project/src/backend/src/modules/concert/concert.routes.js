@@ -166,4 +166,105 @@ router.delete('/:id', authenticateToken, authorize('ADMIN', 'ORGANIZER'), concer
 
 
 
+/**
+ * @openapi
+ * /api/concerts/{id}/guests:
+ *   get:
+ *     summary: Danh sách khách mời của concert (ADMIN, ORGANIZER)
+ *     tags: [Admin - Concert]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Danh sách khách mời
+ */
+router.get('/:id/guests', authenticateToken, authorize('ADMIN', 'ORGANIZER', 'CHECKER'), concertController.getGuests);
+
+/**
+ * @openapi
+ * /api/concerts/{id}/guests/import:
+ *   post:
+ *     summary: Import danh sách khách mời từ file CSV
+ *     tags: [Admin - Concert]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Import thành công
+ */
+const multer = require('multer');
+const upload = multer({ dest: 'uploads/' });
+router.post('/:id/guests/import', authenticateToken, authorize('ADMIN', 'ORGANIZER'), upload.single('file'), concertController.importGuests);
+
+/**
+ * @openapi
+ * /api/concerts/{id}/guests/{guestId}:
+ *   delete:
+ *     summary: Xóa một khách mời
+ *     tags: [Admin - Concert]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: guestId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Xóa thành công
+ */
+router.delete('/:id/guests/:guestId', authenticateToken, authorize('ADMIN', 'ORGANIZER'), concertController.deleteGuest);
+
+/**
+ * @openapi
+ * /api/concerts/{id}/guests/{guestId}:
+ *   put:
+ *     summary: Cập nhật trạng thái khách mời
+ *     tags: [Admin - Concert]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: guestId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               isConfirmed:
+ *                 type: boolean
+ *     responses:
+ *       200:
+ *         description: Cập nhật thành công
+ */
+router.put('/:id/guests/:guestId', authenticateToken, authorize('ADMIN', 'ORGANIZER', 'CHECKER'), concertController.toggleGuest);
+
 module.exports = router;

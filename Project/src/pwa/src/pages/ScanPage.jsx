@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { addTickets, checkInTicketOffline, getOutboxAll, getAuthToken } from '../db/indexedDB';
+import { checkInTicketOffline, getOutboxAll, getAuthToken } from '../db/indexedDB';
 import QRScanner from '../QRScanner';
 import { getApiUrl } from '../config';
 
@@ -34,7 +34,6 @@ function ScanPage({ onScanComplete, selectedConcert }) {
       setIsProcessing(true);
       setErrorMessage('');
       setScanResult(null);
-      setScanResult(null);
 
       try {
         const ticket = await checkInTicketOffline(code, 'checker_1');
@@ -45,9 +44,14 @@ function ScanPage({ onScanComplete, selectedConcert }) {
         if (err.message === 'TICKET_ALREADY_USED') {
           setErrorMessage('Vé này đã được quét trước đó!');
         } else if (err.message === 'TICKET_NOT_FOUND') {
-          if (navigator.onLine) {
+          if (!navigator.onLine) {
+            setErrorMessage('Không thể kết nối tới server');
+          } else {
             // Fallback to online API check-in
             try {
+              const controller = new AbortController();
+              const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 seconds timeout
+
               const token = await getAuthToken();
               const res = await fetch(`${getApiUrl()}/api/checkin/verify`, {
                 method: 'POST',
@@ -55,31 +59,46 @@ function ScanPage({ onScanComplete, selectedConcert }) {
                   'Content-Type': 'application/json',
                   Authorization: `Bearer ${token}`
                 },
-                body: JSON.stringify({ qrCode: code, concertId: selectedConcert?.id })
+                body: JSON.stringify({ qrCode: code, concertId: selectedConcert?.id }),
+                signal: controller.signal
               });
+              
+              clearTimeout(timeoutId);
               const data = await res.json();
               
               if (!res.ok) {
-                if (data.error === 'Vé này không hợp lệ cho sự kiện hiện tại.') {
-                  setErrorMessage('Vé không hợp lệ cho sự kiện này!');
-                } else {
-                  setErrorMessage(data.error || 'Lỗi xác thực online.');
-                }
+                setErrorMessage('mã vé không hợp lệ');
                 return;
               }
               
-              setScanResult({
+              // Success from server
+              const resultData = {
                 qr_code: data.ticket.qrCode,
                 name: data.ticket.zone,
                 checked_in_at: data.ticket.checkedInAt
-              });
+              };
+              setScanResult(resultData);
               setScanInput('');
-              // We don't need to refreshPending since it's already synced online
+              
+              // Save to outbox for history/sync later per requirement
+              const db = await import('../db/indexedDB').then(m => m.initDB());
+              const tx = db.transaction('outbox', 'readwrite');
+              tx.objectStore('outbox').add({
+                ticket_id: data.ticket.id,
+                qr_code: data.ticket.qrCode,
+                checked_at: data.ticket.checkedInAt || new Date().toISOString(),
+                checker_id: 'checker_1',
+                synced: false,
+              });
+              await refreshPending();
+              
             } catch (onlineErr) {
-              setErrorMessage('Lỗi mạng khi kiểm tra online: ' + onlineErr.message);
+              if (onlineErr.name === 'AbortError' || !navigator.onLine) {
+                setErrorMessage('Không thể kết nối tới server');
+              } else {
+                setErrorMessage('mã vé không hợp lệ');
+              }
             }
-          } else {
-            setErrorMessage('Không tìm thấy vé hợp lệ (Offline). Vui lòng kết nối mạng để kiểm tra.');
           }
         } else {
           setErrorMessage('Lỗi hệ thống: ' + err.message);
@@ -104,15 +123,6 @@ function ScanPage({ onScanComplete, selectedConcert }) {
     setErrorMessage('Lỗi camera: ' + msg);
   };
 
-  const downloadMockTickets = async () => {
-    const mockTickets = [
-      { id: 't1', qr_code: 'QR_SVIP_001', name: 'SVIP', status: 'VALID' },
-      { id: 't2', qr_code: 'QR_VIP_002', name: 'VIP', status: 'VALID' },
-      { id: 't3', qr_code: 'QR_GA_003', name: 'GA', status: 'USED' },
-    ];
-    await addTickets(mockTickets);
-    alert('Đã tải 3 vé mẫu vào IndexedDB để test offline!');
-  };
 
   return (
     <div style={styles.page}>
@@ -185,12 +195,7 @@ function ScanPage({ onScanComplete, selectedConcert }) {
         </div>
       )}
 
-      {/* Dev helper – download test data */}
-      <div style={styles.devSection}>
-        <button onClick={downloadMockTickets} style={styles.devBtn}>
-					⬇ Tải dữ liệu mẫu (dev / test offline)
-        </button>
-      </div>
+      {/* Removed dev helper */}
     </div>
   );
 }

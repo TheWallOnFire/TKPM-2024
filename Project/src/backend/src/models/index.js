@@ -253,6 +253,18 @@ const ConcertArtist = sequelize.define('ConcertArtist', {
   createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'created_at' }
 }, { tableName: 'concert_artists', timestamps: false });
 
+// Guest Model
+const Guest = sequelize.define('Guest', {
+  id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
+  concertId: { type: DataTypes.UUID, allowNull: false, field: 'concert_id' },
+  name: { type: DataTypes.STRING(255), allowNull: false },
+  isConfirmed: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'is_confirmed' },
+  createdAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW, field: 'created_at' }
+}, { tableName: 'guests', timestamps: false });
+
+Concert.hasMany(Guest, { foreignKey: 'concertId', as: 'guests' });
+Guest.belongsTo(Concert, { foreignKey: 'concertId' });
+
 
 // Add remaining associations
 User.hasMany(Concert, { foreignKey: 'createdBy', as: 'createdConcerts' });
@@ -332,5 +344,6 @@ module.exports = {
   Review,
   Transaction,
   Artist,
-  ConcertArtist
+  ConcertArtist,
+  Guest
 };

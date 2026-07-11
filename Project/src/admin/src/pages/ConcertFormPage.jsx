@@ -97,11 +97,27 @@ export default function ConcertFormPage() {
   const [artistEdits, setArtistEdits] = useState({});
   const [artistBusy, setArtistBusy] = useState({});
   const [activeTab, setActiveTab] = useState('info');
+  const [guests, setGuests] = useState([]);
+  const [guestBusy, setGuestBusy] = useState(false);
 
 
   const loadArtists = async () => {
     const data = await artistService.getAll({ limit: 1000 });
     setAvailableArtists(data.artists || []);
+  };
+
+  const loadGuests = async () => {
+    if (!id) return;
+    try {
+      const token = localStorage.getItem('ticketbox_token');
+      const res = await fetch(`http://localhost:5000/api/concerts/${id}/guests`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok) setGuests(data.guests || []);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   useEffect(() => {
@@ -111,12 +127,11 @@ export default function ConcertFormPage() {
         if (data) setForm(normalizeConcertForm(data));
       }).catch(err => toast.error(t('admin.concert.errorLoad')))
       .finally(() => setLoading(false));
+      loadGuests();
     }
 
     loadArtists().catch(console.error);
   }, [id]);
-
-
 
   const set = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }));
 
@@ -196,6 +211,52 @@ export default function ConcertFormPage() {
     }
   };
 
+  const handleImportGuests = async (file) => {
+    if (!file || !id) return;
+    setGuestBusy(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const token = localStorage.getItem('ticketbox_token');
+      const res = await fetch(`http://localhost:5000/api/concerts/${id}/guests/import`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success(`Imported ${data.importedCount} guests`);
+        await loadGuests();
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (err) {
+      toast.error(err.message || 'Cannot import guests');
+    } finally {
+      setGuestBusy(false);
+    }
+  };
+
+  const handleDeleteGuest = async (guestId) => {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa khách mời này?')) return;
+    try {
+      const token = localStorage.getItem('ticketbox_token');
+      const res = await fetch(`http://localhost:5000/api/concerts/${id}/guests/${guestId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        toast.success('Xóa khách mời thành công');
+        await loadGuests();
+      } else {
+        const data = await res.json();
+        throw new Error(data.error || 'Lỗi xóa khách mời');
+      }
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   const setTicket = (i, k) => (e) => {
     const tickets = [...form.ticketTypes];
     const value = e.target.value;
@@ -204,9 +265,6 @@ export default function ConcertFormPage() {
   };
   const addTicket = () => setForm(p => ({ ...p, ticketTypes: [...p.ticketTypes, { ...emptyTicket }] }));
   const removeTicket = (i) => setForm(p => ({ ...p, ticketTypes: p.ticketTypes.filter((_, j) => j !== i) }));
-
-
-
   const handleSubmit = async (e, forcedStatus = null) => {
     e.preventDefault();
     const targetStatus = forcedStatus || (user?.role === 'ADMIN' ? (form.status || 'PENDING_REVIEW') : 'PENDING_REVIEW');
@@ -290,9 +348,16 @@ export default function ConcertFormPage() {
         <p className="text-on-surface-variant mt-1">{t('admin.concert.createDesc')}</p>
       </div>
 
+      <div className="flex gap-2 border-b border-outline-variant pb-2 overflow-x-auto">
+        <button className={`px-4 py-2 font-semibold ${activeTab === 'info' ? 'text-primary border-b-2 border-primary' : 'text-on-surface-variant'}`} onClick={() => setActiveTab('info')}>Thông tin chung</button>
+        <button className={`px-4 py-2 font-semibold ${activeTab === 'artists' ? 'text-primary border-b-2 border-primary' : 'text-on-surface-variant'}`} onClick={() => setActiveTab('artists')}>Perform artists</button>
+        <button className={`px-4 py-2 font-semibold ${activeTab === 'tickets' ? 'text-primary border-b-2 border-primary' : 'text-on-surface-variant'}`} onClick={() => setActiveTab('tickets')}>Zone và vé</button>
+        {id && <button className={`px-4 py-2 font-semibold ${activeTab === 'guests' ? 'text-primary border-b-2 border-primary' : 'text-on-surface-variant'}`} onClick={() => setActiveTab('guests')}>Danh sách khách mời</button>}
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Basic Info */}
+        {activeTab === 'info' && (
         <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
           <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center gap-2">
             <Info size={18} className="text-primary" />
@@ -342,8 +407,10 @@ export default function ConcertFormPage() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Artists */}
+        {activeTab === 'artists' && (
         <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
           <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -468,8 +535,10 @@ export default function ConcertFormPage() {
             )}
           </div>
         </div>
+        )}
 
         {/* Tickets */}
+        {activeTab === 'tickets' && (
         <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
           <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -511,6 +580,55 @@ export default function ConcertFormPage() {
             ))}
           </div>
         </div>
+        )}
+
+        {/* Guests */}
+        {activeTab === 'guests' && id && (
+        <div className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-lg">
+          <div className="bg-surface-container px-6 py-4 border-b border-outline-variant flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Users size={18} className="text-primary" />
+              <h4 className="font-sora font-bold text-on-surface text-lg">Danh sách khách mời</h4>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                id="import-guest-csv"
+                type="file"
+                accept=".csv"
+                className="hidden"
+                onChange={(e) => handleImportGuests(e.target.files?.[0])}
+              />
+              <label
+                htmlFor="import-guest-csv"
+                className={`inline-flex items-center justify-center h-[38px] px-3 rounded-lg border border-primary text-primary text-sm font-semibold cursor-pointer hover:bg-primary-container transition-colors ${guestBusy ? 'opacity-50 pointer-events-none' : ''}`}
+              >
+                <UploadCloud size={16} className="mr-2" /> Import CSV
+              </label>
+            </div>
+          </div>
+          <div className="p-6 space-y-4">
+            {guests.length === 0 ? (
+              <p className="text-on-surface-variant text-center">Chưa có danh sách khách mời.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {guests.map(g => (
+                  <div key={g.id} className="flex justify-between items-center p-3 border border-outline-variant rounded-xl group hover:border-error transition-colors">
+                    <div>
+                      <div className="font-semibold text-on-surface">{g.name}</div>
+                      <div className={`text-xs font-bold ${g.isConfirmed ? 'text-success' : 'text-outline-variant'}`}>
+                        {g.isConfirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => handleDeleteGuest(g.id)} className="text-outline-variant hover:text-error transition-colors p-2" title="Xóa khách mời">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        )}
 
         <div className="flex flex-col-reverse sm:flex-row justify-end gap-4 pt-4 border-t border-outline-variant">
           <Button type="button" variant="ghost" onClick={() => navigate('/admin/concerts')} size="lg" className="w-full sm:w-auto">{t('admin.concert.cancel')}</Button>
