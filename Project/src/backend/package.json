@@ -53,5 +53,10 @@
   "prisma": {
     "schema": "src/data/schema",
     "seed": "node src/data/seed/00_index.js"
+  },
+  "jest": {
+    "roots": [
+      "../tests"
+    ]
   }
 }
