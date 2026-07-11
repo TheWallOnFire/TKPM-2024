@@ -165,16 +165,17 @@ export default function MyTicketsPage() {
               const groupId = group.concertId;
               const isExpanded = !!expandedGroups[groupId];
               const isExpired = new Date(group.eventDate) < new Date();
+              const isHappeningSoon = !isExpired && (new Date(group.eventDate) - new Date() <= 24 * 60 * 60 * 1000);
 
               return (
-                <div key={groupId} className="bg-surface border border-outline-variant rounded-2xl overflow-hidden shadow-sm transition-all hover:border-primary/50">
+                <div key={groupId} className={`bg-surface border ${isHappeningSoon ? 'border-error/30' : 'border-outline-variant'} rounded-2xl overflow-hidden shadow-sm transition-all hover:border-primary/50`}>
                   {/* Group Header */}
                   <div 
-                    className="p-4 sm:p-6 cursor-pointer flex flex-col sm:flex-row gap-4 sm:items-center justify-between bg-gradient-to-r from-surface to-surface-container-low"
+                    className={`p-4 sm:p-6 cursor-pointer flex flex-col sm:flex-row gap-4 sm:items-center justify-between bg-gradient-to-r ${isHappeningSoon ? 'from-error/5 to-surface' : 'from-surface to-surface-container-low'}`}
                     onClick={() => toggleGroup(groupId)}
                   >
                     <div className="flex gap-4 items-center">
-                      <div className="hidden sm:block w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-outline-variant">
+                      <div className={`hidden sm:block w-16 h-16 rounded-xl overflow-hidden shrink-0 border ${isHappeningSoon ? 'border-error/50' : 'border-outline-variant'}`}>
                         <img 
                           src={group.coverImage || '/fallback-concert.png'} 
                           alt={group.concertTitle} 
@@ -186,7 +187,12 @@ export default function MyTicketsPage() {
                         />
                       </div>
                       <div>
-                        <h3 className="font-sora text-lg font-bold text-on-surface line-clamp-1">{group.concertTitle}</h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-sora text-lg font-bold text-on-surface line-clamp-1">{group.concertTitle}</h3>
+                          {isHappeningSoon && (
+                            <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase bg-error text-white rounded-md animate-pulse">Sắp diễn ra</span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-2 mt-1">
                           <span className="text-sm text-outline-variant font-medium">
                             Đã mua {group.totalPurchased} vé 
@@ -194,7 +200,7 @@ export default function MyTicketsPage() {
                           </span>
                         </div>
                         <div className="flex items-center gap-3 mt-2 text-xs text-on-surface-variant">
-                          <span className="flex items-center gap-1"><Calendar size={12}/> {formatDate(group.eventDate)}</span>
+                          <span className={`flex items-center gap-1 ${isHappeningSoon ? 'text-error font-semibold' : ''}`}><Calendar size={12}/> {formatDate(group.eventDate)}</span>
                           <span className="flex items-center gap-1"><MapPin size={12}/> {group.venue || 'N/A'}</span>
                         </div>
                       </div>
@@ -208,13 +214,13 @@ export default function MyTicketsPage() {
                       {!isExpired && group.availableToGenerate > 0 && (
                         <button 
                           onClick={(e) => openGenerateModal(group, e)}
-                          className="px-4 py-2 bg-primary text-on-primary text-sm font-bold rounded-lg hover:bg-primary/90"
+                          className={`px-4 py-2 ${isHappeningSoon ? 'bg-error text-white hover:bg-error/90' : 'bg-primary text-on-primary hover:bg-primary/90'} text-sm font-bold rounded-lg`}
                         >
                           Tạo vé
                         </button>
                       )}
 
-                      <div className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface">
+                      <div className={`w-8 h-8 rounded-full ${isHappeningSoon ? 'bg-error/10 text-error' : 'bg-surface-container text-on-surface'} flex items-center justify-center`}>
                         {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                       </div>
                     </div>
@@ -237,11 +243,17 @@ export default function MyTicketsPage() {
                                 key={ticket.id}
                                 onClick={() => navigate(`/my-tickets/${ticket.id}`)}
                                 className={`flex items-center justify-between p-4 rounded-xl border cursor-pointer transition-all hover:-translate-y-1 ${
-                                  isUsed ? 'border-outline-variant bg-surface-container opacity-60' : 'border-primary/30 bg-surface hover:shadow-lg hover:border-primary'
+                                  isUsed ? 'border-outline-variant bg-surface-container opacity-60' : 
+                                  isHappeningSoon ? 'border-error/50 bg-error/5 hover:shadow-md hover:border-error' :
+                                  'border-primary/30 bg-surface hover:shadow-lg hover:border-primary'
                                 }`}
                               >
                                 <div className="flex items-center gap-3">
-                                  <div className={`p-2 rounded-lg ${isUsed ? 'bg-outline-variant/20 text-outline-variant' : 'bg-primary/10 text-primary'}`}>
+                                  <div className={`p-2 rounded-lg ${
+                                    isUsed ? 'bg-outline-variant/20 text-outline-variant' : 
+                                    isHappeningSoon ? 'bg-error/10 text-error' :
+                                    'bg-primary/10 text-primary'
+                                  }`}>
                                     <QrCode size={20} />
                                   </div>
                                   <div>
@@ -254,9 +266,10 @@ export default function MyTicketsPage() {
                                   <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase ${
                                     isUsed ? 'bg-surface-container-high text-outline-variant' : 
                                     isExpired ? 'bg-error/10 text-error' : 
+                                    isHappeningSoon ? 'bg-error text-white shadow-sm' :
                                     'bg-success/10 text-success'
                                   }`}>
-                                    {isUsed ? 'Đã sử dụng' : isExpired ? 'Hết hạn' : 'Sẵn sàng'}
+                                    {isUsed ? 'Đã sử dụng' : isExpired ? 'Hết hạn' : isHappeningSoon ? 'Sắp diễn ra' : 'Sẵn sàng'}
                                   </span>
                                 </div>
                               </div>

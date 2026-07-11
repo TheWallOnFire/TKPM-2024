@@ -38,6 +38,7 @@ async function canCheckConcert(req, concertId) {
 
 async function buildConcertCheckinSummary(concert) {
   const totalTickets = await Ticket.count({
+    where: { status: { [Op.in]: ['UNUSED', 'VALID', 'USED'] } },
     include: [{ model: Order, where: paidOrderWhere(concert.id), attributes: [] }]
   });
   const checkedInTickets = await Ticket.count({
@@ -513,7 +514,7 @@ exports.getOfflineBundle = async (req, res) => {
     }
 
     const paidTickets = await Ticket.findAll({
-      where: { status: { [Op.in]: ['UNUSED', 'USED'] } },
+      where: { status: { [Op.in]: ['UNUSED', 'USED', 'VALID'] } },
       include: [
         { model: TicketType, where: { concertId }, attributes: ['id', 'name', 'zoneId'] },
         { model: Order, as: 'Order', required: false, attributes: ['id', 'status'] }

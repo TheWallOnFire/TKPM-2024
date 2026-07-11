@@ -162,7 +162,7 @@ export default function TicketDetailPage() {
               <div className="absolute -top-3 -left-9 w-6 h-6 rounded-full bg-background border-r border-outline-variant" />
               <div className="absolute -top-3 -right-9 w-6 h-6 rounded-full bg-background border-l border-outline-variant" />
               
-              {(status === 'SUCCESS' || status === 'UNUSED') && !isExpired ? (
+              {(status === 'SUCCESS' || status === 'UNUSED' || status === 'VALID') && !isExpired ? (
                 <div className="relative w-fit h-fit mx-auto">
                   <div className="bg-white p-3 rounded-2xl shadow-inner mb-3 transition-all duration-500">
                     <canvas ref={canvasRef} />
@@ -206,7 +206,7 @@ export default function TicketDetailPage() {
         <div className="grid grid-cols-2 gap-4">
           <button 
             onClick={handleDownload}
-            disabled={(status !== 'SUCCESS' && status !== 'UNUSED') || isUsed}
+            disabled={(status !== 'SUCCESS' && status !== 'UNUSED' && status !== 'VALID') || isUsed}
             className="flex items-center justify-center gap-2 py-3 rounded-xl bg-surface-container hover:bg-primary/20 transition-all font-bold text-primary border border-primary/30 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Download size={20} /> Lưu hình ảnh
