@@ -1,64 +1,114 @@
-# Đặc tả: Xác thực và Phân quyền (Auth & RBAC)
+# Spec: Authentication & Authorization (Xác thực & Phân quyền)
 
-## Mô tả
+> **Nguồn**: Dựa trên `auth.middleware.js`, `modules/auth/`, và `01_users.prisma`.
 
-Hệ thống xác thực và phân quyền cho TicketBox. Sử dụng JWT cho authentication và RBAC (Role-Based Access Control) cho authorization. Ba nhóm người dùng có quyền hạn khác nhau: AUDIENCE, ORGANIZER, CHECKER.
+## 1. Mô tả
 
-## Luồng chính
+Module xác thực cho phép người dùng đăng ký tài khoản, đăng nhập và nhận JWT. Mọi API bảo mật đều yêu cầu token hợp lệ. Hệ thống phân quyền theo **RBAC** với 3 role: `AUDIENCE`, `ADMIN`, `CHECKER`.
 
-### Đăng ký (Register)
-1. User gửi `POST /api/auth/register` với `{ email, password, fullName, phone }`
-2. Server validate input (email format, password strength ≥ 8 ký tự)
-3. Kiểm tra email chưa tồn tại trong DB
-4. Hash password bằng bcrypt (salt rounds = 12)
-5. Tạo user với role mặc định = `AUDIENCE`
-6. Tạo JWT token (24h expiry)
-7. Return `{ token, user: { id, email, fullName, role } }`
+## 2. Luồng chính
 
-### Đăng nhập (Login)
-1. User gửi `POST /api/auth/login` với `{ email, password }`
-2. Rate limiting: max 5 attempts / phút / IP
-3. Tìm user theo email
-4. So sánh password với bcrypt.compare()
-5. Tạo JWT token chứa `{ userId, email, role }`
-6. Return `{ token, user }`
+### 2.1. Luồng Đăng nhập
 
-### Phân quyền (Authorization)
-1. Request đến API endpoint có middleware `authorize(roles)`
-2. Extract JWT từ `Authorization: Bearer <token>` header
-3. Verify JWT signature + expiry
-4. Extract `role` từ payload
-5. Kiểm tra `role ∈ allowedRoles`
-6. Nếu không → HTTP 403 Forbidden
-7. Nếu có → `req.user = decoded payload` → next()
+```mermaid
+sequenceDiagram
+    actor User
+    participant FE as "Web App / PWA"
+    participant API as "Backend API\n(auth.routes.js)"
+    participant DB as "PostgreSQL\n(users)"
+    participant Redis as "Redis\n(blacklist)"
 
-## Kịch bản lỗi
+    User->>FE: Nhập Email + Password
+    FE->>API: POST /api/auth/login\n{email, password}
+    API->>DB: SELECT * FROM users\nWHERE email = ?
+    DB-->>API: User record (password_hash, role, status)
 
-| Kịch bản | Xử lý |
-|:--|:--|
-| Email đã tồn tại (register) | 409 Conflict: "Email đã được sử dụng" |
-| Sai email/password (login) | 401 Unauthorized: "Email hoặc mật khẩu không đúng" (không tiết lộ field nào sai) |
-| JWT hết hạn | 401 Unauthorized: "Token đã hết hạn" |
-| JWT không hợp lệ | 401 Unauthorized: "Token không hợp lệ" |
-| Không có token | 401 Unauthorized: "Vui lòng đăng nhập" |
-| Không đủ quyền | 403 Forbidden: "Bạn không có quyền thực hiện hành động này" |
-| Quá nhiều login attempts | 429 Too Many Requests: "Vui lòng thử lại sau 60 giây" |
+    alt User không tồn tại hoặc status = BANNED
+        API-->>FE: 401 Unauthorized
+    else Mật khẩu sai (bcrypt.compare = false)
+        API-->>FE: 401 Unauthorized
+    else Đăng nhập thành công
+        API->>API: jwt.sign({id, email, role, fullName}, JWT_SECRET, {expiresIn: '24h'})
+        API-->>FE: 200 OK\n{token, user: {id, email, role}}
+        FE->>FE: Lưu token vào localStorage
+    end
+```
 
-## Ràng buộc
+### 2.2. Luồng Xác thực Request (Middleware Chain)
 
-- Password phải ≥ 8 ký tự, có chữ hoa, chữ thường, số
-- JWT expiry: 24h (web), 72h (check-in PWA)
-- Bcrypt salt rounds: 12
-- Rate limit login: 5 attempts / phút / IP
-- Role chỉ có thể set bởi ORGANIZER (tạo CHECKER accounts)
-- ORGANIZER accounts được tạo thủ công qua seed hoặc admin API
+```mermaid
+flowchart TD
+    REQ["HTTP Request\nAuthorization: Bearer <JWT>"] --> EXTRACT["Tách Bearer token\nauthorization.split(' ')[1]"]
+    EXTRACT --> NULL{"Token\ncó tồn tại?"}
+    NULL -->|"Không"| E401A["HTTP 401\nKhông có token"]
+    NULL -->|"Có"| BLACKLIST{"Redis:\nEXISTS blacklist:token:{jwt}"}
+    BLACKLIST -->|"Đã blacklist"| E401B["HTTP 401\nToken đã bị thu hồi"]
+    BLACKLIST -->|"Chưa blacklist"| VERIFY{"jwt.verify(token,\nJWT_SECRET)"}
+    VERIFY -->|"TokenExpiredError"| E401C["HTTP 401\nToken hết hạn"]
+    VERIFY -->|"Invalid"| E403A["HTTP 403\nToken không hợp lệ"]
+    VERIFY -->|"OK"| SET_USER["req.user = {id, email, role, fullName}"]
+    SET_USER --> ROLE_CHECK{"Route cần\nrole cụ thể?"}
+    ROLE_CHECK -->|"Không"| CONTROLLER["Controller xử lý"]
+    ROLE_CHECK -->|"Có"| AUTH_CHECK{"roles.includes\n(req.user.role)?"}
+    AUTH_CHECK -->|"Không"| E403B["HTTP 403\nKhông đủ quyền"]
+    AUTH_CHECK -->|"Có"| CONTROLLER
+```
 
-## Tiêu chí chấp nhận
+### 2.3. Luồng Đăng xuất (Logout + Token Blacklist)
 
-- [ ] User có thể register và login thành công
-- [ ] JWT token chứa đúng userId, email, role
-- [ ] AUDIENCE không thể truy cập admin endpoints (403)
-- [ ] CHECKER không thể tạo concert (403)
-- [ ] ORGANIZER có thể truy cập tất cả admin endpoints
-- [ ] Login sai 6 lần liên tiếp → bị rate limit
-- [ ] Token hết hạn → phải đăng nhập lại
+```mermaid
+sequenceDiagram
+    participant FE as "Web App"
+    participant API as "Backend API"
+    participant Redis as "Redis"
+
+    FE->>API: POST /api/auth/logout\nAuthorization: Bearer {token}
+    API->>API: jwt.decode(token) → lấy exp (expiry timestamp)
+    API->>Redis: SETEX blacklist:token:{token} {ttl_remaining} 1
+    Note right of Redis: TTL = exp - now (giây còn lại)\nToken tự xóa sau khi hết hạn
+    API-->>FE: 200 OK "Đăng xuất thành công"
+    FE->>FE: Xóa token khỏi localStorage
+```
+
+## 3. Kịch bản lỗi
+
+| Kịch bản | HTTP Code | Thông báo |
+|---|---|---|
+| Không gửi JWT header | 401 | "Không có token xác thực. Vui lòng đăng nhập." |
+| Token hết hạn (>24h) | 401 | "Token đã hết hạn. Vui lòng đăng nhập lại." |
+| Token đã logout (blacklist) | 401 | "Token đã bị thu hồi. Vui lòng đăng nhập lại." |
+| Token sai chữ ký | 403 | "Token không hợp lệ." |
+| Đúng token nhưng sai role | 403 | "Bạn không có quyền truy cập. Yêu cầu role: ADMIN." |
+| Email không tồn tại | 401 | "Email hoặc mật khẩu không đúng." |
+| Sai mật khẩu | 401 | "Email hoặc mật khẩu không đúng." |
+| Tài khoản bị khóa | 403 | "Tài khoản của bạn đã bị vô hiệu hóa." |
+
+## 4. Ràng buộc
+
+- JWT Secret phải được lưu trong biến môi trường `JWT_SECRET`, không hardcode.
+- Token có TTL: **24 giờ** (`expiresIn: '24h'`).
+- Mật khẩu phải mã hóa bằng `bcryptjs` (rounds >= 10).
+- Redis Blacklist TTL = thời gian còn lại của token → không lãng phí bộ nhớ.
+- Admin Portal chỉ accessible tại `127.0.0.1:3002` (cấu hình Docker: `ports: ["127.0.0.1:3002:80"]`).
+
+## 5. Tiêu chí chấp nhận
+
+### AC-AUTH-01: Đăng nhập hợp lệ
+- **Given** tài khoản `audience@ticketbox.com` tồn tại và mật khẩu đúng
+- **When** `POST /api/auth/login` với credentials hợp lệ
+- **Then** trả về `200 OK` với `token` (JWT hợp lệ, decode được) và `user.role = "AUDIENCE"`
+
+### AC-AUTH-02: Token bảo vệ route
+- **Given** một request không có `Authorization` header
+- **When** gọi `POST /api/orders`
+- **Then** trả về `401 Unauthorized`
+
+### AC-AUTH-03: Phân quyền theo role
+- **Given** user đăng nhập với role `AUDIENCE`
+- **When** gọi `POST /api/concerts` (chỉ ADMIN được phép)
+- **Then** trả về `403 Forbidden` với thông báo rõ role yêu cầu
+
+### AC-AUTH-04: Token Blacklist sau khi logout
+- **Given** user đã đăng nhập và có token hợp lệ
+- **When** `POST /api/auth/logout` rồi dùng lại token đó để gọi API
+- **Then** trả về `401` "Token đã bị thu hồi"
