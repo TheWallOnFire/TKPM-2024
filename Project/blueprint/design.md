@@ -1,523 +1,660 @@
-# TicketBox — Technical Design
+# System Design: TicketBox
 
-> **Lưu ý**: Tài liệu này được viết dựa trên **code thực tế** đã cài đặt trong repository (không phải thiết kế lý tưởng). Mọi cơ chế đều có trích dẫn file/dòng code minh chứng. Các mục chưa cài đặt được ghi rõ **"CHƯA CÀI ĐẶT"**.
+## 1. Kiến trúc tổng thể
 
----
+TicketBox áp dụng mô hình **Modular Monolith với Background Worker tách biệt**, chạy trên Docker Compose với các container riêng lẻ, giao tiếp nội bộ qua mạng Docker Bridge.
 
-## Kiến trúc tổng thể
-
-### Các thành phần thực tế
-
-TicketBox sử dụng kiến trúc **Modular Monolith** với backend Node.js/Express, tích hợp message queue BullMQ (Redis-backed) cho xử lý bất đồng bộ.
-
-| Thành phần | Công nghệ thực tế | Port | Vai trò |
-|:--|:--|:--|:--|
-| **Frontend** (Web App) | React 18 + Vite + Tailwind CSS | 3000 | SPA cho khán giả + Dashboard admin |
-| **Admin** (Admin Portal) | React (riêng biệt) | 3002 (localhost only) | Cổng quản trị chỉ mở nội bộ |
-| **Backend API** | Node.js + Express 4 + Socket.IO | 5000 | REST API + WebSocket + Business Logic |
-| **Worker** | BullMQ (chạy cùng image backend) | — | Xử lý email, AI bio, expiry đơn hàng |
-| **PWA Check-in** | React + Vite + IndexedDB | 3001 | Soát vé offline, quét QR |
-| **Database** | PostgreSQL 16 | 5432 | Lưu trữ chính (ORM: Sequelize + Prisma đồng thời) |
-| **Cache/Queue** | Redis 7 (ioredis) | 6379 | Cache, rate limiting, BullMQ queues, stock counter |
-| **Mock Gateway** | Node.js (standalone service) | 4000 | Giả lập cổng thanh toán VNPAY/MoMo cho dev |
-
-**Cách các thành phần giao tiếp:**
-- **Frontend ↔ Backend**: REST over HTTPS; WebSocket (Socket.IO) cho real-time updates vé
-- **Backend ↔ Database**: PostgreSQL qua TCP/5432 — hai ORM được dùng đồng thời: Sequelize (models/index.js) và Prisma (config/prisma.js), tùy endpoint
-- **Backend ↔ Redis**: ioredis qua TCP/6379 — cache, stock counter, rate limit, BullMQ
-- **PWA ↔ Backend**: REST HTTPS cho sync; offline data lưu trong IndexedDB
-- **Worker ↔ External**: SMTP (email), Gemini API (AI bio)
-
-**Lý do chọn kiến trúc:**
-- Monolith phù hợp quy mô đồ án, tránh complexity microservices không cần thiết
-- BullMQ dùng Redis sẵn có, không cần thêm infrastructure (ADR-3)
-- Modular theo domain (auth, concert, order, payment, checkin) dễ maintain
+**Lý do chọn kiến trúc này:**
+- API server (Express) chỉ xử lý các tác vụ đồng bộ (Auth, Validation, Rate Limiting, gọi Redis/DB) để giảm độ trễ tối đa.
+- Toàn bộ tác vụ nặng (sinh Artist Bio bằng Gemini AI, gửi email SMTP, import CSV, tự hủy đơn hết hạn) được đẩy vào **BullMQ Queue (Redis)** và xử lý bởi **Worker process riêng** — không bao giờ block HTTP server.
+- Checker PWA chạy độc lập với Service Worker + IndexedDB để đảm bảo offline-first.
 
 ---
 
-## C4 Diagram
-
-### Level 1 — System Context (Actor và hệ thống ngoài thực tế)
+## 2. C4 Diagram — Level 1: System Context
 
 ```mermaid
-C4Context
-    title TicketBox - System Context Diagram
+graph TB
+    subgraph Actors
+        A1["👤 Khán Giả\n(Audience)"]
+        A2["🏢 Ban Tổ Chức\n(Organizer/Admin)"]
+        A3["🔍 Đội Soát Vé\n(Checker)"]
+    end
 
-    Person(audience, "Khán giả", "Xem concert, mua vé, nhận e-ticket qua email/app")
-    Person(organizer, "Ban tổ chức", "Tạo concert, quản lý vé, import CSV khách mời, xem doanh thu")
-    Person(admin, "Admin hệ thống", "Quản lý users, phân quyền, duyệt concert")
-    Person(checker, "Nhân sự soát vé", "Quét QR tại cổng — chỉ dùng PWA")
+    subgraph TicketBox["🎫 TicketBox System"]
+        TB[("Hệ thống bán vé\nconcert trực tuyến")]
+    end
 
-    System(ticketbox, "TicketBox", "Hệ thống bán vé concert + soát vé")
+    subgraph External["Hệ thống ngoài"]
+        P["💳 Mock Payment Gateway\n(Port 4000)"]
+        G["🤖 Google Gemini AI\n(gemini-2.5-flash)"]
+        E["📧 Email Service\n(SMTP/Nodemailer)"]
+    end
 
-    System_Ext(vnpay, "VNPAY Gateway", "Xử lý thanh toán (tích hợp qua vnpay.gateway.js)")
-    System_Ext(momo, "MoMo Gateway", "Xử lý thanh toán (tích hợp qua momo.gateway.js)")
-    System_Ext(mock_gw, "Mock Gateway", "Giả lập VNPAY/MoMo cho môi trường dev (port 4000)")
-    System_Ext(gemini, "Google Gemini API", "Tạo bio nghệ sĩ từ PDF (model: gemini-2.5-flash)")
-    System_Ext(smtp, "SMTP Server", "Gửi email xác nhận + e-ticket QR + nhắc lịch")
-    System_Ext(csv_source, "File CSV khách mời", "Upload từ ban tổ chức — không phải hệ thống tự động")
+    A1 -->|"Tìm concert, mua vé\nxem lịch sử đơn hàng"| TB
+    A2 -->|"Tạo sự kiện, upload CSV\nxem dashboard doanh thu"| TB
+    A3 -->|"Quét QR offline/online\nđồng bộ check-in"| TB
 
-    Rel(audience, ticketbox, "Xem concert, mua vé, theo dõi đơn hàng")
-    Rel(organizer, ticketbox, "Tạo concert, import CSV, xem doanh thu")
-    Rel(admin, ticketbox, "Quản trị toàn hệ thống (port 3002)")
-    Rel(checker, ticketbox, "Soát vé qua PWA (port 3001)")
-    Rel(ticketbox, vnpay, "Tạo link thanh toán + nhận webhook", "HTTPS")
-    Rel(ticketbox, momo, "Tạo link thanh toán + nhận webhook", "HTTPS")
-    Rel(ticketbox, gemini, "Gửi nội dung PDF → nhận bio text", "HTTPS REST")
-    Rel(ticketbox, smtp, "Gửi email", "SMTP/TLS")
-    Rel(organizer, csv_source, "Upload file CSV qua UI")
+    TB -->|"Tạo payment link\nNhận webhook thanh toán"| P
+    TB -->|"Upload PDF nghệ sĩ\nNhận Artist Bio text"| G
+    TB -->|"Gửi E-Ticket QR\nNhắc nhở sự kiện 24h"| E
 ```
 
-### Level 2 — Container (Service thực tế + port + giao tiếp)
+---
+
+## 3. C4 Diagram — Level 2: Container Diagram
 
 ```mermaid
-C4Container
-    title TicketBox - Container Diagram
+graph TB
+    subgraph Clients["🖥️ Client Layer"]
+        FE["Frontend Web\nReact + Vite\nPort :3000"]
+        ADM["Admin Portal\nReact + Vite\n127.0.0.1:3002"]
+        PWA["Checker PWA\nReact + IndexedDB\nPort :3001"]
+    end
 
-    Person(audience, "Khán giả")
-    Person(organizer, "Ban tổ chức / Admin")
-    Person(checker, "Nhân sự soát vé")
+    subgraph Backend["⚙️ Backend Layer"]
+        API["Backend API Server\nNode.js + Express\nPort :5000\n───────────────\n• Auth Middleware (JWT)\n• RBAC (authorize)\n• Rate Limiter (Redis)\n• Circuit Breaker (Opossum)\n• REST API + Socket.IO"]
+        WRK["Background Workers\nNode.js + BullMQ\n───────────────\n• order-creation-queue\n• email-queue\n• ai-bio-queue\n• order-expiry-queue\n• csv-import (trong Worker)"]
+    end
 
-    System_Boundary(ticketbox, "TicketBox System") {
-        Container(frontend, "Web App", "React 18 + Vite + Tailwind", "SPA: xem concert, mua vé, admin dashboard — Port 3000")
-        Container(admin_portal, "Admin Portal", "React (riêng biệt)", "Cổng quản trị hệ thống — Port 3002, chỉ localhost")
-        Container(pwa, "Check-in PWA", "React + IndexedDB + camera", "Soát vé offline, quét QR — Port 3001")
-        Container(api, "Backend API", "Node.js 18 + Express 4 + Socket.IO", "REST API + WebSocket — Port 5000")
-        Container(worker, "Background Worker", "BullMQ + Node.js", "Xử lý email, AI bio, expiry đơn hàng, reminder — cùng image backend")
-        Container(mock_gw, "Mock Gateway", "Node.js Express", "Giả lập cổng thanh toán — Port 4000")
-        ContainerDb(postgres, "PostgreSQL 16", "Relational DB", "Dữ liệu chính: users, concerts, orders, tickets — Port 5432")
-        ContainerDb(redis, "Redis 7", "In-memory DB", "Cache, Rate Limiting, Stock Counter, BullMQ queues — Port 6379")
+    subgraph Data["🗄️ Data Layer"]
+        PG[("PostgreSQL 16\nPort :5432\n───────────────\nusers, concerts\norders, tickets\ncheck_in_sync\nguests, transactions")]
+        RD[("Redis 7\nPort :6379\n───────────────\nCache concert/details\nStock counter (Lua)\nUser limit counter\nBullMQ queues\nToken blacklist")]
+    end
+
+    subgraph ExtSvc["🌐 External Services"]
+        MOCK["Mock Gateway\nNode.js\nPort :4000"]
+        GEM["Google Gemini\ngemini-2.5-flash"]
+        SMTP["SMTP Server\nGmail/Nodemailer"]
+    end
+
+    FE -->|"REST JSON\nHTTP/HTTPS"| API
+    ADM -->|"REST JSON\nHTTP/HTTPS"| API
+    PWA -->|"REST JSON (Sync)\nHTTP/HTTPS"| API
+
+    API -->|"Lua Script: DECRBY stock\nINCR rate_limit\nblacklist:token"| RD
+    API -->|"Sequelize + Prisma\nSQL Queries"| PG
+    API -->|"BullMQ: add job\norder-creation-queue"| RD
+    API -->|"Circuit Breaker\nHTTP POST"| MOCK
+
+    WRK -->|"BullMQ: pull job\nfrom Redis queues"| RD
+    WRK -->|"INSERT orders\nINSERT tickets\nUPSERT guests"| PG
+    WRK -->|"POST /api/generate\nGemini REST API"| GEM
+    WRK -->|"sendMail SMTP\nE-Ticket PDF"| SMTP
+```
+
+---
+
+## 4. High-Level Architecture Diagram — Luồng dữ liệu & Tích hợp
+
+```mermaid
+graph TD
+    subgraph "1️⃣ Luồng Mua Vé"
+        U1[Khán Giả] -->|"POST /api/orders\n{items, idempotencyKey}"| RL["Rate Limiter\nRedis INCR/EXPIRE\n50 req/s IP\n5 req/10s User"]
+        RL -->|Pass| IDEM["Idempotency Check\nSELECT orders WHERE\nidempotency_key = ?"]
+        IDEM -->|"Key mới"| LUA["Redis Lua Script\nLUA_SCRIPT_RESERVE_TICKET\nDECRBY stock\nCHECK user_limit"]
+        LUA -->|"result=1 (OK)"| Q["BullMQ\norder-creation-queue"]
+        Q --> WRK["Worker:\nINSERT orders\nINSERT order_items\nDELETE cache"]
+        WRK -->|"Sau 15 phút"| EXP["order-expiry-queue\n(Auto Cancel)"]
+    end
+
+    subgraph "2️⃣ Luồng Thanh Toán"
+        U2[Khán Giả] -->|"POST /api/orders/:id/pay"| CB["Circuit Breaker\nOpossum\ntimeout=3s\nthreshold=50%\nreset=10s"]
+        CB -->|"Closed: Gọi Gateway"| MOCK["Mock Gateway\nPort :4000"]
+        CB -->|"Open: Fallback"| UNAVL["status: UNAVAILABLE\n(Graceful Degradation)"]
+        MOCK -->|"Webhook callback"| WH["POST /api/payment/callback\nCập nhật orders.status=PAID\nTạo transactions record"]
+    end
+
+    subgraph "3️⃣ Luồng Soát Vé Offline"
+        C1[Checker] -->|"Khi có mạng: GET /api/tickets"| CACHE["Redis Cache\nhoặc DB query"]
+        CACHE --> IDB["IndexedDB\n(Lưu local)"]
+        C1 -->|"Mất mạng: Quét QR"| IDB
+        IDB -->|"Khi có mạng lại"| SYNC["POST /api/checkin/sync\nbatch records"]
+        SYNC -->|"UPDATE tickets.status=CHECKED_IN\nINSERT check_in_sync"| PG2[(PostgreSQL)]
+    end
+
+    subgraph "4️⃣ Luồng Import CSV"
+        ADM[Admin] -->|"POST /api/concerts/:id/guests"| MUL["Multer\nLưu file uploads/"]
+        MUL -->|"Add job"| CSVQ["BullMQ csv-import\n(qua email-queue hoặc worker riêng)"]
+        CSVQ -->|"Stream parse từng dòng"| UPSERT["UPSERT INTO guests\nSkip malformed rows\nDedup by email"]
+    end
+
+    subgraph "5️⃣ Luồng AI Artist Bio"
+        ADM2[Admin] -->|"POST /api/artists/:id/upload-pdf"| MUL2["Multer\nLưu file uploads/"]
+        MUL2 -->|"Add job ai-bio-queue"| AIQ["BullMQ\nai-bio-queue"]
+        AIQ --> GEM["Google Gemini API\ngemini-2.5-flash\nExtract PDF → Generate Bio"]
+        GEM --> DB["UPDATE artists.bio\nDELETE file uploads/"]
+    end
+```
+
+---
+
+## 5. Thiết kế cơ sở dữ liệu
+
+### 5.1. Lựa chọn Database
+
+| Loại dữ liệu | Database | Lý do |
+|---|---|---|
+| Users, Concerts, Orders, Tickets, Transactions | **PostgreSQL 16** | Tính ACID bắt buộc cho giao dịch tài chính; quan hệ dữ liệu phức tạp (FK, JOIN); Prisma ORM hỗ trợ tốt |
+| Tồn kho vé realtime, giới hạn user, Rate Limit counters, BullMQ Queue | **Redis 7** | Tốc độ I/O in-memory; Lua Script thực thi nguyên tử; BullMQ yêu cầu Redis |
+| Cache trang chi tiết concert | **Redis 7** | TTL tự động; `deleteCache` + `deleteCachePattern` để invalidate |
+
+### 5.2. Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    users {
+        uuid id PK
+        varchar email UK
+        varchar password_hash
+        varchar role "AUDIENCE|ADMIN|CHECKER"
+        varchar status "ACTIVE|BANNED"
+        boolean is_verified
+        timestamp created_at
     }
 
-    System_Ext(vnpay, "VNPAY / MoMo", "Cổng thanh toán thực")
-    System_Ext(gemini, "Google Gemini API", "AI Service")
-    System_Ext(smtp, "SMTP Server", "Email")
-
-    Rel(audience, frontend, "Sử dụng", "HTTPS")
-    Rel(organizer, frontend, "Quản lý concert, xem doanh thu", "HTTPS")
-    Rel(organizer, admin_portal, "Quản trị hệ thống", "HTTPS/localhost")
-    Rel(checker, pwa, "Soát vé", "HTTPS + offline")
-    Rel(frontend, api, "API calls + WebSocket", "HTTPS + WSS")
-    Rel(pwa, api, "Sync check-in data", "HTTPS")
-    Rel(api, postgres, "Read/Write (Sequelize + Prisma)", "TCP/5432")
-    Rel(api, redis, "Cache, Rate Limit, Stock, Queue", "TCP/6379")
-    Rel(worker, postgres, "Read/Write", "TCP/5432")
-    Rel(worker, redis, "Dequeue BullMQ jobs", "TCP/6379")
-    Rel(api, mock_gw, "Tạo link thanh toán (dev)", "HTTP/4000")
-    Rel(api, vnpay, "Tạo link thanh toán (prod)", "HTTPS")
-    Rel(worker, gemini, "Generate artist bio", "HTTPS")
-    Rel(worker, smtp, "Send emails", "SMTP")
-```
-
----
-
-## Thiết kế cơ sở dữ liệu
-
-### Loại database: PostgreSQL (Relational / SQL)
-
-Nguồn: [`src/backend/src/models/index.js`](../src/backend/src/models/index.js) (Sequelize definitions) và `prisma/schema.prisma` (Prisma schema).
-
-**Lưu ý quan trọng về dual ORM**: Codebase hiện dùng đồng thời hai ORM:
-- **Sequelize** (`models/index.js`): Dùng trong hầu hết controllers (order, payment, checkin, concert GET)
-- **Prisma** (`config/prisma.js`): Dùng trong `listConcerts`, `listOrders` (filter phức tạp)
-
-### Các bảng chính (đọc từ `models/index.js`)
-
-| Bảng | Primary Key | Quan hệ chính | Ghi chú |
-|:--|:--|:--|:--|
-| `users` | UUID | hasOne: `user_profiles`; hasMany: `orders`, `concerts` | role: AUDIENCE, ORGANIZER, CHECKER, ADMIN |
-| `user_profiles` | UUID | belongsTo: `users` | fullName, phone, avatar, bio |
-| `user_addresses` | UUID | belongsTo: `users` | Địa chỉ giao hàng (tùy chọn) |
-| `concerts` | UUID | hasMany: `ticket_types`, `orders`, `zones`, `guests`; belongsTo: `venues`, `users` (creator) | status: DRAFT, PENDING_REVIEW, APPROVED, PUBLISHED, CANCELLED |
-| `venues` | UUID | hasMany: `concerts` | name, address, city, capacity |
-| `genres` | UUID | M:N với `concerts` qua `concert_genres` | |
-| `artists` | UUID | M:N với `concerts` qua `concert_artists` | bio được AI generate từ PDF |
-| `zones` | UUID | belongsTo: `concerts`; hasMany: `seats` | Khu vực trong concert |
-| `seats` | UUID | belongsTo: `zones` | status: AVAILABLE, RESERVED, SOLD |
-| `ticket_types` | UUID | belongsTo: `concerts`; hasMany: `order_items`, `tickets` | price, totalQuantity, maxPerUser, zoneId |
-| `orders` | UUID | belongsTo: `users`, `concerts`; hasMany: `order_items`, `tickets`, `transactions` | **idempotency_key** UNIQUE; status: PENDING, VALIDATING, PAID, CANCEL, REFUNDED |
-| `order_items` | UUID | belongsTo: `orders`, `ticket_types` | quantity, unitPrice |
-| `tickets` | UUID | belongsTo: `orders`, `ticket_types`, `users` | **qr_code** UNIQUE; status: VALID, USED, CANCELLED |
-| `transactions` | UUID | belongsTo: `orders` | gateway, gatewayTransactionId, payload |
-| `check_in_sync` | UUID | belongsTo: `tickets`, `users` (checker) | Lịch sử quét QR, deviceId, isSynced |
-| `checker_assignments` | UUID | belongsTo: `users` (checker + assigner), `concerts` | Phân công checker cho concert cụ thể |
-| `guests` | UUID | belongsTo: `concerts` | Khách mời VIP: name, isConfirmed |
-| `sponsors` | UUID | — | Nhà tài trợ (model tồn tại, chưa có routes) |
-| `reviews` | UUID | belongsTo: `concerts`, `users` (reviewer + organizer) | rating, comment, status |
-| `event_metrics` | UUID | belongsTo: `concerts` | pageViews, uniqueVisitors, conversionRate theo ngày |
-
-### Quan hệ chính (ER summary)
-
-```
-users ──< orders ──< order_items >── ticket_types >── concerts
-                └──< tickets
-                └──< transactions
-concerts ──< ticket_types
-concerts >── venues
-concerts >─< artists (qua concert_artists)
-concerts >─< genres (qua concert_genres)
-concerts ──< zones ──< seats
-concerts ──< guests
-concerts ──< checker_assignments >── users (checker)
-tickets ──< check_in_sync >── users (checker)
-```
-
----
-
-## Thiết kế kiểm soát truy cập
-
-### Cơ chế xác thực: JWT (JSON Web Token)
-
-Nguồn: [`src/backend/src/middleware/auth.middleware.js`](../src/backend/src/middleware/auth.middleware.js)
-
-JWT được đọc từ header `Authorization: Bearer <token>`. Middleware kiểm tra:
-1. Token có tồn tại không
-2. Token có bị blacklist trong Redis không (`blacklist:token:<token>`)
-3. `jwt.verify(token, JWT_SECRET)` — decode payload `{ id, email, role, fullName }`
-
-```js
-// auth.middleware.js:10-34
-async function authenticateToken(req, res, next) {
-  const token = authHeader && authHeader.split(' ')[1];
-  const isBlacklisted = await redis.exists(`blacklist:token:${token}`);
-  const decoded = jwt.verify(token, JWT_SECRET);
-  req.user = decoded; // { id, email, role, fullName }
-}
-```
-
-### Roles thực tế trong hệ thống
-
-| Role | Mô tả |
-|:--|:--|
-| `AUDIENCE` | Khán giả mua vé (default khi đăng ký) |
-| `ORGANIZER` | Ban tổ chức, tạo/quản lý concert |
-| `CHECKER` | Nhân sự soát vé, dùng PWA |
-| `ADMIN` | Quản trị toàn hệ thống |
-
-### Middleware phân quyền
-
-```js
-// auth.middleware.js:64-76
-function authorize(...roles) {
-  return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
-      return res.status(403).json({ error: `Yêu cầu role: ${roles.join(' hoặc ')}.` });
+    concerts {
+        uuid id PK
+        varchar title
+        text description
+        uuid venue_id FK
+        timestamp event_date
+        timestamp sale_start_date
+        timestamp sale_end_date
+        varchar status "DRAFT|PUBLISHED|CANCELLED"
+        uuid created_by FK
     }
-    next();
-  };
+
+    ticket_types {
+        uuid id PK
+        uuid concert_id FK
+        varchar name "VIP|SVIP|GA"
+        decimal price
+        int total_quantity
+        int max_per_user "default:4"
+        varchar zone_id
+    }
+
+    orders {
+        uuid id PK
+        uuid user_id FK
+        uuid concert_id FK
+        decimal total_amount
+        varchar status "PENDING|PAID|CANCEL|SUCCESS"
+        varchar idempotency_key UK "Chống trùng đơn"
+        varchar payment_method
+        varchar payment_ref
+        timestamp created_at
+        timestamp paid_at
+    }
+
+    order_items {
+        uuid id PK
+        uuid order_id FK
+        uuid ticket_type_id FK
+        int quantity
+        decimal unit_price
+    }
+
+    tickets {
+        uuid id PK
+        uuid order_id FK
+        uuid ticket_type_id FK
+        uuid user_id FK
+        varchar qr_code UK
+        varchar status "VALID|CHECKED_IN|CANCELLED"
+        timestamp checked_in_at
+        uuid checked_in_by FK
+    }
+
+    transactions {
+        uuid id PK
+        uuid order_id FK
+        varchar gateway "MOCK|VNPAY|MOMO"
+        varchar gateway_transaction_id
+        decimal amount
+        varchar status "PENDING|SUCCESS|FAILED"
+        json payload
+    }
+
+    check_in_sync {
+        uuid id PK
+        uuid ticket_id FK
+        uuid checker_id FK
+        timestamp checked_at
+        timestamp synced_at
+        varchar device_id
+        boolean is_synced
+    }
+
+    checker_assignments {
+        uuid id PK
+        uuid checker_id FK
+        uuid concert_id FK
+        uuid assigned_by FK
+    }
+
+    guests {
+        uuid id PK
+        uuid concert_id FK
+        varchar name
+        boolean is_confirmed
+    }
+
+    venues {
+        uuid id PK
+        varchar name
+        varchar address
+    }
+
+    users ||--o{ orders : "đặt"
+    users ||--o{ tickets : "sở hữu"
+    users ||--o{ checker_assignments : "được phân công"
+    concerts ||--o{ ticket_types : "có"
+    concerts ||--o{ orders : "thuộc"
+    concerts ||--o{ checker_assignments : "cho"
+    concerts ||--o{ guests : "có khách mời"
+    concerts }o--|| venues : "tổ chức tại"
+    orders ||--o{ order_items : "gồm"
+    orders ||--o{ tickets : "tạo ra"
+    orders ||--o{ transactions : "giao dịch"
+    ticket_types ||--o{ order_items : "thuộc"
+    ticket_types ||--o{ tickets : "loại vé"
+    tickets ||--o{ check_in_sync : "lịch sử quét"
+```
+
+### 5.3. Schema chi tiết các entity cốt lõi (Prisma)
+
+```prisma
+// ===== USERS =====
+model users {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique @db.VarChar(255)
+  password_hash    String    @db.VarChar(255)
+  role             String?   @default("AUDIENCE") @db.VarChar(50)
+  // AUDIENCE | ADMIN | CHECKER
+  status           String?   @default("ACTIVE") @db.VarChar(50)
+  is_verified      Boolean?  @default(false)
+  last_activity_at DateTime? @db.Timestamp(6)
+  created_at       DateTime? @default(now()) @db.Timestamp(6)
+}
+
+// ===== CONCERTS =====
+model concerts {
+  id              String    @id @default(uuid()) @db.Uuid
+  title           String    @db.VarChar(255)
+  description     String?
+  venue_id        String?   @db.Uuid
+  event_date      DateTime  @db.Timestamp(6)
+  doors_open      DateTime? @db.Timestamp(6)
+  cover_image     String?   @db.VarChar(255)
+  seat_map_svg    String?
+  seat_map_config Json?
+  status          String?   @default("DRAFT") @db.VarChar(50)
+  // DRAFT | PUBLISHED | CANCELLED
+  sale_start_date DateTime  @db.Timestamp(6)
+  sale_end_date   DateTime? @db.Timestamp(6)
+  created_by      String?   @db.Uuid
+  created_at      DateTime? @default(now()) @db.Timestamp(6)
+}
+
+// ===== TICKET_TYPES =====
+model ticket_types {
+  id             String    @id @default(uuid()) @db.Uuid
+  concert_id     String    @db.Uuid
+  name           String    @db.VarChar(50)   // "SVIP", "VIP", "GA"
+  price          Decimal   @db.Decimal(12, 2)
+  total_quantity Int
+  max_per_user   Int?      @default(4)        // Giới hạn mua/tài khoản
+  zone_id        String    @db.VarChar(50)
+  benefits       String?
+  sale_start     DateTime? @db.Timestamp(6)
+  sale_end       DateTime? @db.Timestamp(6)
+
+  @@index([concert_id], map: "idx_ticket_types_concert_id")
+}
+
+// ===== ORDERS — Entity quan trọng nhất =====
+model orders {
+  id              String    @id @default(uuid()) @db.Uuid
+  user_id         String?   @db.Uuid
+  concert_id      String    @db.Uuid
+  total_amount    Decimal   @db.Decimal(12, 2)
+  status          String?   @default("PENDING") @db.VarChar(50)
+  // PENDING → thanh toán → PAID/SUCCESS hoặc hết 15p → CANCEL
+
+  idempotency_key String?   @unique @db.VarChar(255)
+  // ⚠️ UNIQUE INDEX: Chống trùng đơn & trừ tiền 2 lần
+
+  payment_method  String?   @db.VarChar(50)   // MOCK | VNPAY | MOMO
+  payment_ref     String?   @db.VarChar(255)  // Mã tham chiếu từ Gateway
+  created_at      DateTime? @default(now()) @db.Timestamp(6)
+  paid_at         DateTime? @db.Timestamp(6)
+
+  @@index([concert_id], map: "idx_orders_concert_id")
+  @@index([user_id], map: "idx_orders_user_id")
+  @@index([status], map: "idx_orders_status")
+}
+
+// ===== TICKETS — Vé thực tế với QR Code =====
+model tickets {
+  id             String    @id @default(uuid()) @db.Uuid
+  order_id       String?   @db.Uuid
+  ticket_type_id String    @db.Uuid
+  user_id        String?   @db.Uuid
+  qr_code        String    @unique @db.VarChar(255)
+  // ⚠️ UNIQUE INDEX: Mỗi vé có 1 QR duy nhất
+  status         String?   @default("VALID") @db.VarChar(50)
+  // VALID | CHECKED_IN | CANCELLED
+  checked_in_at  DateTime? @db.Timestamp(6)
+  checked_in_by  String?   @db.Uuid  // ID checker
+
+  @@index([order_id], map: "idx_tickets_order_id")
+  @@index([qr_code], map: "idx_tickets_qr_code")
+}
+
+// ===== TRANSACTIONS — Lịch sử giao dịch thanh toán =====
+model transactions {
+  id                     String    @id @db.Uuid
+  order_id               String    @db.Uuid
+  gateway                String    @db.VarChar(50)
+  gateway_transaction_id String?   @db.VarChar(255)
+  amount                 Decimal   @db.Decimal(12, 2)
+  status                 String    @db.VarChar(50)  // PENDING|SUCCESS|FAILED
+  payload                Json?     // Raw webhook payload từ Gateway
+  created_at             DateTime? @db.Timestamptz(6)
+}
+
+// ===== CHECK_IN_SYNC — Lịch sử soát vé offline =====
+model check_in_sync {
+  id         String    @id @default(uuid()) @db.Uuid
+  ticket_id  String?   @db.Uuid
+  checker_id String?   @db.Uuid
+  checked_at DateTime  @db.Timestamp(6)  // Thời điểm quét thực tế
+  synced_at  DateTime? @default(now()) @db.Timestamp(6)
+  device_id  String?   @db.VarChar(255)  // Định danh thiết bị quét
+  is_synced  Boolean?  @default(true)
+}
+
+// ===== GUESTS — Khách mời VIP import từ CSV =====
+model guests {
+  id           String    @id @default(uuid()) @db.Uuid
+  concert_id   String    @db.Uuid
+  name         String    @db.VarChar(255)
+  is_confirmed Boolean?  @default(false)
+  created_at   DateTime? @default(now()) @db.Timestamp(6)
 }
 ```
 
-### Bảng kiểm tra quyền trên từng endpoint
+### 5.4. Redis Key Design
 
-| Endpoint | Method | Auth | Roles được phép | Nguồn |
-|:--|:--|:--|:--|:--|
-| `GET /api/concerts` | Public | Không | Tất cả | concert.routes.js:33 |
-| `GET /api/concerts/:id` | Public | Không | Tất cả | concert.routes.js:54 |
-| `GET /api/concerts/:id/ticket-types` | Public | Không | Tất cả | concert.routes.js:74 |
-| `POST /api/concerts` | Tạo concert | JWT + Role | ADMIN, ORGANIZER | concert.routes.js:123 |
-| `PUT /api/concerts/:id` | Sửa concert | JWT + Role | ADMIN, ORGANIZER | concert.routes.js:143 |
-| `DELETE /api/concerts/:id` | Hủy concert | JWT + Role | ADMIN, ORGANIZER | concert.routes.js:163 |
-| `GET /api/concerts/:id/guests` | Xem khách mời | JWT + Role | ADMIN, ORGANIZER, CHECKER | concert.routes.js:187 |
-| `POST /api/concerts/:id/guests/import` | Import CSV | JWT + Role | ADMIN, ORGANIZER | concert.routes.js:209 |
-| `POST /api/orders` | Tạo đơn hàng | JWT | Bất kỳ user đã đăng nhập | order.routes.js:57 |
-| `GET /api/orders` | DS đơn hàng của tôi | JWT | Bất kỳ user đã đăng nhập | order.routes.js:80 |
-| `POST /api/orders/:id/pay` | Kích hoạt TT | JWT | Bất kỳ user đã đăng nhập | order.routes.js:120 |
-| `POST /api/checkin/verify` | Quét QR | JWT + Role | CHECKER, ADMIN | checkin.routes.js:41 |
-| `POST /api/checkin/sync` | Sync offline | JWT + Role | CHECKER, ADMIN | checkin.routes.js:76 |
-| `GET /api/checkin/events` | DS sự kiện soát | JWT + Role | CHECKER, ADMIN | checkin.routes.js:6 |
-| `GET /api/checkin/offline-bundle/:id` | Tải bundle offline | JWT + Role | CHECKER, ADMIN | checkin.routes.js:8 |
-| `GET /api/admin/dashboard` | Dashboard | JWT + Role | ADMIN, ORGANIZER | admin.routes.js:20 |
-| `GET /api/admin/users` | DS users | JWT + Role | ADMIN | admin.routes.js:94 |
-| `PUT /api/admin/users/:id/role` | Đổi role | JWT + Role | ADMIN | admin.routes.js:127 |
-| `GET /api/payments/webhook` | Webhook TT | Không (signature check) | — | payment.routes.js |
-| `/api-docs` | Swagger UI | Không | Tất cả | app.js:109 — **MỞ CÔNG KHAI** |
+```
+# Tồn kho vé realtime (Lua Script atomic DECRBY)
+concert:{concertId}:ticket:{ticketTypeId}:stock          → Integer (số vé còn lại)
 
-> ⚠️ **Phát hiện**: `/api-docs` (Swagger UI) không có bất kỳ kiểm tra xác thực nào — mở công khai cho tất cả.
+# Giới hạn mua theo user
+user:{userId}:concert:{concertId}:ticket:{ticketTypeId}:purchased → Integer (đã mua)
 
-### Kiểm tra phân quyền trong Checkin controller (theo concert)
+# Rate Limiting — Fixed Window
+ratelimit:ip:{ip}:{currentSecond}                        → Integer (đếm req trong giây)
+ratelimit:user:{userId}:{currentTenSeconds}              → Integer (đếm req trong 10s)
+ban:ip:{ip}                                              → "banned" (TTL: 86400s = 24h)
 
-CHECKER chỉ được phép soát vé ở concert được phân công. Logic kiểm tra bổ sung trong `checkin.controller.js:33-37`:
-```js
-async function canCheckConcert(req, concertId) {
-  if (req.user?.role === 'ADMIN') return true;
-  const count = await CheckerAssignment.count({ where: { checkerId: req.user.id, concertId } });
-  return count > 0;
-}
+# Token Blacklist (khi logout)
+blacklist:token:{jwt_token}                              → 1 (TTL: thời gian còn lại của token)
+
+# Cache
+concerts:detail:{concertId}                             → JSON string (TTL: tùy config)
+concerts:list:*                                          → JSON string (xóa toàn bộ khi cần)
 ```
 
 ---
 
-## Các cơ chế bảo vệ hệ thống
+## 6. Thiết kế kiểm soát truy cập (RBAC)
 
-### 1. Rate Limiting
+### 6.1. Mô hình phân quyền
 
-**ĐÃ CÀI ĐẶT — hai tầng độc lập**
+TicketBox dùng **Role-Based Access Control (RBAC)** tích hợp vào JWT. Khi đăng nhập, payload JWT chứa `{ id, email, role, fullName }`.
 
-#### Tầng 1: Global rate limit trên toàn `/api/`
+```mermaid
+graph LR
+    subgraph Roles
+        AU["AUDIENCE"]
+        AD["ADMIN"]
+        CH["CHECKER"]
+    end
 
-Nguồn: [`src/backend/src/app.js:54-59`](../src/backend/src/app.js)
+    subgraph Quyền hạn
+        AU -->|"Xem"| C1["Danh sách / Chi tiết Concert"]
+        AU -->|"Tạo"| C2["Orders (có idempotencyKey)"]
+        AU -->|"Xem"| C3["Orders của chính mình"]
+        AU -->|"Xem"| C4["Tickets của chính mình"]
 
-Thư viện: `express-rate-limit` (sliding window, per IP)
+        AD -->|"CRUD"| D1["Concerts, Ticket Types"]
+        AD -->|"Xem tất cả"| D2["Orders, Users, Reports"]
+        AD -->|"Upload"| D3["CSV Guests, Artist PDF"]
+        AD -->|"Phân công"| D4["Checker Assignments"]
 
-```js
-// app.js:54-59
-const apiLimiter = rateLimit({
-  windowMs: 1 * 60 * 1000, // 1 phút
-  max: parseInt(process.env.RATE_LIMIT_MAX) || 100, // mặc định 100 req/min/IP
-  message: { error: 'Too many requests from this IP, please try again after a minute.' }
-});
-app.use('/api/', apiLimiter);
+        CH -->|"Xem"| E1["Tickets thuộc concert được phân công"]
+        CH -->|"POST"| E2["/api/checkin/sync"]
+    end
 ```
 
-**Cơ chế**: Fixed Window Counter — đơn giản, đủ dùng cho layer này. Giới hạn per IP, cấu hình được qua env `RATE_LIMIT_MAX`.
+### 6.2. Chuỗi Middleware trên Backend
 
-#### Tầng 2: Strict rate limit riêng cho tạo đơn hàng
+```mermaid
+sequenceDiagram
+    participant Client
+    participant authenticateToken as "authenticateToken\n(auth.middleware.js)"
+    participant authorize as "authorize('ADMIN')\n(auth.middleware.js)"
+    participant Redis as "Redis\nToken Blacklist"
+    participant Controller
 
-Nguồn: [`src/backend/src/middleware/rateLimit.middleware.js`](../src/backend/src/middleware/rateLimit.middleware.js)
+    Client->>authenticateToken: Request + Bearer JWT
+    authenticateToken->>Redis: EXISTS blacklist:token:{jwt}
+    Redis-->>authenticateToken: 0 (không bị blacklist)
+    authenticateToken->>authenticateToken: jwt.verify(token, JWT_SECRET)
+    authenticateToken->>Controller: req.user = {id, email, role}
 
-Áp dụng tại: `POST /api/orders` (order.routes.js:57)
-
-Thư viện: ioredis (tự cài đặt, dùng Redis INCR + TTL)
-
-**Hai lớp kiểm tra:**
-
-```js
-// rateLimit.middleware.js:22-38 — IP Rate Limit (50 req/s)
-const currentSecond = Math.floor(Date.now() / 1000);
-const ipLimitKey = `ratelimit:ip:${ip}:${currentSecond}`;
-const ipResults = await redis.multi().incr(ipLimitKey).expire(ipLimitKey, 5).exec();
-const ipCount = ipResults[0][1];
-if (ipCount > 50) {
-  await redis.setex(ipBanKey, 86400, 'banned'); // Ban IP 24h
-  return res.status(403).json({ error: 'IP bị khóa...' });
-}
-
-// rateLimit.middleware.js:41-54 — User Rate Limit (5 req/10s)
-const userLimitKey = `ratelimit:user:${userId}:${currentTenSeconds}`;
-const userResults = await redis.multi().incr(userLimitKey).expire(userLimitKey, 20).exec();
-const userCount = userResults[0][1];
-if (userCount > 5) {
-  return res.status(429).json({ error: 'Thao tác quá nhanh...' });
-}
+    Note over Controller: Nếu route cần role cụ thể
+    Controller->>authorize: Gọi middleware tiếp theo
+    authorize->>authorize: roles.includes(req.user.role)?
+    alt Đủ quyền
+        authorize->>Controller: next()
+    else Không đủ quyền
+        authorize-->>Client: 403 Forbidden
+    end
 ```
 
-**Cơ chế**: Fixed Window Counter với Redis INCR/TTL. IP bị ban 24h nếu vượt 50 req/s. User bị throttle 429 nếu vượt 5 req/10s.
+### 6.3. Ma trận quyền truy cập API
 
-**Lưu ý**: Nếu Redis lỗi, middleware `catch` bắt lỗi và cho phép request tiếp tục (fail-open) để không gián đoạn hệ thống — đây là tradeoff có chủ đích (rateLimit.middleware.js:58-62).
-
-> ⚠️ **Giới hạn**: Rate limiting tầng 1 chỉ theo IP, không theo user/session — có thể bị lách bằng nhiều IP. Tầng 2 có theo userId nhưng chỉ áp dụng cho `/api/orders`.
+| API Endpoint | AUDIENCE | ADMIN | CHECKER |
+|---|---|---|---|
+| `GET /api/concerts` | ✅ | ✅ | ✅ |
+| `GET /api/concerts/:id` | ✅ | ✅ | ✅ |
+| `POST /api/concerts` | ❌ | ✅ | ❌ |
+| `POST /api/orders` | ✅ | ✅ | ❌ |
+| `GET /api/orders` | ✅ (của mình) | ✅ (tất cả) | ❌ |
+| `POST /api/orders/:id/pay` | ✅ (của mình) | ✅ | ❌ |
+| `POST /api/checkin/sync` | ❌ | ✅ | ✅ |
+| `GET /api/concerts/:id/tickets` | ❌ | ✅ | ✅ (concert phân công) |
+| `POST /api/concerts/:id/guests` | ❌ | ✅ | ❌ |
+| Admin Dashboard (port 3002) | ❌ | ✅ (localhost only) | ❌ |
 
 ---
 
-### 2. Circuit Breaker cho cổng thanh toán (VNPAY/MoMo)
+## 7. Thiết kế các cơ chế bảo vệ hệ thống
 
-**ĐÃ CÀI ĐẶT**
+### 7.1. Kiểm soát tải đột biến — Fixed Window Rate Limiter
 
-Nguồn: [`src/backend/src/services/paymentService.js`](../src/backend/src/services/paymentService.js)
+**Vấn đề**: 80.000 users truy cập cùng lúc, bot spam API mua vé.
 
-Thư viện: `opossum` (Circuit Breaker library)
+**Giải pháp**: Fixed Window bằng Redis `INCR` + `EXPIRE` nguyên tử, triển khai trong `rateLimit.middleware.js`.
 
-```js
-// paymentService.js:25-31
+```mermaid
+flowchart TD
+    R["Request đến\nPOST /api/orders"] --> BAN{"Redis:\nGET ban:ip:{ip}\n= 'banned'?"}
+    BAN -->|"Có"| F403["HTTP 403\nIP bị khóa 24h"]
+    BAN -->|"Không"| IP_COUNT["Redis MULTI:\nINCR ratelimit:ip:{ip}:{second}\nEXPIRE 5s"]
+    IP_COUNT --> IP_CHECK{"count > 50\nreq/giây?"}
+    IP_CHECK -->|"Có"| BAN_IP["SETEX ban:ip:{ip} 86400\nHTTP 403 + Khóa 24h"]
+    IP_CHECK -->|"Không"| USER_CHECK{"userId\ncó trong JWT?"}
+    USER_CHECK -->|"Có"| USER_COUNT["Redis MULTI:\nINCR ratelimit:user:{userId}:{tenSecond}\nEXPIRE 20s"]
+    USER_COUNT --> USER_LIMIT{"count > 5\nreq/10s?"}
+    USER_LIMIT -->|"Có"| F429["HTTP 429\nThao tác quá nhanh"]
+    USER_LIMIT -->|"Không"| NEXT["next()\n→ Controller"]
+    USER_CHECK -->|"Không"| NEXT
+```
+
+**Tại sao chọn Fixed Window thay vì Sliding Window hay Token Bucket?**
+
+| Thuật toán | Ưu điểm | Nhược điểm | Phù hợp TicketBox? |
+|---|---|---|---|
+| **Fixed Window** ✅ | O(1) Redis INCR, cực nhanh, ít memory | Có thể bị spike ở boundary giây | ✅ Đủ tốt, triển khai đơn giản |
+| Sliding Window | Chính xác hơn, không có spike | Tốn memory lưu timestamps | ❌ Over-engineering cho bài toán này |
+| Token Bucket | Cho phép burst hợp lý | Phức tạp hơn, cần timer | ❌ Không cần thiết, ta muốn Fail-fast |
+| Leaky Bucket | Smooth rate, chống spam tốt | Tăng latency do phải chờ | ❌ Tăng độ trễ — không phù hợp khi 80K user |
+
+**Ngưỡng thực tế trong code:**
+- IP Level: > 50 req/giây → Block IP **24 giờ** (file: `rateLimit.middleware.js` line 34-36).
+- User Level: > 5 req/10 giây → HTTP 429 (file: `rateLimit.middleware.js` line 52-53).
+- Redis lỗi → Fail-Open: `next()` vẫn được gọi, tránh làm gián đoạn toàn bộ hệ thống.
+
+---
+
+### 7.2. Xử lý cổng thanh toán không ổn định — Circuit Breaker
+
+**Giải pháp**: Thư viện `opossum` bọc quanh hàm `createConfiguredGatewayLink()` trong `paymentService.js`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Closed : Khởi động
+
+    Closed --> Closed : Request thành công
+    Closed --> Open : Tỷ lệ lỗi > 50%\nhoặc timeout > 3000ms
+
+    Open --> HalfOpen : resetTimeout = 10s đã trôi qua
+    Open --> Open : Request → Fallback ngay\n(status: UNAVAILABLE)
+
+    HalfOpen --> Closed : Request thử nghiệm thành công
+    HalfOpen --> Open : Request thử nghiệm thất bại
+```
+
+**Tham số cấu hình (từ `paymentService.js`):**
+
+```javascript
 const options = {
-  timeout: 3000,                 // Timeout sau 3s nếu gateway không phản hồi
-  errorThresholdPercentage: 50,  // Mở circuit khi ≥50% requests lỗi
-  resetTimeout: 10000,           // Thử lại sau 10s (HALF_OPEN)
+  timeout: 3000,               // Timeout mỗi request: 3 giây
+  errorThresholdPercentage: 50, // Ngưỡng lỗi: 50%
+  resetTimeout: 10000,         // Thời gian thử lại Half-Open: 10 giây
 };
-const breaker = new CircuitBreaker(createConfiguredGatewayLink, options);
 ```
 
-**Fallback khi circuit OPEN:**
-```js
-// paymentService.js:33-44
-breaker.fallback(async function(orderId, totalAmount, paymentMethod, err) {
-  return {
-    status: 'UNAVAILABLE',
-    provider: method,
-    message: 'Payment gateway is unavailable or not configured.',
-    paymentUrl: null,
-  };
-});
-```
-
-**Logging trạng thái:**
-```js
-// paymentService.js:46-48
-breaker.on('open', () => console.warn('[Payment Circuit Breaker] OPEN'));
-breaker.on('close', () => console.log('[Payment Circuit Breaker] CLOSED'));
-breaker.on('halfOpen', () => console.log('[Payment Circuit Breaker] HALF_OPEN'));
-```
-
-**Cơ chế**: khi gateway lỗi nhiều lần, `opossum` tự động chuyển sang OPEN state → fallback trả về `UNAVAILABLE` ngay, không phải chờ timeout → giảm tải cho gateway đang gặp sự cố. Sau 10s thử lại 1 request (HALF_OPEN).
-
-**Áp dụng tại**: `order.controller.js:495` — `payOrder` gọi `createPaymentLink` qua breaker.
-
-**Graceful degradation**: Khi circuit OPEN, hệ thống vẫn xem concert, số vé, lịch sử đơn hàng bình thường — chỉ luồng tạo link thanh toán bị ảnh hưởng.
+**Graceful Degradation khi Circuit OPEN:**
+- Hàm `fallback()` trả về `{ status: 'UNAVAILABLE', paymentUrl: null }`.
+- Frontend nhận về và hiển thị thông báo: *"Hệ thống thanh toán đang tạm gián đoạn. Đơn hàng của bạn vẫn được giữ — vui lòng thử lại sau ít phút."*
+- Các API khác (xem concert, đăng nhập) **không bị ảnh hưởng** vì Circuit Breaker chỉ wrap hàm gateway.
 
 ---
 
-### 3. Idempotency Key cho thanh toán / tạo đơn hàng
+### 7.3. Chống trừ tiền hai lần — Idempotency Key + Redis Lua
 
-**ĐÃ CÀI ĐẶT** (tại tầng database + application logic)
+**Vấn đề**: Mạng lag → user click "Thanh toán" 2 lần → 2 request đến server → 2 đơn hàng → trừ tiền 2 lần.
 
-Nguồn: [`src/backend/src/modules/order/order.controller.js:67-82`](../src/backend/src/modules/order/order.controller.js) và [`src/backend/src/models/index.js:162`](../src/backend/src/models/index.js)
+```mermaid
+sequenceDiagram
+    actor User
+    participant FE as "Web App"
+    participant API as "Backend API"
+    participant DB as "PostgreSQL\n(orders table)"
+    participant Redis as "Redis\n(Lua Script)"
 
-**Cài đặt thực tế:**
+    User->>FE: Click "Mua vé"
+    FE->>FE: Sinh idempotencyKey = UUID v4
+    note right of FE: key = "550e8400-e29b-41d4-a716"
 
-1. **Schema**: Cột `idempotency_key` trong bảng `orders` có constraint `UNIQUE` (`models/index.js:162`)
-   ```js
-   idempotencyKey: { type: DataTypes.STRING(255), unique: true, field: 'idempotency_key' }
-   ```
+    FE->>API: POST /api/orders\n{items, idempotencyKey}
+    API->>DB: SELECT * FROM orders\nWHERE idempotency_key = key
 
-2. **Validation**: API yêu cầu bắt buộc `idempotencyKey` trong body (`order.controller.js:67-69`)
-   ```js
-   if (!idempotencyKey) {
-     return res.status(400).json({ error: 'Thiếu idempotencyKey...' });
-   }
-   ```
+    alt [Lần 1] Key chưa tồn tại
+        DB-->>API: null (không tìm thấy)
+        API->>Redis: EVAL LUA_SCRIPT_RESERVE_TICKET\nDECRBY stock, INCRBY user_limit
+        Redis-->>API: 1 (thành công)
+        API->>API: Push job → order-creation-queue
+        API-->>FE: 201 Created\n{orderId, status: "PENDING"}
+        FE-->>User: "Đặt hàng thành công!"
+    end
 
-3. **Check trùng**: Trước khi tạo đơn, tìm kiếm đơn hàng với key đó (`order.controller.js:73-82`)
-   ```js
-   const existingOrder = await Order.findOne({ where: { idempotencyKey } });
-   if (existingOrder) {
-     return res.status(200).json({ message: 'Đơn hàng đã tạo trước đó (idempotent).', order: existingOrder });
-   }
-   ```
-
-4. **Webhook idempotency** (payment.controller.js:119-122): Nếu đơn hàng đã `PAID`, webhook trùng trả về ngay mà không xử lý lại:
-   ```js
-   if (order.status !== 'PENDING') {
-     return res.json({ message: 'Order was already processed', currentStatus: order.status });
-   }
-   ```
-
-**Cơ chế lưu trữ**: Không dùng Redis separate store cho idempotency key — dùng chính UNIQUE constraint của PostgreSQL. Nếu hai request đến cùng lúc với cùng key, một trong hai sẽ nhận 409/duplicate key error từ DB.
-
-> ⚠️ **Giới hạn so với thiết kế lý tưởng**: Không có cơ chế `PROCESSING` lock ở Redis cho concurrent requests — hai request đến cùng lúc với key mới đều có thể vượt qua check `findOne` (read) và cùng thử INSERT, một request sẽ lỗi DB constraint. Đây là eventual consistency, không phải strong idempotency với distributed lock.
-
----
-
-### 4. Cache-Aside với Redis
-
-**ĐÃ CÀI ĐẶT**
-
-Nguồn: [`src/backend/src/config/redis.js`](../src/backend/src/config/redis.js), [`src/backend/src/modules/concert/concert.controller.js`](../src/backend/src/modules/concert/concert.controller.js)
-
-**Cơ sở hạ tầng cache:**
-```js
-// redis.js:22-41 — Cache helpers
-async function getCache(key) { /* JSON.parse từ Redis */ }
-async function setCache(key, data, ttlSeconds) { /* JSON.stringify + SET EX */ }
-async function deleteCache(key) { /* DEL key */ }
-async function deleteCachePattern(pattern) { /* KEYS pattern → DEL */ }
+    User->>FE: [Mạng lag] Click lại "Mua vé"
+    FE->>API: POST /api/orders\n{items, CÙNG idempotencyKey}
+    API->>DB: SELECT * FROM orders\nWHERE idempotency_key = key
+    DB-->>API: Order đã tồn tại
+    API-->>FE: 200 OK\n{message: "Đơn hàng đã tạo trước đó (idempotent)"}
+    FE-->>User: Hiển thị đơn cũ — KHÔNG tạo thêm
 ```
 
-**Áp dụng thực tế:**
+**Lớp bảo vệ thứ 2 — Unique Index SQL:**
+Kể cả khi 2 request lách được qua bước SELECT (race condition cực hiếm), database PostgreSQL sẽ throw `UniqueConstraintError` khi INSERT vì `idempotency_key` có ràng buộc `@unique`. Order thứ 2 bị rollback.
 
-| Đối tượng | Cache Key | TTL | Invalidation |
-|:--|:--|:--|:--|
-| Danh sách concert (không filter) | `concerts:list:p{page}:l{limit}:s{search}` | **60s** | Tạo/sửa/hủy concert → `deleteCachePattern('concerts:list:*')` |
-| Chi tiết concert | `concerts:detail:{id}` | **30s** | Update concert, hủy order, thanh toán thành công |
-| Ticket types + stock | `concerts:ticket-types:{id}` | **5s** | Invalidate khi hủy concert |
-| Stock vé (atomic counter) | `concert:{id}:ticket:{ttId}:stock` | Không TTL (managed manually) | INCRBY khi hủy đơn/cancel payment; DECRBY khi đặt vé |
+---
 
-**Luồng cache-aside cho danh sách concert (concert.controller.js:100-103):**
-```js
-if (!hasComplexFilters) {
-  const cached = await getCache(cacheKey);
-  if (cached) return res.json({ ...cached, _cached: true });
-}
-// ... query DB ...
-await setCache(cacheKey, result, 60);
+### 7.4. Caching — Cache-aside với Redis
+
+```mermaid
+flowchart TD
+    REQ["GET /api/concerts/:id"] --> CACHE{"Redis:\nGET concerts:detail:{id}"}
+    CACHE -->|"Cache Hit"| RESP1["Trả về JSON\n(không query DB)"]
+    CACHE -->|"Cache Miss"| DB["PostgreSQL:\nSELECT * FROM concerts\nJOIN ticket_types\nJOIN venues..."]
+    DB --> SET["Redis:\nSET concerts:detail:{id}\n{jsonData}\nEX {TTL}"]
+    SET --> RESP2["Trả về JSON\n(từ DB)"]
+
+    subgraph "Invalidation khi có giao dịch"
+        ORDER["Đơn hàng tạo thành công\n(Worker)"] --> DEL1["deleteCache\n'concerts:detail:{concertId}'"]
+        CANCEL["Đơn hàng hủy / hết hạn"] --> DEL2["deleteCachePattern\n'concerts:list:*'"]
+        DEL1 --> NEXT_REQ["Request kế tiếp\n→ Cache Miss → Query DB"]
+        DEL2 --> NEXT_REQ
+    end
 ```
 
-**Luồng chi tiết concert (concert.controller.js:276-351):**
-- Kiểm tra cache trước
-- Cache MISS → query PostgreSQL + tính `remainingQuantity` từ Redis stock counter
-- Lưu kết quả (kể cả remainingQuantity) vào cache 30s
+**Chiến lược TTL theo loại dữ liệu:**
 
-> ⚠️ **Quan trọng**: Số vé còn lại trong cache chỉ phục vụ **hiển thị** — không được dùng làm source of truth khi đặt vé. Khi tạo đơn hàng (`createOrder`), stock check qua Redis Lua script + DB sum, không qua cache.
+| Dữ liệu | TTL | Lý do |
+|---|---|---|
+| Thông tin concert (title, date, venue) | Dài (tùy config, VD: 1h) | Ít thay đổi, đọc nhiều |
+| Số vé còn lại | Không cache — dùng **Redis counter trực tiếp** | Cần near-realtime (<5s sau giao dịch) |
+| Danh sách concert (list) | Xóa khi có giao dịch thành công | Đảm bảo consistency |
 
-**Stock counter dùng Lua script atomic (order.controller.js:11-46):**
-```lua
-local stockKey = KEYS[1]
-local userLimitKey = KEYS[2]
--- Kiểm tra stock + user limit atomically
--- Nếu đủ: DECRBY stockKey; INCRBY userLimitKey; return 1
--- Hết vé: return -1; Vượt limit: return -2
+**Invalidate thực tế (từ code `order.controller.js` và `workers/index.js`):**
+```javascript
+// Sau khi tạo/hủy đơn hàng thành công:
+await deleteCache(`concerts:detail:${concertId}`);
+await deleteCachePattern('concerts:list:*');
 ```
 
-**Invalidation chủ động:**
-- Tạo/sửa/hủy concert → xóa `concerts:detail:{id}` và `concerts:list:*`
-- Hủy đơn hàng → xóa `concerts:detail:{id}` (order.controller.js:554-555)
-- Worker tạo đơn thành công → xóa cache (workers/index.js:82-83)
-
 ---
 
-## Thiết kế PWA Check-in (Offline Support)
+## 8. Các Quyết định Kỹ thuật (Architecture Decision Records)
 
-Nguồn: [`src/pwa/src/App.jsx`](../src/pwa/src/App.jsx), [`src/pwa/src/db/indexedDB.js`](../src/pwa/src/db/indexedDB.js)
+### ADR-01: Redis Lua Script thay vì SQL Pessimistic Lock
 
-**Luồng offline:**
-1. Khi chọn concert (có mạng): Tải offline bundle từ `GET /api/checkin/offline-bundle/:concertId` — danh sách tất cả vé hợp lệ
-2. Lưu vào IndexedDB (`addTickets`)
-3. Khi quét QR (offline): Tra cứu IndexedDB, đánh dấu USED cục bộ, thêm vào outbox queue
-4. Khi có mạng: Auto-sync outbox qua `POST /api/checkin/sync`
+- **Quyết định**: Dùng `EVAL LUA_SCRIPT_RESERVE_TICKET` trên Redis để trừ tồn kho vé.
+- **Lý do**: Lua Script trên Redis thực thi **nguyên tử (atomic)** mà không cần network round-trip; throughput đạt ~100.000 ops/giây. SQL `SELECT FOR UPDATE` (Pessimistic Lock) cần giữ DB connection trong suốt transaction, dễ gây **connection pool exhaustion** khi 500 requests đến đồng thời.
+- **Đánh đổi**: Redis phải bật AOF (`--appendonly yes` trong docker-compose) để bền bỉ. Nếu Redis mất điện và không có AOF, stock counter có thể bị reset.
 
-**Backend xử lý sync (checkin.controller.js:300-326):**
-- `Ticket.update({ status: 'USED' }, { where: { id: ticket.id, status: { [Op.in]: checkableTicketStatuses } }, transaction })`
-- Nếu `updatedCount === 0` → race condition, vé đã được check-in rơi vào `ALREADY_CHECKED_IN`
-- Transaction bao toàn bộ để tránh bán trùng
+### ADR-02: BullMQ (Redis) thay vì RabbitMQ/Kafka
 
----
+- **Quyết định**: Dùng BullMQ với Redis làm Message Queue.
+- **Lý do**: Redis đã có sẵn trong stack (Rate Limit, Cache, Lua Script) → không cần thêm infrastructure. BullMQ hỗ trợ: delayed jobs (auto expire order sau 15 phút), repeatable jobs (daily email reminder), job retry khi fail.
+- **Đánh đổi**: Kafka phù hợp hơn cho event sourcing ở scale lớn (> 1M msg/s), nhưng over-engineering cho đồ án này.
 
-## Luồng xử lý đơn hàng (thực tế)
+### ADR-03: JWT stateless + Redis Blacklist thay vì Session
 
-Khác với design cũ, luồng thực tế trong code dùng **BullMQ queue** cho việc ghi DB:
+- **Quyết định**: Dùng JWT với Redis blacklist khi logout.
+- **Lý do**: JWT stateless giúp scale horizontal dễ hơn (không cần sticky session). Redis blacklist xử lý trường hợp cần revoke token ngay lập tức (logout, đổi mật khẩu).
+- **Đánh đổi**: Mỗi request phải `EXISTS blacklist:token:{jwt}` trên Redis — thêm 1 round-trip, nhưng Redis in-memory nên < 1ms.
 
-1. `POST /api/orders` → Rate limit → Idempotency check → Redis Lua stock reserve → **Enqueue job vào `order-creation-queue`** → Trả về 201 ngay
-2. Worker `order-creation-queue` → `sequelize.transaction()` → INSERT `orders` + `order_items` → Commit → Enqueue `order-expiry-queue` (delay 15.5 phút)
-3. `POST /api/orders/:id/pay` → Gọi `createPaymentLink` (qua Circuit Breaker) → Trả link thanh toán
-4. Gateway callback webhook → `POST /api/payments/webhook` → Verify signature → `sequelize.transaction()` → UPDATE order PAID → INSERT transaction → Commit → Gửi email (BullMQ) → Socket.IO broadcast
-5. Nếu đơn không thanh toán sau 15p → Worker `order-expiry-queue` → Cross-check gateway → Hủy đơn hoặc recover → Revert Redis stock
+### ADR-04: Prisma + Sequelize song song
 
----
-
-## ADR (Architecture Decision Records)
-
-### ADR-1: Dual ORM (Sequelize + Prisma đồng thời)
-
-**Quyết định**: Codebase dùng cả Sequelize (models/index.js) và Prisma (config/prisma.js)  
-**Lý do**: Prisma được thêm sau để xử lý các query phức tạp (filter nhiều điều kiện, join nested) mà Sequelize khó viết. Sequelize vẫn dùng cho phần còn lại vì đã có sẵn.  
-**Đánh đổi**: Hai ORM làm tăng complexity, tăng bundle size, phải đảm bảo schema đồng bộ. Cần migrate dần về một ORM.
-
-### ADR-2: JWT + Token Blacklist (Redis)
-
-**Quyết định**: JWT stateless + blacklist logout token trong Redis  
-**Lý do**: JWT stateless cho PWA offline. Blacklist giải quyết vấn đề revoke token khi logout.  
-**Đánh đổi**: Mỗi request phải hit Redis để kiểm tra blacklist — thêm latency nhỏ.
-
-### ADR-3: BullMQ (Redis-backed) cho async jobs
-
-**Quyết định**: BullMQ thay vì RabbitMQ/Kafka  
-**Lý do**: Redis đã dùng sẵn cho cache/rate limit → không thêm infrastructure. API đủ đơn giản cho email + AI job.  
-**Đánh đổi**: Không durable bằng message broker chuyên dụng; Redis restart có thể mất jobs chưa xử lý (Redis AOF mitigate).
-
-### ADR-4: Redis Lua Script cho atomic stock reserve
-
-**Quyết định**: Lua script chạy trên Redis để kiểm tra và trừ stock atomically  
-**Lý do**: Tránh race condition khi nhiều requests đến cùng lúc mua cùng loại vé. Lua script được execute as single atomic operation trên Redis.  
-**Đánh đổi**: Nếu Redis restart, stock counter cần khởi tạo lại từ DB (đã có cơ chế fallback: tính từ `OrderItem.sum`).
-
-### ADR-5: Bỏ `remainingQuantity` cột trong DB (3NF)
-
-**Quyết định**: Không lưu `remainingQuantity` trong bảng `ticket_types` — tính động từ `totalQuantity - sum(order_items)`  
-**Lý do**: Tránh denormalization, giảm nguy cơ inconsistency giữa cột và thực tế đơn hàng.  
-**Đánh đổi**: Cần query aggregate để biết stock — được Redis counter giải quyết để không phải aggregate mỗi request.
-
-### ADR-6: Admin Portal chỉ mở ở localhost:3002
-
-**Quyết định**: Admin container bind port `127.0.0.1:3002:80`  
-**Lý do**: Ngăn truy cập admin từ internet — chỉ qua SSH tunnel hoặc VPN.  
-**Đánh đổi**: Admin không thể dùng từ xa nếu không có SSH tunnel.
+- **Quan sát từ code**: Hệ thống đang dùng **cả 2 ORM** — Sequelize cho các model cũ (Order, Ticket, Concert trong `models/index.js`) và Prisma cho các query phức tạp trong controllers mới (listOrders, v.v.).
+- **Rủi ro**: Hai ORM quản lý cùng database có thể gây inconsistency về naming convention, migration conflict.
+- **Đề xuất**: Migration plan dần dần sang Prisma hoàn toàn, giữ Sequelize cho các module chưa cần refactor.

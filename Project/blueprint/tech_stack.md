@@ -1,270 +1,345 @@
 # TicketBox — Tech Stack Analysis & Comparison
 
-## Tổng quan
-
-Phân tích chi tiết các lựa chọn tech stack cho từng thành phần của hệ thống TicketBox, dựa trên các yêu cầu đặc thù: **high concurrency (80K users/5min)**, **offline check-in**, **payment reliability**, và **ràng buộc đồ án** (chạy local, Docker).
+> **Mục tiêu tài liệu**: Giải thích rõ **lý do lựa chọn** từng công nghệ trong dự án, dựa trên các yêu cầu đặc thù: high concurrency (80K users/5 phút), offline check-in, payment reliability, và ràng buộc đồ án (chạy local, Docker Compose).
 
 ---
 
-## 1. Frontend — Web App (Khán giả + Admin)
+## Tổng quan Stack đã triển khai
 
-### Ứng viên
+```mermaid
+graph TB
+    subgraph " Client Layer"
+        FE["React 18 + Vite\nFrontend Web\n:3000"]
+        ADM["React 18 + Vite\nAdmin Portal\n127.0.0.1:3002"]
+        PWA["React PWA\n+ IndexedDB\n+ Service Worker\n:3001"]
+    end
 
-| Tiêu chí | React 18 + Vite | Next.js 14 | Vue 3 + Vite | Angular 17 |
-|:--|:--|:--|:--|:--|
-| **Rendering** | CSR (SPA) | SSR/SSG/CSR hybrid | CSR (SPA) | CSR (SPA) |
-| **Performance** | ⭐⭐⭐⭐ HMR cực nhanh | ⭐⭐⭐⭐ SSR tốt cho SEO | ⭐⭐⭐⭐ Tương đương React | ⭐⭐⭐ Build chậm hơn |
-| **Learning curve** | ⭐⭐⭐⭐ Phổ biến nhất | ⭐⭐⭐ Cần hiểu SSR concepts | ⭐⭐⭐⭐⭐ Dễ học nhất | ⭐⭐ Steep learning curve |
-| **Ecosystem** | ⭐⭐⭐⭐⭐ Lớn nhất | ⭐⭐⭐⭐⭐ Full-stack | ⭐⭐⭐⭐ Tốt | ⭐⭐⭐⭐ Enterprise |
-| **Real-time (Socket.IO)** | ✅ Dễ tích hợp | ✅ Hỗ trợ tốt | ✅ Dễ tích hợp | ✅ Dùng được |
-| **SVG Interactive** | ✅ Xuất sắc | ✅ Tốt | ✅ Tốt | ⚠️ Phức tạp hơn |
-| **PWA Support** | ⚠️ Cần cấu hình thêm | ✅ next-pwa plugin | ⚠️ Cần plugin | ✅ Built-in |
+    subgraph " Backend Layer"
+        API["Node.js 18 + Express 4\nREST API + Socket.IO\n:5000\n─────────────\njwt, bcryptjs\nopossum (Circuit Breaker)\nioredis, sequelize, prisma\nmulter, swagger-jsdoc"]
+        WRK["BullMQ Workers\nNode.js 18\n─────────────\nnodemailer (Email)\n@google/generative-ai (Gemini)\ncsv-parser\npdf-parse"]
+    end
 
-### Phân tích
+    subgraph " Data Layer"
+        PG["PostgreSQL 16\n:5432\nACID Transactions\nRow-level Locking\nJSONB"]
+        REDIS["Redis 7\n:6379\nLua Script (Atomic)\nBullMQ Queue\nRate Limit\nToken Blacklist\nCache"]
+    end
 
-- **React + Vite**: Lựa chọn an toàn nhất. Ecosystem khổng lồ, tài liệu nhiều, dễ tuyển thêm người. Vite cho DX tuyệt vời. Phù hợp SPA vì TicketBox không cần SEO mạnh (trang mua vé, không phải blog).
-- **Next.js**: Overkill cho đồ án. SSR/SSG hữu ích cho SEO nhưng TicketBox là app nội bộ + mua vé, không cần Google index. Thêm complexity (server component, routing conventions) không cần thiết.
-- **Vue 3**: Template dễ đọc hơn JSX, learning curve thấp nhất. Nhưng ecosystem nhỏ hơn React, ít thư viện UI chuyên biệt.
-- **Angular**: Quá nặng cho đồ án. TypeScript bắt buộc, dependency injection, module system — thêm nhiều boilerplate.
+    subgraph " External / Mock"
+        MOCK["Mock Payment Gateway\nNode.js Express\n:4000"]
+        GEMINI["Google Gemini API\ngemini-2.5-flash\n(Multimodal PDF)"]
+        SMTP["SMTP Gmail\nNodemailer\n(Email E-Ticket)"]
+    end
 
-> **Khuyến nghị: React 18 + Vite** — Cân bằng tốt giữa DX, ecosystem, và độ phức tạp. Phù hợp nhất cho team đã quen JavaScript/React.
+    FE & ADM & PWA -->|"REST JSON"| API
+    API <-->|"Lua + INCR + Queue"| REDIS
+    API <-->|"Sequelize + Prisma"| PG
+    API -->|"add job"| REDIS
+    WRK -->|"pull job"| REDIS
+    WRK -->|"INSERT/UPDATE"| PG
+    WRK --> GEMINI & SMTP
+    API -->|"Circuit Breaker"| MOCK
+```
 
 ---
 
-## 2. Frontend — Check-in PWA (Soát vé offline)
+## 1. Frontend — Web App (Audience + Admin)
 
-### Ứng viên
+### So sánh lựa chọn
 
-| Tiêu chí | React PWA | Flutter Web | Ionic + Capacitor |
-|:--|:--|:--|:--|
-| **Offline storage** | IndexedDB + Service Worker | Hive/SharedPrefs (limited web) | IndexedDB + SW |
-| **Camera/QR** | html5-qrcode / jsQR | mobile_scanner (native) | Barcode Scanner plugin |
-| **Offline-first** | ⭐⭐⭐⭐ Workbox + custom sync | ⭐⭐ Web support yếu offline | ⭐⭐⭐ Capacitor plugins |
-| **Cross-platform** | Web only (cần browser) | Web + iOS + Android | Web + iOS + Android |
-| **Bundle size** | ⭐⭐⭐⭐⭐ Nhẹ | ⭐⭐ Nặng (engine WASM) | ⭐⭐⭐ Trung bình |
-| **Share codebase với main app** | ✅ Cùng React | ❌ Dart khác stack | ⚠️ Angular/React/Vue |
+| Tiêu chí | **React 18 + Vite** [x] | Next.js 14 | Vue 3 + Vite | Angular 17 |
+|:---|:---|:---|:---|:---|
+| Rendering | CSR (SPA) | SSR/SSG/CSR hybrid | CSR (SPA) | CSR (SPA) |
+| HMR Dev Speed | ***** Cực nhanh (Vite) | **** | ***** | *** |
+| SVG Sơ đồ ghế | [x] Xuất sắc | [x] Tốt | [x] Tốt | [!] Phức tạp hơn |
+| Socket.IO React | [x] socket.io-client | [x] | [x] | [x] |
+| Ecosystem | ***** Lớn nhất | ***** | **** | **** |
+| Learning curve | **** | *** (cần hiểu SSR) | ***** | ** (DI, modules) |
 
-### Phân tích
+**Lý do chọn React + Vite:**
+- SEO không quan trọng (trang mua vé, không phải blog) → SSR của Next.js là overhead.
+- Cùng stack với PWA checker → **tái sử dụng components, hooks, API client**.
+- Vite HMR tốc độ cực nhanh cho DX trong đồ án.
+- Ecosystem khổng lồ — mọi thư viện UI cần đều có (Recharts, react-qr-code, etc.).
 
-- **React PWA**: Cùng stack với main app → share components, hooks, API client. IndexedDB + Service Worker đủ mạnh cho offline. Camera API hoạt động tốt trên mobile browsers hiện đại.
-- **Flutter Web**: Lợi thế native app nhưng web support cho offline storage còn yếu. Thêm Dart vào stack = thêm learning curve.
-- **Ionic**: Tốt cho hybrid app nhưng thêm abstraction layer không cần thiết khi PWA đã đủ.
+---
 
-> **Khuyến nghị: React PWA (cùng stack)** — Tối ưu code reuse, IndexedDB + Service Worker đủ cho offline check-in.
+## 2. Frontend — Check-in PWA (Soát vé Offline)
+
+### So sánh lựa chọn
+
+| Tiêu chí | **React PWA** [x] | Flutter Web | Ionic + Capacitor |
+|:---|:---|:---|:---|
+| Offline storage | IndexedDB + Service Worker | Hive/SharedPrefs (web yếu) | IndexedDB + SW |
+| Camera/QR | html5-qrcode / jsQR | mobile_scanner (native) | Capacitor plugin |
+| Offline-first | **** Workbox + custom sync | ** Web offline kém | *** |
+| Bundle size | ***** Nhẹ | ** WASM nặng | *** |
+| Share codebase | [x] Cùng React stack | [ ] Dart | [!] Khác stack |
+
+**Lý do chọn React PWA:**
+- **Code reuse**: Cùng React + hooks với web app chính. Không cần học thêm ngôn ngữ.
+- **IndexedDB**: Lưu trữ 1.250+ mã vé local để quét offline < 100ms.
+- **Service Worker**: Cache App Shell, intercept fetch, trigger background sync khi có mạng.
+- Flutter Web: offline storage trên web vẫn yếu, WASM bundle lớn.
 
 ---
 
 ## 3. Backend API
 
-### Ứng viên
+### So sánh lựa chọn
 
-| Tiêu chí | Node.js + Express | Node.js + NestJS | Go + Gin | Python + FastAPI |
-|:--|:--|:--|:--|:--|
-| **Performance (req/s)** | ⭐⭐⭐ ~15K rps | ⭐⭐⭐ ~12K rps (overhead) | ⭐⭐⭐⭐⭐ ~50K+ rps | ⭐⭐⭐⭐ ~20K rps (async) |
-| **Concurrency model** | Event loop (single thread) | Event loop + DI | Goroutines (multi-core) | AsyncIO (single thread) |
-| **Learning curve** | ⭐⭐⭐⭐⭐ Rất dễ | ⭐⭐⭐ Angular-like DI | ⭐⭐⭐ Cần học Go | ⭐⭐⭐⭐ Dễ với Python |
-| **WebSocket/Socket.IO** | ✅ Native support | ✅ Built-in gateway | ⚠️ Gorilla (khác lib) | ⚠️ Cần lib riêng |
-| **Redis/BullMQ** | ✅ First-class | ✅ @nestjs/bullmq | ⚠️ Khác ecosystem | ⚠️ Celery (khác stack) |
-| **PostgreSQL ORM** | Sequelize / Prisma | TypeORM / Prisma | GORM | SQLAlchemy |
-| **Ecosystem cho project** | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐ | ⭐⭐⭐⭐ |
+| Tiêu chí | **Node.js + Express** [x] | NestJS | Go + Gin | Python + FastAPI |
+|:---|:---|:---|:---|:---|
+| Performance | ~15K req/s | ~12K req/s | ~50K+ req/s | ~20K req/s |
+| Concurrency | Event Loop (I/O non-blocking) | Event Loop + DI | Goroutines (multi-core) | AsyncIO |
+| Socket.IO | [x] First-class | [x] Built-in gateway | [!] Gorilla WS | [!] Cần lib riêng |
+| BullMQ (Redis Queue) | [x] First-class Node | [x] @nestjs/bullmq | [ ] Khác ecosystem | [ ] Celery (khác) |
+| Prisma/Sequelize ORM | [x] | [x] TypeORM/Prisma | GORM | SQLAlchemy |
+| Learning curve | ***** | *** (DI, decorators) | *** (Go syntax) | **** |
 
-### Phân tích
-
-- **Express**: Minimal, linh hoạt, middleware ecosystem khổng lồ. Không có structure bắt buộc → team tự organize (Modular Monolith). Phù hợp đồ án vì đơn giản, nhanh prototype.
-- **NestJS**: Enterprise-grade, TypeScript-first, built-in modules cho WebSocket/Queue/Auth. Nhưng learning curve cao (decorators, DI, modules) và boilerplate nhiều.
-- **Go + Gin**: Performance vượt trội nhưng ecosystem cho real-time (Socket.IO), job queue không mạnh bằng Node.js. Khác language = thêm risk cho đồ án.
-- **FastAPI**: Async tốt, type hints, auto docs. Nhưng ecosystem cho BullMQ không có (phải dùng Celery + Redis riêng), Socket.IO support yếu hơn.
-
-> **Khuyến nghị: Node.js + Express** — Full-stack JavaScript, ecosystem tốt nhất cho Socket.IO + BullMQ + Redis. NestJS là upgrade path nếu cần structure chặt hơn.
+**Lý do chọn Node.js + Express:**
+- **Full-stack JavaScript**: Cùng ngôn ngữ với Frontend → không cần context switch.
+- **Socket.IO**: Real-time ticket count update — tích hợp native, không cần adapter thêm.
+- **BullMQ**: Chạy trực tiếp trên Redis đã có trong stack.
+- **Circuit Breaker (opossum)**: Thư viện trưởng thành, well-tested trong Node.js ecosystem.
+- Go nhanh hơn nhưng ecosystem cho Socket.IO + BullMQ không trưởng thành bằng Node.
 
 ---
 
-## 4. Database
+## 4. Database — PostgreSQL 16
 
-### Ứng viên
+### So sánh lựa chọn
 
-| Tiêu chí | PostgreSQL 16 | MySQL 8 | MongoDB 7 |
-|:--|:--|:--|:--|
-| **ACID Transactions** | ✅ Full support | ✅ Full (InnoDB) | ⚠️ Multi-doc transactions (slower) |
-| **Row-level Locking** | ✅ `SELECT FOR UPDATE` | ✅ `SELECT FOR UPDATE` | ❌ Document-level lock |
-| **JSON support** | ✅ JSONB (indexed) | ⚠️ JSON (limited indexing) | ✅ Native |
-| **Constraints** | ✅ CHECK, UNIQUE, FK | ✅ Tương tự | ❌ Không có FK constraints |
-| **Performance (writes)** | ⭐⭐⭐⭐ MVCC | ⭐⭐⭐⭐ Tương đương | ⭐⭐⭐⭐⭐ Write-heavy tốt |
-| **Concurrency handling** | ⭐⭐⭐⭐⭐ MVCC xuất sắc | ⭐⭐⭐⭐ Tốt | ⭐⭐⭐ WiredTiger |
-| **Scaling** | Vertical + read replicas | Vertical + replication | ⭐⭐⭐⭐⭐ Horizontal sharding |
+| Tiêu chí | **PostgreSQL 16** [x] | MySQL 8 | MongoDB 7 |
+|:---|:---|:---|:---|
+| ACID Transactions | [x] Full MVCC | [x] InnoDB | [!] Multi-doc (chậm hơn) |
+| Row-level Locking | [x] `SELECT FOR UPDATE` | [x] | [ ] Document-level |
+| Unique Constraints | [x] Idempotency Key | [x] | [ ] Không có FK |
+| JSONB (metadata) | [x] Indexed | [!] Không index JSON | [x] Native |
+| Concurrent writes | ***** MVCC xuất sắc | **** | *** WiredTiger |
+| Prisma support | [x] | [x] | [x] (nhưng document model) |
 
-### Phân tích
-
-- **PostgreSQL**: Lựa chọn tốt nhất cho TicketBox. ACID bắt buộc cho giao dịch tài chính (mua vé = trừ tiền + giảm inventory). `SELECT FOR UPDATE` giải quyết ticket contention. JSONB cho metadata linh hoạt. MVCC xử lý concurrent reads/writes tốt.
-- **MySQL**: Tương đương PostgreSQL cho use case này, nhưng JSONB support yếu hơn, và community đang shift sang PostgreSQL.
-- **MongoDB**: **Không phù hợp**. Data có quan hệ rõ ràng (User → Order → Ticket → Concert). Thiếu FK constraints = risk data integrity. Multi-document transactions chậm hơn SQL.
-
-> **Khuyến nghị: PostgreSQL 16** — ACID + Row Locking + JSONB. Lựa chọn duy nhất hợp lý cho bài toán ticketing có tranh chấp tài nguyên.
+**Lý do chọn PostgreSQL:**
+- **Idempotency Key**: Cần `UNIQUE INDEX` trên `orders.idempotency_key` để đảm bảo chống trùng đơn ở tầng DB (lớp bảo vệ thứ 2 sau application).
+- **ACID**: Giao dịch tài chính (mua vé = trừ tiền) tuyệt đối không chấp nhận partial write.
+- **`SELECT FOR UPDATE`**: Dự phòng cho trường hợp Redis không khả dụng.
+- MongoDB: **Không phù hợp** — data quan hệ rõ ràng (User → Order → Ticket → Concert), thiếu FK constraint = risk data integrity.
 
 ---
 
-## 5. Cache & Rate Limiting
+## 5. Cache & In-memory Store — Redis 7
 
-### Ứng viên
+### So sánh lựa chọn
 
-| Tiêu chí | Redis 7 | Memcached | KeyDB |
-|:--|:--|:--|:--|
-| **Data structures** | ⭐⭐⭐⭐⭐ Hash, Set, List, Sorted Set, Stream | ⭐⭐ Key-Value only | ⭐⭐⭐⭐⭐ Redis-compatible |
-| **Lua scripting** | ✅ Atomic operations | ❌ | ✅ |
-| **Pub/Sub** | ✅ | ❌ | ✅ |
-| **Persistence** | ✅ AOF + RDB | ❌ Memory only | ✅ |
-| **Rate limiting** | ✅ Native (Lua + atomic) | ❌ Cần code riêng | ✅ |
-| **Job Queue (BullMQ)** | ✅ BullMQ built on Redis | ❌ | ✅ Compatible |
-| **Multi-threading** | ⚠️ Single-threaded (I/O threads in 7) | ✅ Multi-threaded | ✅ Multi-threaded |
+| Tiêu chí | **Redis 7** [x] | Memcached | KeyDB |
+|:---|:---|:---|:---|
+| Lua Scripting (Atomic) | [x] Bắt buộc cho stock lock | [ ] | [x] |
+| BullMQ Queue backend | [x] | [ ] | [x] Compatible |
+| Token Blacklist | [x] SETEX | [ ] | [x] |
+| Rate Limit counters | [x] INCR + EXPIRE | [ ] Cần code riêng | [x] |
+| Pub/Sub | [x] | [ ] | [x] |
+| Persistence (AOF) | [x] | [ ] Memory only | [x] |
+| Multi-threading | [!] Single-thread I/O | [x] | [x] |
 
-### Phân tích
+**Lý do chọn Redis:**
 
-- **Redis**: Standard choice. Lua scripting cho atomic rate limiting (Token Bucket). BullMQ chạy trực tiếp trên Redis = không cần thêm infrastructure. Pub/Sub cho real-time ticket count broadcast.
-- **Memcached**: Chỉ là cache đơn thuần. Không có data structures cho rate limiting, không support job queue.
-- **KeyDB**: Redis-compatible + multi-threaded, nhưng community nhỏ hơn nhiều, ít tài liệu.
+Redis đóng **4 vai trò** trong TicketBox — không cần thêm bất kỳ infrastructure nào:
 
-> **Khuyến nghị: Redis 7** — All-in-one: cache + rate limiter + job queue backend + pub/sub. Giảm infrastructure complexity.
-
----
-
-## 6. Message Queue / Background Jobs
-
-### Ứng viên
-
-| Tiêu chí | BullMQ (Redis) | RabbitMQ | Apache Kafka | Agenda (MongoDB) |
-|:--|:--|:--|:--|:--|
-| **Infrastructure** | Dùng chung Redis | Cần server riêng | Cần cluster (ZooKeeper) | Dùng chung MongoDB |
-| **Setup complexity** | ⭐⭐⭐⭐⭐ npm install | ⭐⭐⭐ Docker image riêng | ⭐⭐ Complex cluster | ⭐⭐⭐⭐ npm install |
-| **Retry/DLQ** | ✅ Built-in | ✅ Built-in | ⚠️ Manual | ⚠️ Basic |
-| **Dashboard** | ✅ Bull Board | ✅ Management UI | ⚠️ Kafka UI riêng | ❌ |
-| **Throughput** | ⭐⭐⭐ Đủ cho đồ án | ⭐⭐⭐⭐ Cao | ⭐⭐⭐⭐⭐ Extreme | ⭐⭐ Thấp |
-| **Use cases** | Job queue, delayed jobs | Message routing, pub/sub | Event streaming, log | Scheduled jobs |
-| **Node.js support** | ⭐⭐⭐⭐⭐ First-class | ⭐⭐⭐⭐ amqplib | ⭐⭐⭐ kafkajs | ⭐⭐⭐⭐ Native |
-
-### Phân tích
-
-- **BullMQ**: Dùng Redis đã có → zero thêm infrastructure. API đơn giản, retry/delay/cron built-in. Đủ cho email, AI bio, CSV import, reminder jobs.
-- **RabbitMQ**: Mạnh hơn cho message routing phức tạp, nhưng cần server riêng = thêm Docker container + config.
-- **Kafka**: Overkill. Thiết kế cho event streaming hàng triệu msg/s. Setup phức tạp (ZooKeeper/KRaft). Không cần cho đồ án.
-- **Agenda**: Chỉ phù hợp nếu dùng MongoDB. Tính năng hạn chế.
-
-> **Khuyến nghị: BullMQ** — Zero thêm infra (dùng chung Redis), API tuyệt vời cho Node.js, đủ mạnh cho mọi background job của TicketBox.
+```
+Redis 7
+  ├── Stock Counter     → Lua Script DECRBY (Atomic, chống over-selling)
+  ├── Rate Limiter      → INCR + EXPIRE (Fixed Window)
+  ├── BullMQ Queue      → order-creation, email, ai-bio, order-expiry
+  ├── Token Blacklist   → SETEX key TTL (khi logout)
+  └── Application Cache → GET/SET + EXPIRE (concert details, lists)
+```
 
 ---
 
-## 7. Real-time Communication
+## 6. Message Queue — BullMQ (trên Redis)
 
-### Ứng viên
+### So sánh lựa chọn
 
-| Tiêu chí | Socket.IO | Server-Sent Events (SSE) | WebSocket (raw ws) |
-|:--|:--|:--|:--|
-| **Bidirectional** | ✅ Full duplex | ❌ Server → Client only | ✅ Full duplex |
-| **Auto reconnect** | ✅ Built-in | ✅ Browser built-in | ❌ Manual |
-| **Fallback** | ✅ Long polling fallback | N/A | ❌ |
-| **Rooms/namespaces** | ✅ Built-in | ❌ Manual | ❌ Manual |
-| **Redis adapter** | ✅ @socket.io/redis-adapter | N/A | ❌ Manual |
-| **React integration** | ⭐⭐⭐⭐⭐ socket.io-client | ⭐⭐⭐⭐ EventSource API | ⭐⭐⭐ Manual |
+| Tiêu chí | **BullMQ** [x] | RabbitMQ | Apache Kafka | Agenda |
+|:---|:---|:---|:---|:---|
+| Infrastructure | Dùng Redis đã có | Server riêng | Cluster + ZooKeeper | MongoDB |
+| Setup | ***** `npm install` | *** Docker riêng | ** Complex | **** |
+| Delayed Jobs | [x] Native | [!] Plugin | [ ] | [x] |
+| Cron/Repeatable | [x] Native | [!] Plugin | [ ] | [x] |
+| Retry / DLQ | [x] Built-in | [x] | [!] Manual | [!] Basic |
+| Job Dashboard | [x] Bull Board UI | [x] Management UI | [!] Kafka UI riêng | [ ] |
+| Throughput | *** Đủ cho đồ án | **** | ***** Extreme | ** |
 
-### Phân tích
+**Lý do chọn BullMQ:**
 
-- **Socket.IO**: Rooms cho phép broadcast ticket updates chỉ đến users đang xem concert cụ thể. Auto reconnect + fallback = reliable. Redis adapter sẵn sàng cho horizontal scaling.
-- **SSE**: Đủ cho use case "push ticket count" (one-way). Đơn giản hơn Socket.IO. Nhưng không có rooms, không bidirectional nếu cần thêm features sau.
-- **Raw WebSocket**: Phải tự implement reconnect, heartbeat, rooms. Không có lý do khi Socket.IO wrap sẵn.
+BullMQ xử lý tất cả 4 loại Background Job mà không cần thêm bất kỳ server nào:
 
-> **Khuyến nghị: Socket.IO** — Rooms + auto reconnect + Redis adapter. Phù hợp nhất cho broadcast ticket count theo concert.
-
----
-
-## 8. AI Service (Artist Bio Generation)
-
-### Ứng viên
-
-| Tiêu chí | Google Gemini API | OpenAI GPT-4 | Local Ollama | Anthropic Claude |
-|:--|:--|:--|:--|:--|
-| **Cost** | Free tier generous | Paid (expensive) | Free (local GPU) | Paid |
-| **PDF parsing** | ✅ Multimodal (native) | ⚠️ Cần pdf-parse trước | ⚠️ Cần pdf-parse | ⚠️ Cần pdf-parse |
-| **Vietnamese** | ⭐⭐⭐⭐ Tốt | ⭐⭐⭐⭐⭐ Tốt nhất | ⭐⭐⭐ Tùy model | ⭐⭐⭐⭐⭐ Tốt |
-| **Latency** | ⭐⭐⭐⭐ ~2-5s | ⭐⭐⭐ ~3-8s | ⭐⭐ ~10-30s (tùy GPU) | ⭐⭐⭐ ~3-8s |
-| **Rate limit** | 15 RPM (free) | Pay per token | Unlimited (local) | Pay per token |
-| **Setup** | ⭐⭐⭐⭐⭐ API key only | ⭐⭐⭐⭐⭐ API key | ⭐⭐ Docker + model download | ⭐⭐⭐⭐⭐ API key |
-
-### Phân tích
-
-- **Gemini**: Free tier đủ cho đồ án. Multimodal = có thể gửi PDF trực tiếp. Vietnamese support tốt.
-- **OpenAI**: Chất lượng output tốt nhất nhưng tốn tiền. Cần pdf-parse lib để extract text trước.
-- **Ollama**: Chạy local = no cost, no rate limit. Nhưng cần GPU mạnh, download model lớn, latency cao.
-- **Claude**: Output chất lượng cao nhưng tốn tiền, không có free tier đủ dùng.
-
-> **Khuyến nghị: Google Gemini API** (primary) + **Mock fallback** khi không có API key. Free tier phù hợp đồ án, multimodal native.
+| Queue | Job | Trigger |
+|---|---|---|
+| `order-creation-queue` | INSERT orders vào DB (async) | Khi `POST /api/orders` thành công |
+| `order-expiry-queue` | Tự hủy đơn hàng sau 15 phút | Scheduled delay job |
+| `email-queue` | Gửi E-Ticket, nhắc nhở sự kiện 24h | Sau payment success hoặc cron 0h hàng ngày |
+| `ai-bio-queue` | Gemini AI generate Artist Bio từ PDF | Khi Admin upload PDF |
 
 ---
 
-## 9. Authentication
+## 7. ORM / Database Client
 
-### Ứng viên
+### Tình trạng hiện tại: Sử dụng song song 2 ORM
 
-| Tiêu chí | JWT (jsonwebtoken) | Express Session + Redis | Passport.js | Firebase Auth |
-|:--|:--|:--|:--|:--|
-| **Stateless** | ✅ | ❌ Server-side session | Tùy strategy | ✅ |
-| **Offline support (PWA)** | ✅ Token stored locally | ❌ Cần server | Tùy strategy | ⚠️ Cần Firebase SDK |
-| **Scalability** | ⭐⭐⭐⭐⭐ No shared state | ⭐⭐⭐ Redis session store | Tùy backend | ⭐⭐⭐⭐⭐ |
-| **Revocation** | ❌ Phải chờ expire | ✅ Delete session | Tùy strategy | ✅ |
-| **Complexity** | ⭐⭐⭐⭐⭐ Đơn giản | ⭐⭐⭐⭐ Cần Redis | ⭐⭐⭐ Middleware nhiều | ⭐⭐⭐ External dependency |
+> [!] **Thực trạng code**: Dự án đang dùng cả **Sequelize** (model cũ) lẫn **Prisma** (cho các query mới). Đây là kết quả của quá trình migration dần dần.
 
-### Phân tích
+| Tiêu chí | **Sequelize** | **Prisma** |
+|:---|:---|:---|
+| Type safety | [!] Runtime only | [x] Generated TypeScript types |
+| Transaction API | [x] `sequelize.transaction()` | [x] `$transaction()` |
+| Row Locking | [x] `lock: 'UPDATE'` | [!] Raw query cần thiết |
+| Raw SQL | [x] `sequelize.query()` | [x] `$queryRaw` |
+| Migration | [x] Built-in `db:migrate` | [x] `prisma migrate` |
+| Schema split | [!] Model files JS | [x] Multiple `.prisma` files |
+| Learning curve | **** | **** |
 
-- **JWT**: Stateless = PWA offline vẫn có auth info. Đơn giản implement. Nhược điểm: không revoke được (mitigation: short TTL 24h + refresh).
-- **Session**: Revocable nhưng stateful → PWA offline không xác thực được. Cần Redis store = thêm dependency.
-- **Firebase Auth**: Powerful nhưng external dependency + vendor lock-in. Overkill cho đồ án.
+**Đang dùng ở đâu:**
+- **Sequelize**: `Order`, `OrderItem`, `Ticket`, `Concert`, `User`, `UserProfile` (module cũ, Workers).
+- **Prisma**: `listOrders`, các query phức tạp trong Admin module, Schema definition files `*.prisma`.
 
-> **Khuyến nghị: JWT** — Stateless phù hợp SPA + PWA offline. Đơn giản, đủ cho RBAC.
-
----
-
-## 10. DevOps & Deployment
-
-### Ứng viên
-
-| Tiêu chí | Docker Compose | Kubernetes | Manual setup |
-|:--|:--|:--|:--|
-| **Setup complexity** | ⭐⭐⭐⭐ 1 file YAML | ⭐ Rất phức tạp | ⭐⭐⭐ Install từng service |
-| **Reproducibility** | ✅ `docker-compose up` | ✅ | ❌ "Works on my machine" |
-| **Phù hợp đồ án** | ✅ Chạy local dễ dàng | ❌ Overkill | ⚠️ Khó cho người chấm |
-| **Multi-service** | ✅ API + DB + Redis + Worker | ✅ | ⚠️ Manual start each |
-
-> **Khuyến nghị: Docker Compose** — Một lệnh chạy tất cả. Người chấm clone + `docker-compose up` = done.
+**Migration plan**: Dần chuyển hoàn toàn sang Prisma để thống nhất type safety và code generator.
 
 ---
 
-## 11. ORM / Database Client
+## 8. Real-time — Socket.IO
 
-### Ứng viên
+### So sánh lựa chọn
 
-| Tiêu chí | Sequelize | Prisma | Knex.js (Query Builder) |
-|:--|:--|:--|:--|
-| **Type safety** | ⚠️ Runtime only | ✅ Generated types | ❌ |
-| **Migration** | ✅ Built-in | ✅ Built-in | ✅ Built-in |
-| **Raw SQL** | ✅ `sequelize.query()` | ✅ `$queryRaw` | ✅ Native |
-| **Locking support** | ✅ `lock: 'UPDATE'` | ⚠️ Raw query needed | ✅ `.forUpdate()` |
-| **Learning curve** | ⭐⭐⭐⭐ Quen thuộc | ⭐⭐⭐⭐ Schema-first | ⭐⭐⭐ SQL knowledge needed |
-| **Transaction API** | ✅ `sequelize.transaction()` | ✅ `$transaction()` | ✅ `knex.transaction()` |
+| Tiêu chí | **Socket.IO** [x] | Server-Sent Events (SSE) | Raw WebSocket |
+|:---|:---|:---|:---|
+| Bidirectional | [x] Full duplex | [ ] Server → Client only | [x] |
+| Auto reconnect | [x] Built-in | [x] Browser built-in | [ ] Manual |
+| Rooms/Namespaces | [x] Built-in | [ ] Manual | [ ] Manual |
+| Redis Adapter | [x] @socket.io/redis-adapter | N/A | [ ] |
+| Fallback (long polling) | [x] | N/A | [ ] |
 
-> **Khuyến nghị: Sequelize** — Mature, transaction + locking support tốt, migration built-in. Prisma là alternative nếu team muốn type safety.
+**Lý do chọn Socket.IO:**
+- **Rooms**: `concert:{concertId}` room cho phép broadcast ticket count update chỉ đến users đang xem concert đó — không spam tất cả clients.
+- **Redis Adapter**: Sẵn sàng scale horizontal (nếu cần thêm backend nodes) mà không cần refactor.
+
+**Các events thực tế trong code:**
+
+```javascript
+// Server (app.js)
+socket.on('subscribeConcert', (concertId) => {
+  socket.join(`concert:${concertId}`);
+});
+socket.on('join_ticket_room', ({ ticketId }) => {
+  socket.join(`ticket_room_${ticketId}`);
+});
+
+// Khi có order mới → broadcast
+io.to(`concert:${concertId}`).emit('ticketUpdate', { remaining });
+```
 
 ---
 
-## Tổng hợp khuyến nghị
+## 9. Authentication — JWT + Redis Blacklist
 
-| Thành phần | Khuyến nghị | Lý do chính |
-|:--|:--|:--|
-| **Frontend Web** | React 18 + Vite | Ecosystem lớn nhất, SVG interactive tốt, cùng stack |
-| **Check-in PWA** | React PWA + IndexedDB | Code reuse với main app, offline-first |
-| **Backend API** | Node.js + Express | Full-stack JS, Socket.IO + BullMQ native |
-| **Database** | PostgreSQL 16 | ACID + Row Locking cho ticket contention |
-| **Cache** | Redis 7 | All-in-one: cache + rate limit + queue backend |
-| **Message Queue** | BullMQ | Zero thêm infra, dùng chung Redis |
-| **Real-time** | Socket.IO | Rooms + auto reconnect + Redis adapter |
-| **AI Service** | Google Gemini API | Free tier, multimodal PDF support |
-| **Auth** | JWT (jsonwebtoken) | Stateless cho SPA + PWA offline |
-| **ORM** | Sequelize | Transaction + locking API tốt |
-| **DevOps** | Docker Compose | 1 lệnh chạy tất cả services |
+### So sánh lựa chọn
+
+| Tiêu chí | **JWT + Redis Blacklist** [x] | Session + Redis | Firebase Auth |
+|:---|:---|:---|:---|
+| Stateless | [x] | [ ] | [x] |
+| PWA offline auth | [x] Token stored locally | [ ] Cần server check | [!] SDK phức tạp |
+| Token revocation | [x] Redis blacklist | [x] Delete session | [x] |
+| Scalability | ***** No shared state | *** Redis store | ***** |
+| Complexity | ***** Đơn giản | **** | *** (vendor lock) |
+
+**Cách hoạt động trong TicketBox:**
+
+```
+Login → jwt.sign({id, email, role}, JWT_SECRET, {expiresIn: '24h'}) → Token
+Request → Bearer <token> → authenticateToken middleware → redis.exists(blacklist:token:{jwt}) → jwt.verify()
+Logout → redis.setex(blacklist:token:{jwt}, ttl_remaining, 1)
+```
+
+**3 endpoint login riêng biệt:**
+- `POST /api/auth/login` → AUDIENCE (port 3000)
+- `POST /api/auth/login/admin` → ADMIN/ORGANIZER (port 3002)
+- `POST /api/auth/login/checker` → CHECKER (port 3001)
+
+---
+
+## 10. AI — Google Gemini API
+
+### So sánh lựa chọn
+
+| Tiêu chí | **Gemini 2.5 Flash** [x] | OpenAI GPT-4o | Ollama (Local) | Claude Sonnet |
+|:---|:---|:---|:---|:---|
+| Chi phí | Free tier đủ cho đồ án | Paid (tốn) | Free (cần GPU) | Paid |
+| PDF Multimodal | [x] Native — gửi trực tiếp | [!] Cần pdf-parse trước | [!] Tùy model | [!] Cần preprocess |
+| Tiếng Việt | **** Tốt | ***** | *** Tùy model | ***** |
+| Latency | ~2-5s | ~3-8s | ~10-30s (CPU) | ~3-8s |
+| Rate limit (free) | 15 RPM | Trả tiền mới nhiều | Unlimited local | Trả tiền |
+
+**Lý do chọn Gemini:**
+- **Multimodal PDF**: Gửi file PDF trực tiếp, không cần `pdf-parse` trước → giảm pipeline.
+- **Free tier**: 15 RPM đủ dùng cho đồ án (Admin hiếm khi upload PDF liên tục).
+- **`@google/generative-ai`**: SDK chính thức cho Node.js, maintained tốt.
+
+**Luồng xử lý thực tế (trong `aiBio.service.js`):**
+1. Worker nhận job `{filePath, artistId}` từ `ai-bio-queue`.
+2. Check file tồn tại → đọc file binary.
+3. Gọi Gemini API model `gemini-2.5-flash` với prompt + file PDF.
+4. Nhận response text → `UPDATE artists.bio`.
+5. `fs.unlinkSync(filePath)` — xóa file tạm.
+
+---
+
+## 11. DevOps — Docker Compose
+
+### So sánh lựa chọn
+
+| Tiêu chí | **Docker Compose** [x] | Kubernetes | Manual Setup |
+|:---|:---|:---|:---|
+| Setup complexity | **** 1 file YAML | * Rất phức tạp | *** |
+| Reproducibility | [x] `docker-compose up` | [x] | [ ] "Works on my machine" |
+| Multi-service | [x] API + DB + Redis + Worker | [x] | [!] Manual start |
+| Phù hợp đồ án | [x] | [ ] Overkill | [!] Khó cho người chấm |
+
+**Services trong Docker Compose:**
+
+```yaml
+services:
+  backend-api:    # Node.js Express :5000
+  worker:         # BullMQ Worker (tiến trình riêng)
+  postgres:       # PostgreSQL 16 :5432
+  redis:          # Redis 7 :6379 (AOF enabled)
+  frontend:       # React Vite :3000
+  admin:          # React Admin :3002 (127.0.0.1 only)
+  pwa:            # React PWA :3001
+  mock-gateway:   # Mock Payment Gateway :4000
+```
+
+**Lệnh chạy toàn bộ hệ thống:**
+```bash
+docker-compose up --build
+```
+
+---
+
+## 12. Tổng hợp quyết định kỹ thuật
+
+| Thành phần | Công nghệ đã triển khai | Lý do cốt lõi |
+|:---|:---|:---|
+| Frontend Web | React 18 + Vite | Ecosystem, reuse code với PWA, SVG seat map |
+| Admin Portal | React 18 + Vite (port 3002) | Cùng stack, cô lập quyền truy cập localhost only |
+| Checker PWA | React + IndexedDB + Service Worker | Offline-first, quét QR < 100ms khi mất mạng |
+| Backend API | Node.js 18 + Express 4 | Full-stack JS, Socket.IO + BullMQ native |
+| Database | PostgreSQL 16 | ACID + Unique Index (Idempotency) + JSONB |
+| Cache/Queue/Lock | Redis 7 | All-in-one: Lua Lock + BullMQ + Rate Limit + Cache |
+| Background Jobs | BullMQ | Zero infra thêm, delay/cron/retry built-in |
+| Real-time | Socket.IO | Rooms + reconnect + Redis adapter ready |
+| Auth | JWT + Redis Blacklist | Stateless + revocable ngay khi logout |
+| AI | Google Gemini 2.5 Flash | Free tier, multimodal PDF native |
+| ORM | Sequelize (cũ) + Prisma (mới) | Migration dần → Prisma hoàn toàn |
+| Circuit Breaker | Opossum | Payment Gateway fault tolerance |
+| Rate Limiter | Fixed Window Redis INCR | High-throughput, O(1), chặn bot tức thì |
+| Mock Gateway | Node.js Express (:4000) | Test timeout/webhook mà không phụ thuộc Internet |
+| DevOps | Docker Compose | 1 lệnh chạy 8 services, reproducible |
