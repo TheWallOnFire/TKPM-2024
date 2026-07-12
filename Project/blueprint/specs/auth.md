@@ -10,6 +10,8 @@ Module xác thực cho phép người dùng đăng ký tài khoản, đăng nh�
 
 ### 2.1. Luồng Đăng nhập
 
+![User Authentication Pipeline](image/auth_1.png)
+
 ```mermaid
 sequenceDiagram
     actor User
@@ -36,6 +38,8 @@ sequenceDiagram
 
 ### 2.2. Luồng Xác thực Request (Middleware Chain)
 
+![JWT Authorization Token Flow](image/auth_2.png)
+
 ```mermaid
 flowchart TD
     REQ["HTTP Request\nAuthorization: Bearer <JWT>"] --> EXTRACT["Tách Bearer token\nauthorization.split(' ')[1]"]
@@ -55,6 +59,8 @@ flowchart TD
 ```
 
 ### 2.3. Luồng Đăng xuất (Logout + Token Blacklist)
+
+![Logout Token Flow](image/auth_3.png)
 
 ```mermaid
 sequenceDiagram

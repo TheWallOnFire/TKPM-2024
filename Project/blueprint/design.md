@@ -13,6 +13,8 @@ TicketBox áp dụng mô hình **Modular Monolith với Background Worker tách 
 
 ## 2. C4 Diagram — Level 1: System Context
 
+![Design 1](specs/image/design_1.png)
+
 ```mermaid
 graph TB
     subgraph Actors
@@ -43,6 +45,8 @@ graph TB
 ---
 
 ## 3. C4 Diagram — Level 2: Container Diagram
+
+![Design 2](specs/image/design_2.png)
 
 ```mermaid
 graph TB
@@ -86,6 +90,8 @@ graph TB
 ---
 
 ## 4. High-Level Architecture Diagram — Luồng dữ liệu & Tích hợp
+
+![Design 3](specs/image/design_3.png)
 
 ```mermaid
 graph TD
@@ -140,6 +146,8 @@ graph TD
 | Cache trang chi tiết concert | **Redis 7** | TTL tự động; `deleteCache` + `deleteCachePattern` để invalidate |
 
 ### 5.2. Entity Relationship Diagram
+
+![Design 4](specs/image/design_4.png)
 
 ```mermaid
 erDiagram
@@ -416,6 +424,8 @@ concerts:list:*                                          → JSON string (xóa t
 
 TicketBox dùng **Role-Based Access Control (RBAC)** tích hợp vào JWT. Khi đăng nhập, payload JWT chứa `{ id, email, role, fullName }`.
 
+![Design 5](specs/image/design_5.png)
+
 ```mermaid
 graph LR
     subgraph Roles
@@ -441,6 +451,8 @@ graph LR
 ```
 
 ### 6.2. Chuỗi Middleware trên Backend
+
+![Design 6](specs/image/design_6.png)
 
 ```mermaid
 sequenceDiagram
@@ -491,6 +503,8 @@ sequenceDiagram
 
 **Giải pháp**: Fixed Window bằng Redis `INCR` + `EXPIRE` nguyên tử, triển khai trong `rateLimit.middleware.js`.
 
+![Design 7](specs/image/design_7.png)
+
 ```mermaid
 flowchart TD
     R["Request đến\nPOST /api/orders"] --> BAN{"Redis:\nGET ban:ip:{ip}\n= 'banned'?"}
@@ -526,6 +540,8 @@ flowchart TD
 
 **Giải pháp**: Thư viện `opossum` bọc quanh hàm `createConfiguredGatewayLink()` trong `paymentService.js`.
 
+![Design 8](specs/image/design_8.png)
+
 ```mermaid
 stateDiagram-v2
     [*] --> Closed : Khởi động
@@ -560,6 +576,8 @@ const options = {
 ### 7.3. Chống trừ tiền hai lần — Idempotency Key + Redis Lua
 
 **Vấn đề**: Mạng lag → user click "Thanh toán" 2 lần → 2 request đến server → 2 đơn hàng → trừ tiền 2 lần.
+
+![Design 9](specs/image/design_9.png)
 
 ```mermaid
 sequenceDiagram
@@ -599,6 +617,8 @@ Kể cả khi 2 request lách được qua bước SELECT (race condition cực 
 ---
 
 ### 7.4. Caching — Cache-aside với Redis
+
+![Design 10](specs/image/design_10.png)
 
 ```mermaid
 flowchart TD

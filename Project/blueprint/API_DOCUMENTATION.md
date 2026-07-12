@@ -8,6 +8,8 @@
 
 ## Tổng quan các nhóm API
 
+![API Tổng quan](specs/image/api_1.png)
+
 ```mermaid
 graph LR
     subgraph "🔓 Public (Không cần Token)"
@@ -664,6 +666,8 @@ graph LR
 ## 12. Real-time (Socket.IO)
 
 > **URL kết nối**: `ws://localhost:5000`
+
+![API Real-time](specs/image/api_2.png)
 
 ```mermaid
 sequenceDiagram

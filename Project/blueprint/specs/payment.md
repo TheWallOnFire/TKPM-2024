@@ -12,6 +12,8 @@ Module mua vé và thanh toán bao gồm toàn bộ flow: đặt vé, kiểm tra
 
 ### 2.1. Luồng đặt vé (POST /api/orders)
 
+![Payment 1](image/payment_1.png)
+
 ```mermaid
 sequenceDiagram
     actor User as "Khán Giả"
@@ -81,23 +83,25 @@ sequenceDiagram
 
 ### 2.2. Luồng Thanh toán (POST /api/orders/:id/pay)
 
+![Payment 2](image/payment_2.png)
+
 ```mermaid
 sequenceDiagram
     actor User
-    participant FE as "Web App"
-    participant API as "Backend API"
-    participant CB as "Circuit Breaker\n(Opossum)"
-    participant MOCK as "Mock Gateway\nPort :4000"
+    participant FE as Web App
+    participant API as Backend API
+    participant CB as Circuit Breaker<br>(Opossum)
+    participant MOCK as Mock Gateway<br>Port :4000
 
     User->>FE: Bấm "Thanh toán ngay"
-    FE->>API: POST /api/orders/{orderId}/pay\n{paymentMethod: 'MOCK'}
+    FE->>API: POST /api/orders/{orderId}/pay<br>{paymentMethod: 'MOCK'}
 
-    API->>API: SELECT order WHERE id AND userId\nKiểm tra status = 'PENDING'
+    API->>API: SELECT order WHERE id AND userId<br>Kiểm tra status = 'PENDING'
 
     API->>CB: createPaymentLink(orderId, amount, 'MOCK')
 
     alt Circuit CLOSED (bình thường)
-        CB->>MOCK: POST /payment/create\n{orderId, amount}
+        CB->>MOCK: POST /payment/create<br>{orderId, amount}
         MOCK-->>CB: {paymentUrl: "http://..."}
         CB-->>API: {status:"OK", paymentUrl}
         API-->>FE: 200 {paymentUrl}
@@ -105,16 +109,22 @@ sequenceDiagram
     else Circuit OPEN (Gateway sập)
         CB-->>API: fallback() → {status:"UNAVAILABLE", paymentUrl:null}
         API-->>FE: 200 {status:"UNAVAILABLE"}
-        FE-->>User: "Cổng thanh toán đang bảo trì.\nĐơn hàng vẫn được giữ."
+        FE-->>User: Cổng thanh toán đang bảo trì.<br>Đơn hàng vẫn được giữ.
     else Circuit HALF-OPEN (thử lại)
         CB->>MOCK: 1 request thử nghiệm
         alt Thành công → CLOSED
+            MOCK-->>CB: 200 OK
+            Note over CB: Đóng Circuit (Khôi phục)
         else Thất bại → OPEN lại
+            MOCK-->>CB: Timeout / Lỗi 500
+            Note over CB: Mở lại Circuit (Tiếp tục chặn)
         end
     end
 ```
 
 ### 2.3. Luồng Webhook Thanh toán thành công
+
+![Payment 3](image/payment_3.png)
 
 ```mermaid
 sequenceDiagram
@@ -133,12 +143,14 @@ sequenceDiagram
 
 ### 2.4. Luồng Tự hủy đơn hết hạn (Order Expiry Worker)
 
+![Payment 4](image/payment_4.png)
+
 ```mermaid
 sequenceDiagram
     participant BQ as "BullMQ\norder-expiry-queue"
     participant WRK as "Order Expiry Worker"
     participant GW as "Payment Gateway"
-    participant DB as "PostgreSQL"
+    participant DB as "PostgreSQL"s
     participant Redis as "Redis"
 
     Note over BQ: Sau 15 phút 30 giây kể từ tạo đơn
@@ -176,6 +188,8 @@ sequenceDiagram
 | Redis Lua Script trả -1 nhưng DB còn vé | ⚠️ Gap | Xảy ra nếu Redis bị flush → cần khởi tạo lại stock key |
 
 ## 4. Chi tiết Idempotency Key
+
+![Payment 5](image/payment_5.png)
 
 ```mermaid
 flowchart TD

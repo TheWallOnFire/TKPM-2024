@@ -6,6 +6,8 @@
 
 ## Tổng quan Stack đã triển khai
 
+![Tổng quan Stack](specs/image/tech_stack_1.png)
+
 ```mermaid
 graph TB
     subgraph " Client Layer"

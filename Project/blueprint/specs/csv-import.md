@@ -27,6 +27,8 @@ INVALID_ROW_WITHOUT_NAME,,
 
 ### 3.1. Upload file và đẩy Job vào Queue
 
+![CSV Import 1](image/csv-import_1.png)
+
 ```mermaid
 sequenceDiagram
     actor Admin
@@ -49,6 +51,8 @@ sequenceDiagram
 ```
 
 ### 3.2. Worker xử lý file CSV (Fault-tolerant Stream Parsing)
+
+![CSV Import 2](image/csv-import_2.png)
 
 ```mermaid
 flowchart TD
@@ -74,6 +78,8 @@ flowchart TD
 ```
 
 ### 3.3. Sơ đồ luồng dữ liệu tổng thể
+
+![CSV Import 3](image/csv-import_3.png)
 
 ```mermaid
 graph LR

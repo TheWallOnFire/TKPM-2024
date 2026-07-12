@@ -12,6 +12,8 @@ Checker PWA cho phép nhân viên soát vé quét mã QR tại cổng sự kiệ
 
 ### 2.1. Giai đoạn 1 — Chuẩn bị (Tải dữ liệu về máy khi còn mạng)
 
+![Checkin Giai đoạn 1](image/checkin_1.png)
+
 ```mermaid
 sequenceDiagram
     actor Checker
@@ -40,6 +42,8 @@ sequenceDiagram
 ```
 
 ### 2.2. Giai đoạn 2 — Quét vé khi mất mạng
+
+![Checkin Giai đoạn 2](image/checkin_2.png)
 
 ```mermaid
 sequenceDiagram
@@ -70,6 +74,8 @@ sequenceDiagram
 ```
 
 ### 2.3. Giai đoạn 3 — Đồng bộ khi có mạng trở lại
+
+![Checkin Giai đoạn 3](image/checkin_3.png)
 
 ```mermaid
 sequenceDiagram
@@ -106,6 +112,8 @@ sequenceDiagram
 ```
 
 ## 3. Kiến trúc offline-first (Service Worker + IndexedDB)
+
+![Kiến trúc offline-first](image/checkin_4.png)
 
 ```mermaid
 graph TB
