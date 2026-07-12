@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { initDB, getOutboxAll, clearTickets, addTickets, getAuthToken } from './db/indexedDB';
+import { initDB, getOutboxAll, clearTickets, addTickets, getAuthToken, syncOutbox, syncOutboxGuests, addGuests } from './db/indexedDB';
 import ScanPage from './pages/ScanPage';
 import HistoryPage from './pages/HistoryPage';
 
@@ -29,6 +29,56 @@ function App() {
     const items = await getOutboxAll();
     setOutboxCount(items.length);
   }, []);
+
+  const performAutoSync = useCallback(async (concertId) => {
+    if (!onlineStatus) return;
+    setSyncState({ status: 'syncing' });
+    try {
+      const token = await getAuthToken();
+      
+      // 1. Đồng bộ lên (Push) những dữ liệu đã làm lúc offline
+      await syncOutbox(token, getApiUrl());
+      await syncOutboxGuests(token, getApiUrl());
+
+      // 2. Kéo (Pull) danh sách vé mới nhất
+      await clearTickets();
+      const resTickets = await fetch(`${getApiUrl()}/api/checkin/offline-bundle/${concertId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      let fetchedTickets = 0;
+      if (resTickets.ok) {
+        const data = await resTickets.json();
+        if (data.tickets) {
+          const ticketsToSave = data.tickets.map(t => ({
+            id: t.id,
+            qr_code: t.qrCode,
+            status: t.status,
+            checked_in_at: t.checkedInAt,
+            name: t.ticketType?.name || ''
+          }));
+          await addTickets(ticketsToSave);
+          fetchedTickets = ticketsToSave.length;
+        }
+      }
+
+      // 3. Kéo (Pull) danh sách khách mời mới nhất
+      const resGuests = await fetch(`${getApiUrl()}/api/concerts/${concertId}/guests`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (resGuests.ok) {
+        const data = await resGuests.json();
+        if (data.guests) {
+          await addGuests(data.guests);
+        }
+      }
+
+      setSyncState({ status: 'success', count: fetchedTickets });
+      refreshBadge();
+    } catch (err) {
+      console.error('Auto sync error:', err);
+      setSyncState({ status: 'error', message: 'Lỗi đồng bộ tự động.' });
+    }
+  }, [onlineStatus, refreshBadge]);
 
   useEffect(() => {
     initDB().then(async () => {
@@ -74,36 +124,21 @@ function App() {
     };
   }, [refreshBadge]);
 
+  // Bộ đếm 1 phút Auto-sync
+  useEffect(() => {
+    if (!onlineStatus || !selectedConcert) return;
+    
+    const intervalId = setInterval(() => {
+      console.log('Running 1-minute auto sync...');
+      performAutoSync(selectedConcert.id);
+    }, 60000); // 1 minute
+    
+    return () => clearInterval(intervalId);
+  }, [onlineStatus, selectedConcert, performAutoSync]);
+
   const handleSelectConcert = async (concert) => {
     setSelectedConcert(concert);
-    if (onlineStatus) {
-      setSyncState({ status: 'syncing' });
-      try {
-        await clearTickets();
-        const token = await getAuthToken();
-        const res = await fetch(`${getApiUrl()}/api/checkin/offline-bundle/${concert.id}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const data = await res.json();
-        if (res.ok && data.tickets) {
-          // Normalize API response for indexedDB
-          const ticketsToSave = data.tickets.map(t => ({
-            id: t.id,
-            qr_code: t.qrCode,
-            status: t.status,
-            checked_in_at: t.checkedInAt,
-            name: t.ticketType?.name || ''
-          }));
-          await addTickets(ticketsToSave);
-          setSyncState({ status: 'success', count: ticketsToSave.length });
-        } else {
-          throw new Error(data.error || 'Failed to fetch bundle');
-        }
-      } catch (err) {
-        console.error('Offline bundle fetch error:', err);
-        setSyncState({ status: 'error', message: 'Không thể tải dữ liệu offline.' });
-      }
-    }
+    await performAutoSync(concert.id);
   };
 
   const handleBackToConcerts = () => {

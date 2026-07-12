@@ -22,8 +22,9 @@ const emailQueue = new Queue('email-queue', { connection });
 const aiQueue = new Queue('ai-bio-queue', { connection });
 const orderExpiryQueue = new Queue('order-expiry-queue', { connection });
 const orderCreationQueue = new Queue('order-creation-queue', { connection });
+const guestImportQueue = new Queue('guest-import-queue', { connection });
 
-console.log('✅ BullMQ Queues initialized: email-queue, ai-bio-queue, order-expiry-queue, order-creation-queue, ticket-generation-queue');
+console.log('✅ BullMQ Queues initialized: email-queue, ai-bio-queue, order-expiry-queue, order-creation-queue, ticket-generation-queue, guest-import-queue');
 
 module.exports = {
   connection,
@@ -31,5 +32,6 @@ module.exports = {
 
   aiQueue,
   orderExpiryQueue,
-  orderCreationQueue
+  orderCreationQueue,
+  guestImportQueue
 };

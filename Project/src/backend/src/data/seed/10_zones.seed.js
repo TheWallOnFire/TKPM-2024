@@ -1,6 +1,6 @@
 async function seedZones(prisma, concerts) {
   console.log('⏳ Đang nạp Zones...');
-  
+
   const created = [];
   for (const concert of concerts) {
     const zonesToCreate = [
@@ -10,7 +10,7 @@ async function seedZones(prisma, concerts) {
       { concert_id: concert.id, name: 'CAT2', color: '#10b981', level: '1', side: 'RIGHT' },
       { concert_id: concert.id, name: 'GA', color: '#8b5cf6', level: '2', side: 'CENTER' },
     ];
-    
+
     for (const z of zonesToCreate) {
       created.push(await prisma.zones.create({ data: z }));
     }

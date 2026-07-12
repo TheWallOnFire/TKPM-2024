@@ -13,7 +13,7 @@ console.log(`🔧 [DEBUG] REDIS_HOST  = ${process.env.REDIS_HOST || 'localhost'}
 console.log(`🔧 [DEBUG] REDIS_PORT  = ${process.env.REDIS_PORT || 6379}`);
 console.log('==========================================');
 
-const { sequelize, Concert, Ticket, Order, User, UserProfile, Venue, OrderItem } = require('../models');
+const { sequelize, Concert, Ticket, Order, User, UserProfile, Venue, OrderItem, Guest } = require('../models');
 console.log('✅ [DEBUG] Sequelize models loaded in worker.');
 
 const redisHost = process.env.REDIS_HOST || 'localhost';
@@ -144,8 +144,8 @@ const emailWorker = new Worker('email-queue', async (job) => {
         notifiedEmails.add(email);
 
         const tickets = await Ticket.findAll({ where: { orderId: order.id } });
-        const qrContent = tickets.length === 1 
-          ? ` Vui lòng mang theo QR Code ${tickets[0].qrCode} để check-in tại cửa.` 
+        const qrContent = tickets.length === 1
+          ? ` Vui lòng mang theo QR Code ${tickets[0].qrCode} để check-in tại cửa.`
           : ' Vui lòng đăng nhập vào ứng dụng để kiểm tra và lấy mã QR Code vào cửa.';
 
         const { emailQueue } = require('../config/queue');
@@ -288,19 +288,144 @@ const orderExpiryWorker = new Worker('order-expiry-queue', async (job) => {
   }
 }, { connection });
 
+// 5. Worker for Guest Import
+const readline = require('readline');
+const path = require('path');
+const guestImportWorker = new Worker('guest-import-queue', async (job) => {
+  if (job.name === 'scan-csv-folder') {
+    console.log('[Guest Import Worker] Scanning for scheduled CSV files...');
+    const uploadDir = path.join(__dirname, '../../uploads/guests');
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    
+    const files = fs.readdirSync(uploadDir);
+    let enqueuedCount = 0;
+    for (const file of files) {
+      if (file.endsWith('.csv')) {
+        // Convention: guest_<order>.csv
+        if (file.toLowerCase().startsWith('guest_') && file.toLowerCase().endsWith('.csv')) {
+          const oldPath = path.join(uploadDir, file);
+          const processingPath = path.join(uploadDir, `processing_${file}`);
+          
+          // Rename to prevent re-processing in next tick if it takes too long
+          fs.renameSync(oldPath, processingPath);
+          
+          const { guestImportQueue } = require('../config/queue');
+          await guestImportQueue.add('process-csv', {
+            filePath: processingPath,
+            isScheduled: true
+          });
+          console.log(`[Guest Import Worker] Found scheduled CSV ${file}, enqueued for processing.`);
+          enqueuedCount++;
+        } else {
+          console.warn(`[Guest Import Worker] File ${file} does not match convention guest_[order].csv.`);
+        }
+      }
+    }
+    return { success: true, enqueuedCount };
+  }
+
+  const { filePath, isScheduled } = job.data;
+  let concertId = job.data.concertId || null;
+  console.log(`[Guest Import Worker] Processing job ${job.id} from file ${path.basename(filePath)}`);
+
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`CSV file not found at path: ${filePath}`);
+  }
+
+  let importedCount = 0;
+  let errorCount = 0;
+
+  try {
+    const fileStream = fs.createReadStream(filePath);
+    const rl = readline.createInterface({
+      input: fileStream,
+      crlfDelay: Infinity
+    });
+
+    let lineIndex = 0;
+    for await (const line of rl) {
+      if (isScheduled && lineIndex === 0) {
+        const concertName = line.trim();
+        if (!concertName) {
+          throw new Error('Concert name is empty at line 1.');
+        }
+        const concert = await Concert.findOne({ where: { title: concertName } });
+        if (!concert) {
+          throw new Error(`Concert with title "${concertName}" not found.`);
+        }
+        concertId = concert.id;
+        lineIndex++;
+        continue;
+      }
+
+      const expectedHeaderIndex = isScheduled ? 1 : 0;
+      if (lineIndex === expectedHeaderIndex) {
+        lineIndex++;
+        if (line.toLowerCase().includes('name') || line.toLowerCase().includes('tên')) {
+          continue; // Skip header
+        }
+      }
+
+      const parts = line.split(',');
+      if (parts.length >= 1) {
+        const name = parts[0].trim();
+        const isConfirmed = parts.length > 1 ? (parts[1].trim().toLowerCase() === 'true' || parts[1].trim() === '1') : false;
+
+        if (name) {
+          try {
+            // Upsert logic to handle duplicates
+            const [guest, created] = await Guest.findOrCreate({
+              where: { concertId, name },
+              defaults: { isConfirmed }
+            });
+
+            if (!created && guest.isConfirmed !== isConfirmed) {
+              guest.isConfirmed = isConfirmed;
+              await guest.save();
+            }
+            importedCount++;
+          } catch (dbErr) {
+            console.error(`[Guest Import Worker] Error saving guest ${name}:`, dbErr.message);
+            errorCount++;
+          }
+        } else {
+          errorCount++;
+        }
+      } else {
+        errorCount++;
+      }
+    }
+
+    console.log(`[Guest Import Worker] Finished job ${job.id}. Imported/Updated: ${importedCount}, Errors/Skipped: ${errorCount}`);
+    return { success: true, importedCount, errorCount };
+  } catch (err) {
+    console.error('[Guest Import Worker] Error processing CSV:', err);
+    throw err;
+  } finally {
+    try {
+      fs.unlinkSync(filePath);
+    } catch (e) {
+      console.warn('[Guest Import Worker] Failed to delete temp CSV file:', e.message);
+    }
+  }
+}, { connection });
+
 // Error handling
 emailWorker.on('failed', (job, err) => console.error(`Job ${job.id} on email-queue failed:`, err));
 
 aiWorker.on('failed', (job, err) => console.error(`Job ${job.id} on ai-bio-queue failed:`, err));
 orderExpiryWorker.on('failed', (job, err) => console.error(`Job ${job.id} on order-expiry-queue failed:`, err));
 orderCreationWorker.on('failed', (job, err) => console.error(`Job ${job.id} on order-creation-queue failed:`, err));
+guestImportWorker.on('failed', (job, err) => console.error(`Job ${job.id} on guest-import-queue failed:`, err));
 
 
 
 // Schedule repeatable reminder job every hour on startup
 (async () => {
   try {
-    const { emailQueue } = require('../config/queue');
+    const { emailQueue, guestImportQueue } = require('../config/queue');
     const repeatableJobs = await emailQueue.getRepeatableJobs();
     for (const job of repeatableJobs) {
       if (job.name === 'send-reminders') {
@@ -312,8 +437,21 @@ orderCreationWorker.on('failed', (job, err) => console.error(`Job ${job.id} on o
       repeat: { pattern: '0 0 * * *' }
     });
     console.log('⏰ Repeatable daily concert reminder job registered (00:00 AM).');
+
+    // Register CSV Scanner Job (e.g., every 30 minutes)
+    const guestRepeatableJobs = await guestImportQueue.getRepeatableJobs();
+    for (const job of guestRepeatableJobs) {
+      if (job.name === 'scan-csv-folder') {
+        await guestImportQueue.removeRepeatableByKey(job.key);
+      }
+    }
+    await guestImportQueue.add('scan-csv-folder', {}, {
+      repeat: { pattern: '*/30 * * * *' } // Every 30 minutes
+    });
+    console.log('⏰ Repeatable scheduled CSV scan job registered (every 30 mins).');
+
   } catch (err) {
-    console.error('Failed to register repeatable reminder job:', err.message);
+    console.error('Failed to register repeatable jobs:', err.message);
   }
 })();
 

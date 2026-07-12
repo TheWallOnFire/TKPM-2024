@@ -27,9 +27,9 @@ const LAYOUT = {
 async function seedConcerts(prisma, users, venues) {
   const fs = require('fs');
   const path = require('path');
-  
+
   console.log('⏳ Đang nạp 40 Concerts đa dạng trạng thái...');
-  
+
   // Load images from JSON file
   let IMAGES = [];
   try {
@@ -52,11 +52,11 @@ async function seedConcerts(prisma, users, venues) {
     let endTime = new Date(eventDate.getTime() + 3600000 * 3);
     let saleStartDate = new Date(now.getTime() - 86400000 * 10);
     let saleEndDate = new Date(eventDate.getTime() - 3600000);
-    
+
     const scenario = i % 10;
     let descriptionExt = '';
-    
-    switch(scenario) {
+
+    switch (scenario) {
     case 0:
       status = 'PUBLISHED';
       eventDate = new Date(now.getTime() + 86400000 * (10 + Math.random() * 20));
@@ -93,27 +93,27 @@ async function seedConcerts(prisma, users, venues) {
       break;
     case 5:
       status = 'PENDING_REVIEW';
-      eventDate = new Date(now.getTime() + 86400000 * 45); 
+      eventDate = new Date(now.getTime() + 86400000 * 45);
       descriptionExt = ' (Chờ duyệt - PENDING_REVIEW)';
       break;
     case 6:
       status = 'DRAFT';
-      eventDate = new Date(now.getTime() + 86400000 * 60); 
+      eventDate = new Date(now.getTime() + 86400000 * 60);
       descriptionExt = ' (Bản nháp - DRAFT)';
       break;
     case 7:
       status = 'REJECTED';
-      eventDate = new Date(now.getTime() + 86400000 * 15); 
+      eventDate = new Date(now.getTime() + 86400000 * 15);
       descriptionExt = ' (Bị từ chối - REJECTED)';
       break;
     case 8:
       status = 'CANCELLED';
-      eventDate = new Date(now.getTime() + 86400000 * 25); 
+      eventDate = new Date(now.getTime() + 86400000 * 25);
       descriptionExt = ' (Đã hủy - CANCELLED)';
       break;
     case 9:
       status = 'PUBLISHED';
-      eventDate = new Date(now.getTime() + 86400000 * 90); 
+      eventDate = new Date(now.getTime() + 86400000 * 90);
       saleStartDate = new Date(now.getTime() + 86400000 * 10); // sales start in 10 days
       saleEndDate = new Date(eventDate.getTime() - 86400000);
       descriptionExt = ' (Chưa mở bán vé - NOT_OPEN)';
